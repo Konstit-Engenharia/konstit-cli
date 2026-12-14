@@ -44,6 +44,7 @@ import {
   type ParseOutcome,
   type PathParserOptions,
   type PathStyleOptions,
+  type RecordParserOptions,
   type RunOptions,
   type RunParsedOptions,
   type Style,
@@ -77,6 +78,9 @@ const tupleOptions: TupleParserOptions = { separator: ':' };
 const _literal: ValueParser<false> = parsers.literal(false);
 const workers = parsers.union(parsers.literal('auto'), parsers.integer);
 const _queue: ValueParser<readonly [string, 'auto' | number]> = parsers.tuple([parsers.string, workers], tupleOptions);
+const recordOptions: RecordParserOptions = { separator: ';', keyValueSeparator: ':', maxItems: 2 };
+const limits = parsers.record(parsers.enum(['web', 'api']), workers, recordOptions);
+type _Limits = Expect<Equal<typeof limits, ValueParser<{ readonly web?: 'auto' | number; readonly api?: 'auto' | number; }>>>;
 const separator: PairParserOptions = { separator: '=' };
 const transform = parsers.pair(parsers.list(parsers.integer, targets), parsers.list(parsers.enum(['trim', 'upper'])), separator);
 const lines = command('lines', {

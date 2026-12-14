@@ -2,6 +2,7 @@ import { statSync } from 'node:fs';
 import {
   listParser,
   pairParser,
+  recordParser,
   tupleParser,
   unionParser,
 } from './compound.js';
@@ -145,6 +146,9 @@ export const parsers = Object.freeze({
 
   /** Parses each side of the first separator independently. */
   pair: pairParser,
+
+  /** Parses a non-empty list of entries into a frozen record with unique string keys. */
+  record: recordParser,
 
   /** Parses a fixed sequence of differently typed fields within one token. */
   tuple: tupleParser,

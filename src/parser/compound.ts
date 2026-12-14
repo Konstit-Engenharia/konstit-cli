@@ -5,7 +5,7 @@ import {
   type ValueParser,
 } from './core.js';
 
-/** One-based list or tuple position, or side of a pair, ordered from outermost to innermost. */
+/** One-based list, record or tuple position, or side of a pair, ordered from outermost to innermost. */
 export type ValuePathSegment = number | 'key' | 'value';
 
 /** Settings for a fixed sequence of fields in a single argument. */
@@ -26,6 +26,12 @@ export interface ListParserOptions {
   readonly separator?: string;
   /** Maximum number of items in this list, independent of option arity. */
   readonly maxItems?: number;
+}
+
+/** Settings for a non-empty list of key-value entries in a single argument. */
+export interface RecordParserOptions extends ListParserOptions {
+  /** Literal separator between each key and its value. Defaults to "=". */
+  readonly keyValueSeparator?: string;
 }
 
 export function formatValueLocation(path: readonly ValuePathSegment[], occurrence?: number): string {
@@ -52,11 +58,18 @@ export class CompoundValueError extends Error {
   }
 }
 
-function separatorFor(options: ListParserOptions | PairParserOptions | TupleParserOptions, kind: 'list' | 'pair' | 'tuple'): string {
+function separatorFor(
+  options: ListParserOptions | PairParserOptions | RecordParserOptions | TupleParserOptions,
+  kind: 'list' | 'pair' | 'record' | 'tuple',
+): string {
   if (options === null || typeof options !== 'object' || Array.isArray(options)) {
     throw new TypeError('Parser options must be an object');
   }
-  const unsupported = Object.keys(options).find((key) => key !== 'separator' && !(kind === 'list' && key === 'maxItems'));
+  const unsupported = Object.keys(options).find((key) =>
+    key !== 'separator'
+    && !((kind === 'list' || kind === 'record') && key === 'maxItems')
+    && !(kind === 'record' && key === 'keyValueSeparator')
+  );
   if (unsupported !== undefined) {
     throw new TypeError(`Unknown ${kind} parser option '${unsupported}'`);
   }
@@ -82,32 +95,48 @@ function parsePart<Value>(parser: ValueParser<Value>, input: string, segment: Va
   }
 }
 
+function itemLimit({ maxItems }: ListParserOptions): number | undefined {
+  if (maxItems !== undefined && (!Number.isSafeInteger(maxItems) || maxItems < 1)) {
+    throw new RangeError('maxItems must be a positive safe integer');
+  }
+  return maxItems;
+}
+
+function forEachItem<Value>(
+  input: string,
+  item: ValueParser<Value>,
+  separator: string,
+  maxItems: number | undefined,
+  visit: (value: Value, position: number) => void,
+): void {
+  let start = 0;
+  for (let position = 1;; position += 1) {
+    if (maxItems !== undefined && position > maxItems) {
+      throw new CompoundValueError(position, `expected at most ${maxItems} ${maxItems === 1 ? 'item' : 'items'}`);
+    }
+    const end = input.indexOf(separator, start);
+    const raw = input.slice(start, end === -1 ? undefined : end);
+    visit(parsePart(item, raw, position, false), position);
+    if (end === -1) {
+      return;
+    }
+    start = end + separator.length;
+  }
+}
+
 export function listParser<Value>(
   item: ValueParser<Value>,
   options: ListParserOptions = {},
 ): ValueParser<readonly [Value, ...Value[]]> {
   validateValueParser(item);
   const separator = separatorFor(options, 'list');
-  const { maxItems } = options;
-  if (maxItems !== undefined && (!Number.isSafeInteger(maxItems) || maxItems < 1)) {
-    throw new RangeError('maxItems must be a positive safe integer');
-  }
+  const maxItems = itemLimit(options);
   return createValueParser(
     'list',
     (input) => {
-      let end = input.indexOf(separator);
-      const first = end === -1 ? input : input.slice(0, end);
-      const items: [Value, ...Value[]] = [parsePart(item, first, 1, false)];
-      while (end !== -1) {
-        const position = items.length + 1;
-        if (maxItems !== undefined && position > maxItems) {
-          throw new CompoundValueError(position, `expected at most ${maxItems} ${maxItems === 1 ? 'item' : 'items'}`);
-        }
-        const start = end + separator.length;
-        end = input.indexOf(separator, start);
-        items.push(parsePart(item, input.slice(start, end === -1 ? undefined : end), position, false));
-      }
-      return Object.freeze(items);
+      const items: Value[] = [];
+      forEachItem(input, item, separator, maxItems, (value) => items.push(value));
+      return Object.freeze(items as [Value, ...Value[]]);
     },
     {},
     { compound: { kind: 'list', separator, item, maxItems } },
@@ -136,6 +165,39 @@ export function pairParser<Key, Value>(
     },
     {},
     { compound: { kind: 'pair', separator, key, value } },
+  );
+}
+
+export function recordParser<Key extends string, Value>(
+  key: ValueParser<Key>,
+  value: ValueParser<Value>,
+  options: RecordParserOptions = {},
+): ValueParser<Readonly<Partial<Record<Key, Value>>>> {
+  const separator = separatorFor(options, 'record');
+  const { keyValueSeparator = '=' } = options;
+  const item = pairParser(key, value, { separator: keyValueSeparator });
+  if (keyValueSeparator.includes(separator)) {
+    throw new TypeError('keyValueSeparator must not contain the record separator');
+  }
+  const maxItems = itemLimit(options);
+  return createValueParser(
+    'record',
+    (input) => {
+      // User-supplied keys such as "__proto__" must behave like ordinary entries.
+      const entries: Partial<Record<Key, Value>> = Object.create(null);
+      forEachItem(input, item, separator, maxItems, ({ key, value }, position) => {
+        if (typeof key !== 'string' || key.length === 0) {
+          throw new CompoundValueError(position, new CompoundValueError('key', 'expected a non-empty string key'));
+        }
+        if (Object.hasOwn(entries, key)) {
+          throw new CompoundValueError(position, new CompoundValueError('key', 'duplicate record key'));
+        }
+        entries[key] = value;
+      });
+      return Object.freeze(entries);
+    },
+    {},
+    { compound: { kind: 'record', separator, item, maxItems, key, keyValueSeparator } },
   );
 }
 

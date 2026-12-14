@@ -77,6 +77,7 @@ export {
   type PairParserOptions,
   type PathParserOptions,
   type RangeParserOptions,
+  type RecordParserOptions,
   type TupleParserOptions,
   type ValueParser,
   type ValueParserOptions,

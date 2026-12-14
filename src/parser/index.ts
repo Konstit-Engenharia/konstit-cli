@@ -1,6 +1,6 @@
 /** Public value parser types and the built-in parser namespace. */
 export { parsers } from './builtins.js';
-export type { ListParserOptions, PairParserOptions, TupleParserOptions, ValuePathSegment } from './compound.js';
+export type { ListParserOptions, PairParserOptions, RecordParserOptions, TupleParserOptions, ValuePathSegment } from './compound.js';
 export {
   isAuthoritativeEnumParser,
   validateValueParser,

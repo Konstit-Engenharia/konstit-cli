@@ -49,6 +49,14 @@ type CompoundParser =
   | { readonly kind: 'union'; readonly alternatives: readonly ValueParser<unknown>[]; }
   | { readonly kind: 'tuple'; readonly separator: string; readonly fields: readonly ValueParser<unknown>[]; }
   | { readonly kind: 'list'; readonly separator: string; readonly item: ValueParser<unknown>; readonly maxItems: number | undefined; }
+  | {
+    readonly kind: 'record';
+    readonly separator: string;
+    readonly item: ValueParser<unknown>;
+    readonly maxItems: number | undefined;
+    readonly key: ValueParser<string>;
+    readonly keyValueSeparator: string;
+  }
   | { readonly kind: 'pair'; readonly separator: string; readonly key: ValueParser<unknown>; readonly value: ValueParser<unknown>; };
 
 // Child choices apply to a fragment, never to the whole token exposed in parser.completions.

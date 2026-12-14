@@ -30,6 +30,22 @@ interface ParserSuggestions {
   readonly hint?: CompletionValueHint | undefined;
 }
 
+// Resolve only declared spellings. A custom key parser may have additional equivalences.
+function unusedKeys(
+  candidates: readonly DynamicCompletionCandidate[],
+  key: ValueParser<string>,
+  previous: readonly string[],
+): readonly DynamicCompletionCandidate[] {
+  const normalize = (raw: string) => key.ignoreCase ? raw.toLowerCase() : raw;
+  const used = new Set(previous.map(normalize));
+  for (const choice of key.choices ?? []) {
+    if (choice.aliases?.some((alias) => used.has(normalize(alias)))) {
+      used.add(normalize(choice.value));
+    }
+  }
+  return candidates.filter(({ value }) => !used.has(normalize(value)));
+}
+
 // Follow the same literal separators as parsing without executing application callbacks.
 function suggestValues(
   parser: ValueParser<unknown> | undefined,
@@ -69,6 +85,7 @@ function suggestValues(
   let start = 0;
   let split = current.indexOf(separator);
   let child: ValueParser<unknown>;
+  let previousKeys: string[] | undefined;
   if (compound.kind === 'pair') {
     if (split === 0) {
       return { current, candidates: [] };
@@ -80,25 +97,37 @@ function suggestValues(
       start = split + separator.length;
     }
   } else {
-    const limit = compound.kind === 'list' ? compound.maxItems : compound.fields.length;
+    const limit = compound.kind === 'tuple' ? compound.fields.length : compound.maxItems;
     let index = 0;
     while (split !== -1) {
-      if ((split === start && compound.kind === 'list') || index + 1 === limit) {
+      if ((split === start && compound.kind !== 'tuple') || index + 1 === limit) {
         return { current, candidates: [] };
+      }
+      if (compound.kind === 'record') {
+        const entry = current.slice(start, split);
+        const end = entry.indexOf(compound.keyValueSeparator);
+        if (end < 1) {
+          return { current, candidates: [] };
+        }
+        previousKeys ??= [];
+        previousKeys.push(entry.slice(0, end));
       }
       index += 1;
       start = split + separator.length;
       split = current.indexOf(separator, start);
     }
-    child = compound.kind === 'list' ? compound.item : compound.fields[index] as ValueParser<unknown>;
+    child = compound.kind === 'tuple' ? compound.fields[index] as ValueParser<unknown> : compound.item;
   }
 
   const nested = suggestValues(child, current.slice(start), filter);
   const prefix = current.slice(0, start);
   const allowSeparator = compound.kind === 'pair' && start > 0;
+  const candidates = compound.kind === 'record' && previousKeys !== undefined && !current.includes(compound.keyValueSeparator, start)
+    ? unusedKeys(nested.candidates, compound.key, previousKeys)
+    : nested.candidates;
   return {
     current: nested.current,
-    candidates: nested.candidates
+    candidates: candidates
       .filter(({ value }) => allowSeparator || !value.includes(separator))
       .map((candidate) => ({ ...candidate, value: prefix + candidate.value })),
     hint: child.completionHint ?? nested.hint,

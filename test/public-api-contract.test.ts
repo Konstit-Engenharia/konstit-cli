@@ -63,6 +63,7 @@ test('keeps the parser namespace explicit', () => {
     'pair',
     'path',
     'range',
+    'record',
     'refine',
     'regex',
     'string',

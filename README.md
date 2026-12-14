@@ -9,6 +9,7 @@ an independent TypeScript implementation inspired by clap. It is not a source po
 
 - Value parsers determine the returned TypeScript type.
 - `parsers.union()` infers the union of its alternatives. `parsers.tuple()` infers a readonly tuple.
+- `parsers.record()` infers a readonly object with optional keys and typed values.
 - `required: true` removes `undefined` when the configured arity guarantees a value.
 - `required: 'without-subcommand'` narrows the value in direct invocations.
 - `default` keeps a value present.
@@ -1281,6 +1282,43 @@ The second command exits with status 2. The error identifies occurrence 2, the v
 item 2. In `CliError` and JSON diagnostics, `occurrence` and numeric entries in `valuePath` are
 one-based. Here `valuePath` is `['value', 2]` and `tokenIndex` is 4, the zero-based index in argv.
 
+### Records
+
+Use `parsers.record(key, value, options?)` for a non-empty set of `KEY=VALUE` entries in one
+argument. The key parser must return a non-empty string. The value parser can return any supported
+type. Each key is optional, so an enum can restrict the allowed keys without requiring all of them.
+
+```ts
+const limits = parsers.record(
+  parsers.enum(['web', 'api']),
+  parsers.union(parsers.literal('auto'), parsers.integer),
+);
+// ValueParser<{ readonly web?: 'auto' | number; readonly api?: 'auto' | number }>
+limits.parse('web=4,api=auto'); // { web: 4, api: 'auto' }
+limits.parse('api=2').web; // undefined
+
+const jobs = command('jobs', { args: [option('limits', limits)] });
+jobs.parse(['--limits=web=4,api=auto']);
+```
+
+The parser rejects duplicate keys after conversion, including aliases for the same enum value. For
+`web=1,web=2`, the error's `valuePath` is `[2, 'key']`. The returned record is frozen and has a null
+prototype, so keys such as `__proto__` behave like ordinary entries. With `repeatable: true`, each
+occurrence produces a separate record.
+
+`RecordParserOptions` accepts `separator` between entries (default `,`), `keyValueSeparator` between
+key and value (default `=`), and a positive safe integer `maxItems` per record. Entries split at the
+first key-value separator. Use distinct, non-empty separators that leave nested values intact.
+
+```ts
+const ports = parsers.record(parsers.string, parsers.list(parsers.integer), {
+  separator: ';',
+  keyValueSeparator: ':',
+  maxItems: 2,
+});
+ports.parse('web:80,443;api:8080'); // { web: [80, 443], api: [8080] }
+```
+
 ### Paths and enums
 
 `parsers.path({ kind, mustExist })` returns the supplied path as a string and provides a matching
@@ -1744,6 +1782,11 @@ those checks.
 Tuples suggest values for the current field. Unions combine suggestions in declaration order and
 remove duplicates. For the queue example above, typing `--queue=web:a` suggests `--queue=web:auto`.
 The union also exposes visible whole-token suggestions to static scripts.
+
+Records suggest unused keys and complete the current value after the key-value separator. For the
+[limits example](#records), `--limits=web=4,` suggests `--limits=web=4,api` and
+`--limits=web=4,api=a` suggests `--limits=web=4,api=auto`. Key suggestions account for declared enum
+aliases and case matching. Custom key transformations run only during parsing.
 
 `map` and `refine` preserve component completion unless you supply explicit whole-value
 `completions`. An argument's `complete` callback takes precedence and receives the full value after
