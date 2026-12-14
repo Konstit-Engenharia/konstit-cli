@@ -3,7 +3,10 @@ import {
   test,
 } from 'bun:test';
 import {
+  command,
+  option,
   parsers,
+  positional,
   type ValueParser,
 } from '../src';
 
@@ -33,6 +36,101 @@ type _RefinedJsonIsNarrowed = Expect<
 
 const refinedInteger = parsers.refine(parsers.integer, (value) => value > 0);
 type _RefinedIntegerKeepsInput = Expect<Equal<typeof refinedInteger, ValueParser<number>>>;
+
+test('keeps lists inside one token and preserves occurrence boundaries', () => {
+  const ids = parsers.list(parsers.integer);
+  type _NonEmpty = Expect<Equal<typeof ids, ValueParser<readonly [number, ...number[]]>>>;
+  const cli = command('select', {
+    args: [
+      positional('path', parsers.string, { required: true }),
+      option('columns', ids),
+      option('ids', ids, { repeatable: true, unique: true }),
+    ],
+    examples: [{ args: { path: 'file.csv', columns: '2,0', ids: ['2,0', '1'] } }],
+  });
+  expect(cli.renderHelp()).toContain('--columns 2,0');
+  expect(cli.parse(['file.csv'])).toMatchObject({ value: { columns: undefined, ids: [] } });
+  for (const argv of [['--columns', '2,0', 'file.csv'], ['file.csv', '--columns=2,0']]) {
+    expect(cli.parse([...argv, '--ids', '2,0', '--ids', '1', '--ids', '1'])).toMatchObject({
+      value: { path: 'file.csv', columns: [2, 0], ids: [[2, 0], [1], [1]] },
+    });
+  }
+  expect(cli.tryParse(['file.csv', '--columns', '1', '2']).ok).toBe(false);
+  expect(cli.tryParse(['file.csv', '--columns', '1', '--columns', '2']).ok).toBe(false);
+  expect(cli.tryParse(['--columns', '1,,2', 'file.csv'])).toMatchObject({
+    error: { tokenIndex: 1, valuePath: [2] },
+  });
+});
+
+test('checks list bounds independently and stops before parsing an excess item', () => {
+  const seen: string[] = [];
+  const item = parsers.map(parsers.string, (input) => {
+    seen.push(input);
+    return input;
+  });
+  const limited = parsers.list(item, { maxItems: 2 });
+  expect(() => limited.parse(`a,b,${'c,'.repeat(100_000)}`)).toThrow('expected at most 2 items');
+  expect(seen).toEqual(['a', 'b']);
+  for (const maxItems of [2024, 2025]) {
+    const input = Array.from({ length: maxItems }, (_, index) => index).join(',');
+    const parser = parsers.list(parsers.integer, { maxItems });
+    expect(parser.parse(input)).toHaveLength(maxItems);
+    expect(() => parser.parse(`${input},0`)).toThrow(`expected at most ${maxItems} items`);
+  }
+  for (const maxItems of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1]) {
+    expect(() => parsers.list(item, { maxItems })).toThrow('positive safe integer');
+  }
+  for (const options of [{ separator: '' }, null, [], { separator: 0 }]) {
+    expect(() => parsers.list(item, options as never)).toThrow(TypeError);
+    expect(() => parsers.pair(item, item, options as never)).toThrow(TypeError);
+  }
+  for (const input of ['', ',', 'a,,b', ',a', 'a,']) {
+    expect(() => parsers.list(parsers.string).parse(input)).toThrow('non-empty list item');
+  }
+  expect(() => parsers.list(parsers.custom('bad', () => undefined)).parse('a')).toThrow('returned undefined');
+});
+
+test('composes lists of pairs and pairs of lists with literal separators', () => {
+  const labels = parsers.list(parsers.pair(parsers.string, parsers.string));
+  expect(labels.parse('1=a=b,2=, a= b ')).toEqual([
+    { key: '1', value: 'a=b' },
+    { key: '2', value: '' },
+    { key: ' a', value: ' b ' },
+  ]);
+  for (const raw of ['a=1,=SP', 'a=1,b']) {
+    expect(() => labels.parse(raw)).toThrow('non-empty key');
+  }
+  const steps = parsers.enum(['trim', 'upper']);
+  const pair = parsers.pair(parsers.list(parsers.integer, { separator: '::' }), parsers.list(steps), { separator: '=>' });
+  type _Pair = Expect<
+    Equal<
+      typeof pair,
+      ValueParser<{
+        readonly key: readonly [number, ...number[]];
+        readonly value: readonly ['trim' | 'upper', ...('trim' | 'upper')[]];
+      }>
+    >
+  >;
+  expect(pair.completions).toBeUndefined();
+  expect(pair.choices).toBeUndefined();
+  const transform = parsers.map(parsers.refine(pair, ({ key }) => key[0] >= 0), ({ key, value }) => ({ columns: key, steps: value }));
+  const cli = command('tool', { args: [option('transform', transform, { repeatable: true }), option('labels', labels)] });
+  expect(cli.parse(['--transform', '1::2=>trim,upper', '--transform', '3=>trim'])).toMatchObject({
+    value: { transform: [{ columns: [1, 2], steps: ['trim', 'upper'] }, { columns: [3], steps: ['trim'] }] },
+  });
+  expect(cli.tryParse(['--transform', '1::x=>trim'])).toMatchObject({ error: { valuePath: ['key', 2], occurrence: 1 } });
+  expect(cli.tryParse(['--labels=a=1,=SP'])).toMatchObject({ error: { valuePath: [2, 'key'], tokenIndex: 0 } });
+  expect(cli.tryParse(['--labels=a=1,missing'])).toMatchObject({ error: { valuePath: [2] } });
+  expect(() => labels.parse('a=1,missing')).toThrow('expected KEY=VALUE with a non-empty key (item 2)');
+  expect(() => pair.parse('1::2=>upper,oops')).toThrow('expected one of: trim, upper (value, item 2)');
+});
+
+test('rejects unknown compound options instead of silently dropping a limit', () => {
+  const misspelled = { separator: ',', maxItem: 2 };
+  expect(() => parsers.list(parsers.string, misspelled)).toThrow('Unknown list parser option \'maxItem\'');
+  const listOnly = { separator: '=', maxItems: 2 };
+  expect(() => parsers.pair(parsers.string, parsers.integer, listOnly)).toThrow('Unknown pair parser option \'maxItems\'');
+});
 
 test('maps parsed values and preserves raw completion metadata', () => {
   const source = parsers.custom('MODE', (input) => input, {

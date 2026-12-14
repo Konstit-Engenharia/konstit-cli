@@ -27,14 +27,23 @@ export interface InvokeResult {
 /** Parsing and runner options for an in-process command invocation. */
 export type InvokeOptions = Pick<
   RunOptions,
-  'argumentFiles' | 'config' | 'env' | 'stdin' | 'signal' | 'diagnostics' | 'prompt' | 'interactive'
+  | 'argumentFiles'
+  | 'config'
+  | 'env'
+  | 'stdin'
+  | 'signal'
+  | 'diagnostics'
+  | 'formatParseError'
+  | 'parseErrorExitCode'
+  | 'prompt'
+  | 'interactive'
 >;
 
 /** Runs a command in process with the supplied options and captures its output. */
 export async function invoke(
   cli: HandledCommand,
   argv: readonly string[],
-  { argumentFiles, config, env, stdin, signal, diagnostics, prompt, interactive }: InvokeOptions = {},
+  { argumentFiles, config, env, stdin, signal, diagnostics, formatParseError, parseErrorExitCode, prompt, interactive }: InvokeOptions = {},
 ): Promise<InvokeResult> {
   const chunks: Record<OutputChannel, string[]> = { stdout: [], stderr: [] };
   const writes: InvokeWrite[] = [];
@@ -52,6 +61,8 @@ export async function invoke(
     ...(stdin === undefined ? {} : { stdin }),
     ...(signal === undefined ? {} : { signal }),
     ...(diagnostics === undefined ? {} : { diagnostics }),
+    ...(formatParseError === undefined ? {} : { formatParseError }),
+    ...(parseErrorExitCode === undefined ? {} : { parseErrorExitCode }),
     ...(prompt === undefined ? {} : { prompt }),
     ...(interactive === undefined ? {} : { interactive }),
     stdout,

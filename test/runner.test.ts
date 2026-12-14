@@ -19,6 +19,55 @@ import {
 } from '../src';
 
 describe('runner exit codes', () => {
+  test('formats a text parse failure once and awaits the injected writer', async () => {
+    const cli = command('tool', { subcommands: [command('show')] });
+    const argv = ['show', '--unknown'];
+    const writes: string[] = [];
+    const stdout = mock(() => {});
+    const formatParseError = mock((error: CliError) => `See ${error.commandPath.join(' ')} --help\n\n`);
+    const options: RunParsedOptions = {
+      color: true,
+      formatParseError,
+      parseErrorExitCode: 17,
+      stdout,
+      async stderr(text) {
+        await Bun.sleep(1);
+        writes.push(text);
+      },
+    };
+    expect(await cli.run({ ...options, argv })).toBe(17);
+    expect(writes).toEqual(['See tool show --help\n']);
+    expect(await cli.runParsed(cli.tryParse(argv), options)).toBe(17);
+    expect(writes).toEqual(['See tool show --help\n', 'See tool show --help\n']);
+    expect(formatParseError).toHaveBeenCalledTimes(2);
+    expect(stdout).not.toHaveBeenCalled();
+  });
+
+  test('keeps command failures and unexpected exceptions separate from parse diagnostics', async () => {
+    const cause = new Error('private details');
+    const failure = new CommandFailure('read failed', 1, { cause });
+    expect(failure.cause).toBe(cause);
+    const cli = command('read', {
+      handler() {
+        throw failure;
+      },
+    });
+    const formatParseError = mock(() => 'parse error');
+    const writes: string[] = [];
+    const options = { argv: [], formatParseError, stderr: (text: string) => writes.push(text) };
+    expect(await cli.run(options)).toBe(1);
+    expect(await cli.run({ ...options, diagnostics: 'json' })).toBe(1);
+    expect(writes[0]).toBe('read failed\n');
+    expect(writes[1]).not.toContain('private details');
+    const broken = command('read', {
+      handler() {
+        throw cause;
+      },
+    });
+    expect(await broken.run(options).catch((error: unknown) => error)).toBe(cause);
+    expect(formatParseError).not.toHaveBeenCalled();
+  });
+
   test('uses one scoped command tree and preserves handler status 2', async () => {
     const build = mock((_args: object) => 2);
     const clean = mock((_args: object) => 2);

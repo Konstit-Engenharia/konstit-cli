@@ -12,6 +12,8 @@ export interface EnumValue<Value extends string = string> {
 
 /** Options accepted by parsers.enum(). */
 export interface EnumParserOptions {
+  /** Converts an unknown input to a spelling to look up once after normal matching fails. */
+  readonly normalizeUnknown?: (input: string) => string;
   /** Matches canonical values and aliases without regard to letter case. */
   readonly ignoreCase?: boolean;
 }
@@ -386,7 +388,10 @@ function validateEnumParserOptions(options: unknown): asserts options is EnumPar
   if (configured.ignoreCase !== undefined && typeof configured.ignoreCase !== 'boolean') {
     throw new TypeError('Enum parser option \'ignoreCase\' must be a boolean');
   }
-  const unsupported = Object.keys(configured).find((key) => key !== 'ignoreCase');
+  if (configured.normalizeUnknown !== undefined && typeof configured.normalizeUnknown !== 'function') {
+    throw new TypeError('Enum parser option normalizeUnknown must be a function');
+  }
+  const unsupported = Object.keys(configured).find((key) => key !== 'ignoreCase' && key !== 'normalizeUnknown');
   if (unsupported !== undefined) {
     throw new TypeError(`Enum parser options cannot configure ${unsupported}`);
   }
@@ -401,6 +406,7 @@ export function createEnumParser<const Values extends readonly [EnumDefinition, 
   }
   validateEnumParserOptions(options);
   const ignoreCase = options.ignoreCase ?? false;
+  const { normalizeUnknown } = options;
   const choices = Array.from(values, (definition): EnumValue => {
     if (typeof definition === 'string') {
       return { value: definition };
@@ -435,7 +441,14 @@ export function createEnumParser<const Values extends readonly [EnumDefinition, 
   const parser = createValueParser(
     visibleValues.length === 0 ? 'value' : visibleValues.join('|'),
     (input): EnumCanonicalValues<Values> => {
-      const canonical = lookup.get(normalizeEnumToken(input, ignoreCase));
+      let canonical = lookup.get(normalizeEnumToken(input, ignoreCase));
+      if (canonical === undefined && normalizeUnknown !== undefined) {
+        const normalized = normalizeUnknown(input);
+        if (typeof normalized !== 'string') {
+          throw new TypeError('Enum parser normalizeUnknown must return a string');
+        }
+        canonical = lookup.get(normalizeEnumToken(normalized, ignoreCase));
+      }
       if (canonical === undefined) {
         if (visibleValues.length === 0) {
           throw new Error('expected a configured value');
@@ -450,7 +463,9 @@ export function createEnumParser<const Values extends readonly [EnumDefinition, 
       ...(options.ignoreCase === undefined ? {} : { ignoreCase }),
     },
   );
-  authoritativeEnumParsers.add(parser);
+  if (normalizeUnknown === undefined) {
+    authoritativeEnumParsers.add(parser);
+  }
   return parser;
 }
 

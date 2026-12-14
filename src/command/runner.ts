@@ -118,10 +118,16 @@ async function writeParseFailure(error: CliError, options: RunOptions): Promise<
       ...(error.argumentName === undefined ? {} : { argumentName: error.argumentName }),
       commandPath: error.commandPath,
       ...(error.tokenIndex === undefined ? {} : { tokenIndex: error.tokenIndex }),
+      ...(error.occurrence === undefined ? {} : { occurrence: error.occurrence }),
+      ...(error.valuePath === undefined ? {} : { valuePath: error.valuePath }),
       ...(error.argumentFile === undefined ? {} : { argumentFile: error.argumentFile }),
       suggestions: error.suggestions,
       relatedArguments: error.relatedArguments,
     }, options);
+    return exitCode;
+  }
+  if (options.formatParseError !== undefined) {
+    await writeMessage('stderr', `${options.formatParseError(error).trimEnd()}\n`, options);
     return exitCode;
   }
   const decision = resolveOutputColor('stderr', outputColorModes.get(error), options.color, options.stderr, options.env);

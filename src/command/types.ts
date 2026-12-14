@@ -13,6 +13,7 @@ import type {
 import type { ParseOptions } from '../configuration/shape.js';
 import type { DeprecationWarning } from '../result/deprecation.js';
 import type {
+  CliError,
   ParseOutcome,
   ParseResult,
 } from '../result/error.js';
@@ -256,6 +257,7 @@ type CasedHandlerArguments<Arguments extends object, CamelCaseArgs extends boole
 
 export declare const commandTypeKey: unique symbol;
 export declare const externalSubcommandTypeKey: unique symbol;
+declare const camelCaseArgsTypeKey: unique symbol;
 
 /** The covariant type surface used to inspect any configured command. */
 export interface CommandType<
@@ -289,7 +291,10 @@ export interface HandledCommand<
   out Groups extends string = string,
   out DirectFields extends object = EmptyObject,
   out ExternalSubcommand extends AnyCommand = AnyCommand,
+  out CamelCaseArgs extends boolean = boolean,
 > extends CommandType<Name, Fields, Subcommands, SubcommandRequired, Groups, DirectFields> {
+  /** Preserves the handler naming policy for type inference only. */
+  readonly [camelCaseArgsTypeKey]?: CamelCaseArgs;
   /** Carries the inferred external command type without adding runtime state. */
   readonly [externalSubcommandTypeKey]?: ExternalSubcommand;
   /** Parses explicit argv. User-facing failures throw CliError. */
@@ -308,12 +313,12 @@ export interface HandledCommand<
   renderUsage(): string;
 }
 
-/** Gets the parsed argument and subcommand value type for a configured command. */
 type ExternalSubcommandOf<ConfiguredCommand extends AnyCommand> = ConfiguredCommand extends {
   readonly [externalSubcommandTypeKey]?: infer ExternalSubcommand;
 } ? ExternalSubcommand extends AnyCommand ? ExternalSubcommand : never
   : never;
 
+/** Gets the parsed argument and subcommand value type for a configured command. */
 export type Infer<ConfiguredCommand extends AnyCommand> = ConfiguredCommand extends CommandType<
   infer _Name,
   infer Fields,
@@ -322,6 +327,19 @@ export type Infer<ConfiguredCommand extends AnyCommand> = ConfiguredCommand exte
   infer _Groups,
   infer DirectFields
 > ? CommandArguments<Fields, Subcommands, Required, DirectFields, ExternalSubcommandOf<ConfiguredCommand>>
+  : never;
+
+/** Gets the contextual argument type of the command's own handler. */
+export type InferHandlerArgs<ConfiguredCommand extends HandledCommand> = ConfiguredCommand extends HandledCommand<
+  infer _Name,
+  infer Fields,
+  infer Subcommands,
+  infer Required,
+  infer _Groups,
+  infer DirectFields,
+  infer ExternalSubcommand,
+  infer CamelCaseArgs
+> ? CasedHandlerArguments<HandlerArguments<Fields, Subcommands, Required, DirectFields, ExternalSubcommand>, CamelCaseArgs>
   : never;
 
 export type FieldsFromArguments<Arguments extends readonly AnyArgument[]> = Simplify<
@@ -785,6 +803,8 @@ export interface RunParsedOptions extends ConsoleOptions {
   readonly signal?: AbortSignal;
   /** Selects the serialization of framework diagnostics. Defaults to terminal text. */
   readonly diagnostics?: 'text' | 'json';
+  /** Renders a text parse diagnostic. The runner writes it to stderr with one final newline. */
+  readonly formatParseError?: (error: CliError) => string;
   /** Overrides parse-failure exit codes with an integer from 1 to 255. Defaults to CliError.exitCode (2). */
   readonly parseErrorExitCode?: number;
 }

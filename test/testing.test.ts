@@ -53,6 +53,18 @@ test('invoke captures help and parse failures in separate invocations', async ()
   expect(failure.writes).toEqual([{ stream: 'stderr', chunk: failure.stderr }]);
 });
 
+test('invoke forwards the text formatter and exit code override independently of JSON mode', async () => {
+  const cli = command('tool', { args: [option('ids', parsers.list(parsers.integer))] });
+  const argv = ['--ids', '2,bad'];
+  const result = await invoke(cli, argv, {
+    parseErrorExitCode: 7,
+    formatParseError: ({ argumentName, valuePath }) => `${argumentName}[${valuePath?.[0]}]`,
+  });
+  expect(result).toEqual({ exitCode: 7, stdout: '', stderr: 'ids[2]\n', writes: [{ stream: 'stderr', chunk: 'ids[2]\n' }] });
+  const json = await invoke(cli, argv, { diagnostics: 'json', parseErrorExitCode: 7, formatParseError: () => 'unused' });
+  expect(JSON.parse(json.stderr)).toMatchObject({ exitCode: 7, valuePath: [2], argumentName: 'ids' });
+});
+
 test('invoke supplies stdin while capturing the handler output', async () => {
   const stdin = new Blob(['first\nsecond\n']).stream();
   const cli = command('echo', {

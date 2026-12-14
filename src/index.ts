@@ -27,6 +27,7 @@ export type {
   HandlerResult,
   HookToken,
   Infer,
+  InferHandlerArgs,
   JsonValue,
   PromptHandler,
   PromptRequest,
@@ -70,11 +71,14 @@ export {
   type EnumParserOptions,
   type EnumValue,
   type KeyValuePair,
+  type ListParserOptions,
+  type PairParserOptions,
   parsers,
   type PathParserOptions,
   type RangeParserOptions,
   type ValueParser,
   type ValueParserOptions,
+  type ValuePathSegment,
 } from './parser/index.js';
 export { type DeprecationWarning, getWarnings } from './result/deprecation.js';
 export {

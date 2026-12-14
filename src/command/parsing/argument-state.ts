@@ -8,6 +8,7 @@ interface SuppliedArgument {
   readonly input: InputSource;
   readonly source: InputSource;
   readonly valueCount: number;
+  readonly occurrences: number;
   readonly tokenIndex: number | undefined;
   readonly configFile?: string;
 }
@@ -58,11 +59,13 @@ export function recordSuppliedArgument(
     readonly tokenIndex?: number | undefined;
   } = {},
 ): void {
-  if (state.argumentStates.get(name)?.kind !== 'supplied') {
+  const previous = suppliedArgument(state, name);
+  if (previous === undefined) {
     // Exclusivity diagnostics list supplied arguments in the order they became present.
     state.argumentStates.delete(name);
   }
-  state.argumentStates.set(name, { kind: 'supplied', input, source, valueCount, tokenIndex });
+  const occurrences = previous?.input === input ? previous.occurrences + 1 : 1;
+  state.argumentStates.set(name, { kind: 'supplied', input, source, valueCount, occurrences, tokenIndex });
 }
 
 export function* suppliedArgumentNames(state: ArgumentValues): IterableIterator<string> {

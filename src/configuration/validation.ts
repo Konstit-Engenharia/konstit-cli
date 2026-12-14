@@ -116,15 +116,13 @@ function validateArgumentValue(
       if (parsed === undefined) {
         throw new TypeError('a value parser returned undefined');
       }
-    } catch (error) {
-      const detail = argument.sensitive
-        ? 'contains an invalid value'
-        : `contains an invalid value: ${error instanceof Error ? error.message : String(error)}`;
+    } catch {
+      // A parser may echo all or part of the configuration value in its error.
       return createIssue(
         'invalid-value',
         path,
         commandPath,
-        `Config argument '${argument.name}' ${detail}`,
+        `Config argument '${argument.name}' contains an invalid value`,
         argument.name,
       );
     }

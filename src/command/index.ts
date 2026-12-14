@@ -17,6 +17,7 @@ export type {
   HandlerResult,
   HookToken,
   Infer,
+  InferHandlerArgs,
   JsonValue,
   PromptHandler,
   PromptRequest,

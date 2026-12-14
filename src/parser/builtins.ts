@@ -1,5 +1,9 @@
 import { statSync } from 'node:fs';
 import {
+  listParser,
+  pairParser,
+} from './compound.js';
+import {
   createEnumParser,
   createValueParser,
   jsonParser,
@@ -132,6 +136,12 @@ export const parsers = Object.freeze({
       byteSizeUnits,
       'expected a byte size such as 512, 512B, 10KB, or 4MiB',
     )),
+
+  /** Parses a non-empty list from one argument without consuming adjacent tokens. */
+  list: listParser,
+
+  /** Parses each side of the first separator independently. */
+  pair: pairParser,
 
   /** Parses KEY=VALUE, splitting only at the first equals sign. */
   keyValue: createValueParser('key=value', (input): KeyValuePair => {

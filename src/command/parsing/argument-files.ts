@@ -120,6 +120,8 @@ export function locateArgumentFileError(error: CliError, origins: readonly Argum
   const { argumentName, commandPath, suggestions, relatedArguments } = error;
   return new CliError(error.kind, error.message + location, output, error.exitCode, {
     ...origin,
+    ...(error.occurrence === undefined ? {} : { occurrence: error.occurrence }),
+    ...(error.valuePath === undefined ? {} : { valuePath: error.valuePath }),
     ...(argumentName === undefined ? {} : { argumentName }),
     commandPath,
     suggestions,

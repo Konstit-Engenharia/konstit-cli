@@ -206,6 +206,16 @@ test('validates every configured branch and redacts sensitive parser failures', 
   expect(Object.isFrozen(result.issues[0])).toBe(true);
 });
 
+test('keeps parser-provided config text private even for a non-sensitive option', () => {
+  const parser = parsers.list(parsers.custom('name', (input) => {
+    throw new Error(`unknown ${input}`, { cause: input });
+  }));
+  const cli = command('tool', { args: [option('names', parser)] });
+  const result = validateConfig(cli, { values: { names: 'private' } });
+  expect(result.issues[0]?.message).toBe('Config argument \'names\' contains an invalid value');
+  expect(JSON.stringify(result)).not.toContain('private');
+});
+
 test('accepts a partial config with inherited globals and parser aliases', () => {
   const cli = command('tool', {
     args: [option(

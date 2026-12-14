@@ -32,9 +32,12 @@ import {
   type FileStyleOptions,
   type HandlerConsole,
   type Infer,
+  type InferHandlerArgs,
   type KeyValuePair,
   type LinkStyleOptions,
+  type ListParserOptions,
   type OutputWriter,
+  type PairParserOptions,
   type ParseOptions,
   type ParseOutcome,
   type PathParserOptions,
@@ -45,6 +48,7 @@ import {
   type StyleOptions,
   type SyncOutputWriter,
   type ValueParser,
+  type ValuePathSegment,
   type ValueSource,
 } from '@konstit/cli';
 import {
@@ -62,6 +66,45 @@ import {
 
 type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends (<Value>() => Value extends Right ? 1 : 2) ? true : false;
 type Expect<Value extends true> = Value;
+
+const filter = parsers.map(parsers.pair(parsers.integer, parsers.string), ({ key, value }) => ({ column: key, value }));
+const targets: ListParserOptions = { maxItems: 2025 };
+const separator: PairParserOptions = { separator: '=' };
+const transform = parsers.pair(parsers.list(parsers.integer, targets), parsers.list(parsers.enum(['trim', 'upper'])), separator);
+const lines = command('lines', {
+  camelCaseArgs: true,
+  args: [
+    option('where-eq', filter, { repeatable: true }),
+    option('transform', transform, { repeatable: true }),
+    option('zip-entry'),
+    option('skip_rows', parsers.integer, { default: 0 }),
+  ],
+  validate(args) {
+    type _Entry = Expect<Equal<typeof args['zip-entry'], string | undefined>>;
+  },
+  handler(args): void {
+    type _Signature = Expect<Equal<typeof args, InferHandlerArgs<typeof lines>>>;
+    runLines(args);
+  },
+});
+
+function runLines(args: InferHandlerArgs<typeof lines>): void {
+  const column = args.whereEq[0]?.column;
+  const step = args.transform[0]?.value[0];
+  type _Column = Expect<Equal<typeof column, number | undefined>>;
+  type _Step = Expect<Equal<typeof step, 'trim' | 'upper' | undefined>>;
+  type _Default = Expect<Equal<typeof args.skipRows, number>>;
+  type _Entry = Expect<Equal<typeof args.zipEntry, string | undefined>>;
+}
+
+function configure<const Casing extends boolean>(camelCaseArgs: Casing) {
+  return command('tool', { args: [option('zip-entry')], camelCaseArgs });
+}
+const converted = configure(true);
+const original = configure(false);
+type _Converted = Expect<Equal<keyof InferHandlerArgs<typeof converted>, 'zipEntry'>>;
+type _Original = Expect<Equal<keyof InferHandlerArgs<typeof original>, 'zip-entry'>>;
+type _Parsed = Expect<Equal<Infer<typeof converted>, Infer<typeof original>>>;
 
 const deployExample: CommandExample = { command: 'tool --config app.json deploy --region us', description: 'Deploy to the US region.' };
 const deployArgsExample = { args: { region: 'eu' } } as const satisfies CommandExampleInput;
@@ -154,7 +197,15 @@ function _checkConsumerRunTypes() {
   const _executed: Promise<number> = cli.runParsed(outcome, options);
   const _attempted: Promise<number> = cli.runParsed(cli.tryParse([], parseOptions), options);
   const _run: Promise<number> = cli.run(runOptions);
-  const invokeOptions: InvokeOptions = { ...parseOptions, stdin };
+  const invokeOptions: InvokeOptions = {
+    ...parseOptions,
+    stdin,
+    parseErrorExitCode: 7,
+    formatParseError(error) {
+      type _Path = Expect<Equal<typeof error.valuePath, readonly ValuePathSegment[] | undefined>>;
+      return error.message;
+    },
+  };
   const _invocation: Promise<InvokeResult> = invoke(cli, ['--config', 'tool.json', 'deploy', '--region', 'us'], invokeOptions);
   const _configSchema: CommandConfigSchema = generateConfigSchema(cli);
   const _loadedConfig: Promise<CommandConfig> = loadConfig('tool.json');

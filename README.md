@@ -225,9 +225,22 @@ process.exitCode = await serve.runParsed(result, { parseErrorExitCode: 1 });
 version, or error output. It reuses parsed values and inherited globals without
 parsing or applying environment fallbacks again. Its `RunParsedOptions` accepts
 `stdin`, `stdout`, `stderr`, `output`, `lsColors`, `color`, `signal`,
-`diagnostics`, `onWarning`, and `parseErrorExitCode`. The `color` option
+`diagnostics`, `onWarning`, `formatParseError`, and `parseErrorExitCode`. The `color` option
 controls output styling while preserving resolved argument values. Use `run()`
 for executable entry points that detect shell completion requests.
+
+Use `formatParseError` on either method to render a text diagnostic. The
+runner awaits one write to `stderr` with one final newline and returns the
+usual parse status. The callback receives the redacted `CliError` for sensitive
+arguments and environment or configuration values. JSON diagnostics and
+handler failures bypass the callback.
+
+```ts
+process.exitCode = await serve.run({
+  formatParseError: ({ message, commandPath }) =>
+    `${message}\nRun '${commandPath.join(' ')} --help' for usage.`,
+});
+```
 
 Each command path that can be selected by `run()` needs a handler. Set
 `subcommandRequired: true` when only subcommands are runnable.
@@ -315,6 +328,28 @@ definition that maps more than one argument to the same handler key throws.
 `getValueSource()` and `getConfigValueFile()` accept the handler's converted
 keys or the original argument declaration.
 
+Use `InferHandlerArgs<typeof serve>` for an external handler's argument
+parameter. It follows the selected command's casing and direct invocation
+requirements. Nested values keep their own keys. `Infer<typeof serve>` still
+describes the parse result, including possible subcommand selections.
+If `camelCaseArgs` can be either true or absent, narrow the two possible
+handler shapes with a key check such as `'maxValue' in args`.
+
+When the function signature refers to the command being initialized, give
+the forwarding callback an explicit return type to avoid circular inference.
+
+```ts
+const scan = command('scan', {
+  camelCaseArgs: true,
+  args: [option('max-value', parsers.integer, { required: true })],
+  handler: (args): void => runScan(args),
+});
+
+function runScan(args: InferHandlerArgs<typeof scan>): void {
+  console.log(args.maxValue);
+}
+```
+
 Handlers can read `context.stdin` as a `ReadableStream<Uint8Array>`. It uses
 process stdin by default. Pass a byte stream in `stdin` to either `run()` or
 `runParsed()` to supply input for that invocation.
@@ -360,7 +395,8 @@ Throw `CommandFailure` from a handler to report an expected execution failure.
 `run()` and `runParsed()` write its message to the configured `stderr` sink,
 add a newline when needed, and return its exit code. `invoke()` captures the
 message in `stderr` and `writes`. The exit code defaults to `1` and must be an
-integer from `1` to `255`.
+integer from `1` to `255`. A third argument such as `{ cause: error }`
+preserves the original failure without including it in text or JSON diagnostics.
 
 ```ts
 import { CommandFailure } from '@konstit/cli';
@@ -465,12 +501,17 @@ Use `renderHelp()` and `renderUsage()` when output must be generated without
 parsing arguments.
 
 Expected failures expose structured details through `CliError`: `kind`,
-`argumentName`, `commandPath`, `tokenIndex`, `suggestions`, and
+`argumentName`, `commandPath`, `tokenIndex`, `occurrence`, `valuePath`, `suggestions`, and
 `relatedArguments`, alongside the existing message, rendered `output`, and
 `exitCode`. `tokenIndex` is zero-based in the original argv array, including
 across nested subcommands. It is absent when no input token caused the error,
 such as a missing required argument or an invalid environment/configuration
-value. The path and suggestion arrays are immutable copies.
+value. The path and suggestion arrays are immutable copies. An invalid
+repeatable option value can include its one-based `occurrence`. A nested
+failure identifies the failing component in `valuePath`, ordered from the
+outermost parser inward. A whole-value failure has no inner path.
+The runner omits raw input longer than 256 UTF-16 code units from the
+diagnostic prefix. Custom parsers control their own error messages.
 
 ```ts
 const result = serve.tryParse(['--port', 'invalid', '.']);
@@ -525,6 +566,8 @@ invocation. An empty map gives the test an empty environment.
 
 Pass `signal` to test cancellation or `diagnostics: 'json'` to capture
 framework diagnostics as newline-delimited JSON on stderr.
+Pass `formatParseError` and `parseErrorExitCode` to exercise the same text
+formatting and exit status as the command's `run()` method.
 
 `stdout` and `stderr` contain the concatenated text for each stream. Each item
 in `writes` has a `stream` and a `chunk`, preserving the order and boundaries of
@@ -619,7 +662,8 @@ subcommands the current invocation would leave inactive. The result contains
 `message`. It checks keys, supplied values, and arity without requiring
 missing values that can come from argv, the environment, or defaults. Command
 relations and custom command validators run during normal parsing. Malformed
-config structure raises a `TypeError`.
+config structure raises a `TypeError`. Invalid values are reported by key
+and path. Parser messages are omitted because they can contain config data.
 
 ```ts
 import {
@@ -1122,6 +1166,50 @@ parsers.json(isMyConfig);
 parsers.custom('PORT', parsePort);
 ```
 
+### Lists and pairs
+
+Use `list` for a non-empty sequence inside one token. A following positional
+argument stays separate. `maxItems` is a positive safe integer checked per
+list before parsing the first excess item. `numArgs` controls the option's
+arity independently. Repeatable options collect one result per occurrence
+with the default arity.
+
+```ts
+const ids = parsers.list(parsers.integer, { maxItems: 4 });
+const steps = parsers.list(parsers.enum(['trim', 'upper']));
+const transform = parsers.pair(ids, steps);
+transform.parse('1,2=trim,upper'); // { key: [1, 2], value: ['trim', 'upper'] }
+const labels = parsers.list(parsers.pair(parsers.string, parsers.string));
+labels.parse('a=1,b=x=y,c='); // [{ key: 'a', value: '1' }, { key: 'b', value: 'x=y' }, { key: 'c', value: '' }]
+```
+
+Lists infer `readonly [T, ...T[]]` and reject empty items. Pairs infer
+`{ readonly key: K; readonly value: V }`. They require a non-empty key and
+split at the first separator, leaving the value parser to decide whether
+empty text is valid. `keyValue` remains available for two strings. Spaces
+are preserved. Use a distinct non-empty literal `separator` at each nested
+level, e.g. `parsers.list(transform, { separator: ';' })`. Shell quotes
+do not escape internal separators. Compound parsers do not suggest individual
+components as complete argument values.
+
+With `repeatable: true`, `--ids 2,0 --ids 1` yields `[[2, 0], [1]]`.
+`unique: true` compares arrays and pairs by reference. Use `refine` or
+`map` to enforce uniqueness by content.
+
+Try [the executable example](examples/structured-values.ts):
+
+```sh
+bun examples/structured-values.ts --select-columns 2,0 data.csv --transform 1,2=trim,upper
+bun examples/structured-values.ts data.csv --transform 0=trim --transform 1,2=upper,typo
+```
+
+The second command exits with status 2. The error identifies occurrence 2,
+the value side and item 2. In `CliError` and JSON diagnostics, `occurrence`
+and numeric entries in `valuePath` are one-based. Here `valuePath` is
+`['value', 2]` and `tokenIndex` is 4, the zero-based index in argv.
+
+### Paths and enums
+
 `parsers.path({ kind, mustExist })` returns the supplied path as a string and
 provides a matching `file` or `directory` shell completion hint. An existing
 path must match `kind`, with symlinks checked against their targets.
@@ -1149,6 +1237,12 @@ literal union. Hidden entries remain accepted but are omitted from help, error
 suggestions, and completion. Duplicate or ambiguous spellings are rejected.
 `EnumValue` and `EnumParserOptions` describe these settings; `ValueParser.choices`
 and `ValueParser.ignoreCase` expose their immutable metadata.
+
+Use `normalizeUnknown` to handle additional spellings. Declared values and
+aliases take precedence. After a miss the parser looks up the callback's
+result once, applying the same case policy. The canonical union and visible
+suggestions stay intact. The generated configuration schema allows strings
+outside the suggestions because the callback can accept other spellings.
 
 Compose parsers when conversion or an additional validation rule should be
 reused. `map` transforms the typed value and keeps the source parser's label,

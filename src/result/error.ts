@@ -1,3 +1,5 @@
+import type { ValuePathSegment } from '../parser/compound.js';
+
 /** Machine-readable categories for CLI errors. */
 export const ErrorKind = Object.freeze(
   {
@@ -33,6 +35,10 @@ export type ErrorKind = (typeof ErrorKind)[keyof typeof ErrorKind];
 
 /** Optional context attached to a structured parser failure. */
 export interface CliErrorDetails {
+  /** One-based occurrence of a repeatable CLI option with an invalid value. */
+  readonly occurrence?: number;
+  /** Nested pair sides and one-based list positions within the argument. */
+  readonly valuePath?: readonly ValuePathSegment[];
   /** The schema name of the argument associated with the failure. */
   readonly argumentName?: string;
   /** The command path active when the failure was detected. */
@@ -49,6 +55,10 @@ export interface CliErrorDetails {
 
 /** A structured parser failure. */
 export class CliError extends Error {
+  /** One-based occurrence of a repeatable CLI option with an invalid value. */
+  readonly occurrence?: number;
+  /** Nested pair sides and one-based list positions within the argument. */
+  readonly valuePath?: readonly ValuePathSegment[];
   /** The fixed error name. */
   override readonly name = 'CliError';
   /** The machine-readable category of the failure. */
@@ -91,6 +101,12 @@ export class CliError extends Error {
       throw new RangeError('A CLI error exit code must be an integer from 1 to 255');
     }
     this.kind = kind;
+    if (details.occurrence !== undefined) {
+      this.occurrence = details.occurrence;
+    }
+    if (details.valuePath !== undefined) {
+      this.valuePath = Object.freeze([...details.valuePath]);
+    }
     this.output = output;
     this.exitCode = exitCode;
     if (details.argumentName !== undefined) {
@@ -119,10 +135,11 @@ export class CommandFailure extends Error {
    * Creates a handler failure with an exit code from 1 to 255.
    * @param message The message to write to standard error.
    * @param exitCode The exit status to report. Defaults to 1.
+   * @param options Optional cause, omitted from runner diagnostics.
    * @throws {RangeError} If the exit code is not an integer from 1 to 255.
    */
-  constructor(message: string, exitCode = 1) {
-    super(message);
+  constructor(message: string, exitCode = 1, options?: ErrorOptions) {
+    super(message, options);
     if (!Number.isSafeInteger(exitCode) || exitCode < 1 || exitCode > 255) {
       throw new RangeError('A command failure exit code must be an integer from 1 to 255');
     }

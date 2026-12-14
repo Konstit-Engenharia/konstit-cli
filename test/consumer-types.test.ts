@@ -2,7 +2,7 @@ import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 
-test('keeps configured defaults sound without exact optional properties', () => {
+test('keeps configured defaults and handler arguments sound without exact optional properties', () => {
   const root = resolve(import.meta.dir, '..');
   const executable = resolve(root, 'node_modules/typescript/bin/tsc');
   const result = Bun.spawnSync(

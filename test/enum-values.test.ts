@@ -5,6 +5,7 @@ import {
 } from 'bun:test';
 import {
   command,
+  generateConfigSchema,
   option,
   parsers,
   positional,
@@ -37,6 +38,34 @@ const _descriptor: EnumValue<'fast'> = { value: 'fast', aliases: ['f'] };
 const _enumOptions: EnumParserOptions = { ignoreCase: true };
 
 describe('enum value parsers', () => {
+  test('normalizes unknown spellings once without making the suggestions exhaustive', () => {
+    const calls: string[] = [];
+    const encoding = parsers.enum([{ value: 'utf8', aliases: ['utf-8'] }, 'windows-1252', 'shift_jis'], {
+      ignoreCase: true,
+      normalizeUnknown(input) {
+        calls.push(input);
+        return input === 'ASCII' ? 'windows-1252' : input.trim();
+      },
+    });
+    type _Encoding = Expect<Equal<typeof encoding, ValueParser<'utf8' | 'windows-1252' | 'shift_jis'>>>;
+    expect(encoding.parse('utf8')).toBe('utf8');
+    expect(encoding.parse('UTF-8')).toBe('utf8');
+    expect(encoding.parse('ASCII')).toBe('windows-1252');
+    expect(encoding.parse(' UTF-8 ')).toBe('utf8');
+    expect(() => encoding.parse('invalid')).toThrow('expected one of: utf8, windows-1252, shift_jis');
+    expect(calls).toEqual(['ASCII', ' UTF-8 ', 'invalid']);
+    expect(encoding.completions).toContain('shift_jis');
+    const cli = command('tool', { args: [option('encoding', encoding)] });
+    expect(cli.renderHelp()).toContain('shift_jis');
+    expect(JSON.stringify(generateConfigSchema(cli))).not.toContain('"enum"');
+    expect(() => parsers.enum(['a'], { normalizeUnknown: true } as never)).toThrow('must be a function');
+    const invalid = parsers.enum(['a'], { normalizeUnknown: () => 42 as never });
+    expect(() => invalid.parse('other')).toThrow('must return a string');
+    const caseSensitive = parsers.enum(['utf8'], { normalizeUnknown: (value) => value.trim() });
+    const config = generateConfigSchema(command('tool', { args: [option('encoding', caseSensitive)] }));
+    expect(JSON.stringify(config)).not.toContain('"enum"');
+  });
+
   test('lists visible choices in help when the value label uses a name', () => {
     const parser = parsers.enum([
       'fast',

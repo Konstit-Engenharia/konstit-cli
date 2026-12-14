@@ -33,6 +33,15 @@ assert.deepEqual(cli.parsers.keyValue.parse('MODE=safe'), {
   key: 'MODE',
   value: 'safe',
 });
+const transform = cli.parsers.pair(cli.parsers.integer, cli.parsers.list(cli.parsers.enum(['trim', 'upper'])));
+assert.deepEqual(transform.parse('1=trim,upper'), { key: 1, value: ['trim', 'upper'] });
+const plan = cli.command('plan', { args: [cli.option('transform', transform, { repeatable: true })] });
+const invalidPlan = await testing.invoke(plan, ['--transform', '0=trim', '--transform', '1=upper,bad'], {
+  formatParseError: ({ occurrence, valuePath }) => `${occurrence} /${valuePath?.join('/')}`,
+  parseErrorExitCode: 7,
+});
+assert.equal(invalidPlan.exitCode, 7);
+assert.equal(invalidPlan.stderr, '2 /value/2\n');
 assert.equal(cli.parsers.cron.parse('*/15 * * * *'), '*/15 * * * *');
 assert.equal(cli.parsers.color.parse('oklch(65% 0.2 30)'), 'oklch(65% 0.2 30)');
 assert.equal(cli.parsers.map(cli.parsers.integer, (value) => value * 2).parse('3'), 6);

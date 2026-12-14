@@ -58,6 +58,15 @@ describe('argument files', () => {
     expect(cli.tryParse(argv)).toMatchObject({ type: 'error' });
   });
 
+  test('keeps compound error locations while mapping an expanded token back to argv', async () => {
+    const file = join(directory, 'ids.txt');
+    await Bun.write(file, '--ids\n1\n--ids\n2,x\n');
+    const select = command('select', { args: [option('ids', parsers.list(parsers.integer), { repeatable: true })] });
+    expect(select.tryParse([`@${file}`], { argumentFiles: true })).toMatchObject({
+      error: { tokenIndex: 0, argumentFile: { path: file, line: 4 }, occurrence: 2, valuePath: [2] },
+    });
+  });
+
   test('allows empty files and repeated includes', async () => {
     const empty = join(directory, 'empty.txt');
     const item = join(directory, 'item.txt');

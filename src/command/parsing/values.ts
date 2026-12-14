@@ -7,6 +7,10 @@ import { commandError } from '../../help/diagnostics.js';
 import { createHelpDisplay } from '../../help/render.js';
 import { displayArgument } from '../../help/usage.js';
 import {
+  CompoundValueError,
+  formatValueLocation,
+} from '../../parser/compound.js';
+import {
   DisplayKind,
   ErrorKind,
 } from '../../result/error.js';
@@ -100,6 +104,7 @@ export function storeRawValues(
         source,
         tokenIndices?.[index],
         inheritedArguments,
+        state,
       )
     ),
     display,
@@ -247,6 +252,9 @@ export function storeSwitch(
   recordSuppliedArgument(state, argument.name, 'cli', { source: colorDisabled ? 'env' : 'cli', tokenIndex });
 }
 
+// Keep long lists out of diagnostics, especially when maxItems stopped parsing early.
+const maxDisplayedValueLength = 256;
+
 export function parseWith(
   argument: ArgumentDefinition,
   raw: string,
@@ -257,6 +265,7 @@ export function parseWith(
   source: InputSource = 'cli',
   tokenIndex?: number,
   inheritedArguments: readonly ArgumentDefinition[] = [],
+  state?: ParseState,
 ): unknown {
   if (overrideParser === undefined) {
     throw new Error(`Argument '${argument.name}' has no value parser`);
@@ -271,17 +280,35 @@ export function parseWith(
     const label = source === 'cli' && argument.kind === 'positional'
       ? `<${argument.valueName ?? argument.name.toUpperCase()}>`
       : `'${display}'`;
+    let message = `invalid value for ${label}`;
+    const details = {
+      argumentName: argument.name,
+      ...(tokenIndex === undefined ? {} : { tokenIndex }),
+    };
+    if (source !== 'cli' || argument.sensitive) {
+      throw commandError(ErrorKind.InvalidValue, message, definition, path, inheritedArguments, details);
+    }
+    const compound = cause instanceof CompoundValueError ? cause : undefined;
+    const valuePath = compound?.valuePath;
+    const previous = state === undefined ? undefined : suppliedArgument(state, argument.name);
+    const occurrence = argument.kind === 'option' && argument.repeatable
+      ? previous?.input === 'cli' ? previous.occurrences + 1 : 1
+      : undefined;
+    const detail = compound?.detail ?? (cause instanceof Error ? cause.message : String(cause));
+    const suffix = formatValueLocation(valuePath ?? [], occurrence);
+    if (raw.length <= maxDisplayedValueLength) {
+      message = `invalid value '${raw}' for ${label}`;
+    }
     throw commandError(
       ErrorKind.InvalidValue,
-      source !== 'cli' || argument.sensitive
-        ? `invalid value for ${label}`
-        : `invalid value '${raw}' for ${label}: ${cause instanceof Error ? cause.message : String(cause)}`,
+      `${message}: ${detail}${suffix}`,
       definition,
       path,
       inheritedArguments,
       {
-        argumentName: argument.name,
-        ...(tokenIndex === undefined ? {} : { tokenIndex }),
+        ...details,
+        ...(occurrence === undefined ? {} : { occurrence }),
+        ...(valuePath === undefined || valuePath.length === 0 ? {} : { valuePath }),
       },
     );
   }
