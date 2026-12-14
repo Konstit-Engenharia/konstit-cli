@@ -1,5 +1,6 @@
 import type { ParseOptions } from '../configuration/shape.js';
 import { sanitizeDiagnostic } from '../help/diagnostics.js';
+import type { ValuePathSegment } from '../parser/compound.js';
 import {
   ErrorKind,
   type CliError,
@@ -11,11 +12,20 @@ import {
   requiredValues,
 } from './parsing/relations.js';
 import {
+  compoundRepairs,
+  repairSchema,
+} from './repair-compound.js';
+import {
   inputSite,
   repairable,
+  repairNames,
   repairTargets,
   repairValues,
 } from './repair-inputs.js';
+import {
+  mergeRanked,
+  rankSpellings,
+} from './repair-spelling.js';
 import type { CommandDefinition } from './schema.js';
 
 /** Indices apply in sequence. 'replace' preserves an inline suffix. 'set' replaces the whole token. */
@@ -32,12 +42,16 @@ export interface CommandRepair {
   readonly cost: number;
 }
 
-/** A single unresolved argv token and its value parser. */
+/** A single unresolved value or component and its parser. */
 export interface RepairInput {
   readonly argumentName: string;
   readonly index: number;
   readonly prefix: string;
   readonly placeholder: string;
+  /** Start of the placeholder in the preview token, in UTF-16 code units. */
+  readonly offset?: number;
+  /** Nested field names, pair sides and one-based item positions. */
+  readonly valuePath?: readonly ValuePathSegment[];
   /** Parses an individual answer. Full command validation is done by the template. */
   parse(raw: string): unknown;
 }
@@ -70,9 +84,13 @@ function createTemplate<Value>(
       throw new RangeError('Expected ' + inputs.length + ' repair input(s)');
     }
     const argv = [...repair.argv];
-    inputs.forEach(({ index, prefix }, i) => {
-      argv[index] = prefix + values[i];
-    });
+    // Replace from right to left so earlier offsets stay valid, even if an
+    // answer or a preserved field literally contains another placeholder.
+    for (let i = inputs.length - 1; i >= 0; i--) {
+      const { index, prefix, offset = prefix.length, placeholder } = inputs[i]!;
+      const word = argv[index]!;
+      argv[index] = word.slice(0, offset) + values[i] + word.slice(offset + placeholder.length);
+    }
     return argv;
   };
   return { argv: repair.argv, edits: repair.edits, inputs, input: inputs[0]!, fill, validate: (answers) => parse(fill(answers)) };
@@ -82,7 +100,7 @@ function* editsFor(
   root: CommandDefinition,
   argv: readonly string[],
   error: CliError,
-): Generator<RepairEdit & { input?: RepairTemplate['input']; }> {
+): Generator<RepairEdit & { inputs?: readonly RepairInput[]; distance?: number; }> {
   let command = root;
   const globals = [];
   for (const name of error.commandPath.slice(1)) {
@@ -93,7 +111,7 @@ function* editsFor(
     }
     command = child;
   }
-  const args = [...command.arguments, ...globals].filter((arg) => repairable(command, arg));
+  const available = [...command.arguments, ...globals];
   const { kind, tokenIndex } = error;
   if (kind === ErrorKind.UnknownArgument || kind === ErrorKind.InvalidSubcommand) {
     if (tokenIndex === undefined) {
@@ -103,18 +121,14 @@ function* editsFor(
     if (!original || (original.startsWith('-') && !original.startsWith('--') && original.length !== 2)) {
       return;
     }
-    for (const token of error.suggestions) {
-      const visible = original.startsWith('-')
-        ? args.some((arg) =>
-          (arg.long !== undefined && token === '--' + arg.long) || (arg.short !== undefined && token === '-' + arg.short)
-        )
-        : command.subcommands.some((child) => !child.hidden && child.name === token);
-      if (visible) {
-        yield { type: 'replace', index: tokenIndex, token };
-      }
+    const spelling = original.startsWith('--') ? original.split('=', 1)[0]! : original;
+    const ambiguous = error.suggestions.length > 1 ? error.suggestions : undefined;
+    for (const { value, distance } of repairNames(command, available, spelling, ambiguous)) {
+      yield { type: 'replace', index: tokenIndex, token: value, distance };
     }
     return;
   }
+  const args = available.filter((arg) => repairable(command, arg));
   if (kind === ErrorKind.ArgumentConflict) {
     for (const [name, index,] of conflictLocations.get(error) ?? []) {
       const arg = args.find((item) => item.name === name);
@@ -143,9 +157,14 @@ function* editsFor(
         continue;
       }
       const required = name === error.argumentName ? requiredValues.get(error) : undefined;
+      if (!required && (arg.valueDelimiter || repairSchema(arg.parser!))) {
+        yield* compoundRepairs(arg, site);
+        continue;
+      }
       const values = repairValues(arg, required?.expected);
-      for (const value of values) {
-        yield { type: site.type, index: site.index, token: site.prefix + value };
+      const raw = kind === ErrorKind.InvalidValue ? argv[site.index]!.slice(site.prefix.length) : undefined;
+      for (const { value, distance } of rankSpellings(raw, values)) {
+        yield { type: site.type, index: site.index, token: site.prefix + value, distance };
       }
       if (
         values.length === 0 && !required
@@ -157,7 +176,7 @@ function* editsFor(
           type: site.type,
           index: site.index,
           token: site.prefix + placeholder,
-          input: { argumentName: arg.name, index: site.index, prefix: site.prefix, placeholder, parse: (raw) => arg.parser!.parse(raw) },
+          inputs: [{ argumentName: arg.name, index: site.index, prefix: site.prefix, placeholder, parse: (raw) => arg.parser!.parse(raw) }],
         };
       }
       continue;
@@ -182,17 +201,27 @@ export function findRepairs<Value>(
   if (initial.type !== 'error' || options.argumentFiles) {
     return { verified, templates };
   }
-  const queue: (Candidate<Value> & { inputs: readonly RepairInput[]; })[] = [{
+  let queue: { repair: CommandRepair; error: CliError; inputs: readonly RepairInput[]; distance: number; }[] = [{
     repair: { argv, edits: [], cost: 0 },
-    result: initial,
+    error: initial.error,
     inputs: [],
+    distance: 0,
   }];
   const seen = new Set([JSON.stringify([argv, []])]);
-  for (const { repair, result, inputs } of queue) {
-    if (result.type !== 'error' || repair.cost >= 6) {
-      continue;
-    }
-    for (const { input, ...edit } of editsFor(root, repair.argv, result.error)) {
+  for (let depth = 0; depth < 6 && queue.length; depth++) {
+    // Compare all branches at this edit count before spending the parse budget.
+    // Distance stays internal so cost and the serialized edits retain their meaning.
+    const layer = queue.map(({ repair, error, inputs, distance }) =>
+      editsFor(root, repair.argv, error).map(({ inputs: added = [], distance: delta = 0, ...edit }) => ({
+        repair,
+        inputs,
+        added,
+        edit,
+        distance: distance + delta,
+      }))
+    );
+    queue = [];
+    for (const { repair, inputs, added, edit, distance } of mergeRanked(layer)) {
       const next = [...repair.argv];
       if (edit.type === 'insert') {
         next.splice(edit.index, 0, edit.token);
@@ -209,10 +238,8 @@ export function findRepairs<Value>(
       const delta = edit.type === 'insert' ? 1 : edit.type === 'remove' ? -1 : 0;
       const slots = inputs.filter((slot) => edit.type === 'insert' || slot.index !== edit.index)
         .map((slot) => slot.index >= edit.index ? { ...slot, index: slot.index + delta } : slot);
-      if (input) {
-        slots.push(input);
-      }
-      const key = JSON.stringify([next, slots.map((slot) => slot.index)]);
+      slots.push(...added);
+      const key = JSON.stringify([next, slots.map((slot) => [slot.index, slot.offset])]);
       if (seen.has(key)) {
         continue;
       }
@@ -221,7 +248,7 @@ export function findRepairs<Value>(
       const parsed = tryParseConfigured<Value>(root, next, color, options, undefined, locations);
       const candidate = { argv: next, edits, cost: repair.cost + 1 };
       if (parsed.type === 'error') {
-        queue.push({ repair: candidate, result: parsed, inputs: slots });
+        queue.push({ repair: candidate, error: parsed.error, inputs: slots, distance });
       } else if (parsed.type === 'value') {
         if (!locations) {
           verified.push({ repair: candidate, result: parsed });

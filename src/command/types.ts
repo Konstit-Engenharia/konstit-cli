@@ -14,6 +14,7 @@ import type {
   CommandConfig,
   ParseOptions,
 } from '../configuration/shape.js';
+import type { ValuePathSegment } from '../parser/compound.js';
 import type { DeprecationWarning } from '../result/deprecation.js';
 import type {
   CliError,
@@ -77,6 +78,8 @@ export type ExternalSubcommandResolver<ExternalSubcommand extends AnyCommand = A
 export interface PromptRequest {
   /** The schema name of the value being requested. */
   readonly argumentName: string;
+  /** Location within a compound value during interactive repair. */
+  readonly valuePath?: readonly ValuePathSegment[];
   /** The selected command path. */
   readonly commandPath: readonly string[];
   /** The configured prompt text. */

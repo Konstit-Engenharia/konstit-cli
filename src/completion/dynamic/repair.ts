@@ -5,16 +5,19 @@ import {
 } from '../../command/parsing/relations.js';
 import {
   repairable,
+  repairNames,
   repairTargets,
   repairValues,
 } from '../../command/repair-inputs.js';
-import { suggestTokenCandidates } from '../../help/diagnostics.js';
+import { rankSpellings } from '../../command/repair-spelling.js';
 import { CliError } from '../../result/error.js';
 import {
   filterAndDedupe,
   freezeResult,
+  suggestValues,
 } from './candidates.js';
 import { filterConflicts } from './conflicts.js';
+import { valueTarget } from './scan.js';
 import type {
   DynamicCompletionCandidate,
   DynamicCompletionResult,
@@ -56,8 +59,31 @@ export function repairCompletion(
   if (state.cursor.state.kind === 'literal') {
     return result;
   }
-  const { command, inheritedGlobals, args } = state.active;
+  const { command, args } = state.active;
   const { names, expected, why } = nextRequirement(state);
+  const argument = result.argument;
+  if (
+    filter && !result.candidates.length && result.current && argument && !argument.completion
+    && repairable(command, argument)
+    && !(names.includes(argument.name) && expected !== undefined)
+  ) {
+    // Reuse completion's active component, including record key exclusions and
+    // hidden choices. Compare just the fragment, never the preserved prefix.
+    const { current, outputPrefix } = target ?? valueTarget(argument, word, '');
+    const prefix = current.slice(0, current.length - result.current.length);
+    const { candidates } = suggestValues(argument.parser, current, false);
+    const byFragment = new Map(candidates.map((item) => [item.value.slice(prefix.length), item]));
+    const matches = rankSpellings(result.current, [...byFragment.keys()], true).slice(0, 5);
+    if (matches.length) {
+      return freezeResult({
+        ...result,
+        candidates: matches.map(({ value }) => {
+          const candidate = byFragment.get(value)!;
+          return Object.freeze({ ...candidate, value: outputPrefix + candidate.value });
+        }),
+      });
+    }
+  }
   if (target) {
     const arg = target.argument;
     if (
@@ -88,13 +114,8 @@ export function repairCompletion(
     preferred.push(candidate);
   }
   if (!result.candidates.length && filter && word && !word.includes('=')) {
-    for (const value of suggestTokenCandidates(word, command, inheritedGlobals)) {
-      const visible = word.startsWith('-')
-        ? args.some((arg) => repairable(command, arg) && (value === '--' + arg.long || value === '-' + arg.short))
-        : command.subcommands.some((child) => child.name === value && !child.hidden);
-      if (visible) {
-        preferred.push({ value });
-      }
+    for (const { value } of repairNames(command, args, word)) {
+      preferred.push({ value });
     }
   }
   return freezeResult({ ...result, ...filterConflicts(state, filterAndDedupe([...preferred, ...result.candidates], '', false)) });

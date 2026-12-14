@@ -153,7 +153,7 @@ function suggestObject(schema: ObjectSchema, input: string, filter: boolean): Pa
 }
 
 // Follow the same literal separators as parsing without executing application callbacks.
-function suggestValues(
+export function suggestValues(
   parser: ValueParser<unknown> | undefined,
   current: string,
   filter: boolean,

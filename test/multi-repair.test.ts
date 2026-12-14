@@ -74,7 +74,7 @@ test('resumes partial multi-value options and positionals, with no speculative v
   const coords = command('shape', { args: [positional('coords', parsers.integer, { numArgs: 2, required: true })] });
   expect(coords.repairTemplates(['3'])[0]?.fill('4')).toEqual(['3', '4']);
   const delimited = command('shape', { args: [option('points', parsers.integer, { numArgs: 2, valueDelimiter: ',' })] });
-  expect(delimited.repairTemplates(['--points', '3'])).toEqual([]);
+  expect(delimited.repairTemplates(['--points', '3'])[0]?.fill('4')).toEqual(['--points', '3', '4']);
 });
 
 test('combines dependencies but keeps mutually exclusive alternatives separate', () => {

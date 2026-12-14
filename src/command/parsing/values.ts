@@ -94,6 +94,7 @@ export function storeRawValues(
   tokenIndex?: number,
   inheritedArguments: readonly ArgumentDefinition[] = [],
   argsOverrideSelf = definition.argsOverrideSelf,
+  inline?: string,
 ): void {
   storeParsedValues(
     argument,
@@ -109,6 +110,7 @@ export function storeRawValues(
         tokenIndices?.[index],
         inheritedArguments,
         state,
+        tokenIndices?.[index] === tokenIndex ? inline : undefined,
       )
     ),
     display,
@@ -259,8 +261,9 @@ export function storeSwitch(
 // Keep long lists out of diagnostics, especially when maxItems stopped parsing early.
 const maxDisplayedValueLength = 256;
 
-// Distinguish a rejected raw token from an application-level validation failure.
-export const rejectedTokens = new WeakSet<Error>();
+// Keep the original attachment boundary, including aliases, short clusters and
+// delimiters. A standalone value can itself look like an option.
+export const rejectedTokens = new WeakMap<Error, number | undefined>();
 
 export function parseWith(
   argument: ArgumentDefinition,
@@ -273,6 +276,7 @@ export function parseWith(
   tokenIndex?: number,
   inheritedArguments: readonly ArgumentDefinition[] = [],
   state?: ParseState,
+  inline?: string,
 ): unknown {
   // Presence and arity are known, but no user parser should see a placeholder.
   if (tokenIndex !== undefined && state?.session.templateInputs?.get(tokenIndex) === argument.name) {
@@ -322,7 +326,7 @@ export function parseWith(
         ...(valuePath === undefined || valuePath.length === 0 ? {} : { valuePath }),
       },
     );
-    rejectedTokens.add(error);
+    rejectedTokens.set(error, inline?.length);
     throw error;
   }
 }

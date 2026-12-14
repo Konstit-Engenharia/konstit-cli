@@ -176,6 +176,13 @@ programming errors still throw.
 passed the normal parser with the supplied parse options. A valid invocation, help or version
 request, or failure with no verified correction returns an empty array.
 
+For the same number of edits, repairs and templates prefer closer spellings. Each inserted, deleted
+or substituted character and each adjacent swap counts as one spelling change. The search compares
+names and rejected values case-insensitively, adding up changes across misspelled fields. For
+example, `--format=jsno` ranks `json` ahead of `text` even when `text` was declared first. Missing
+values have no spelling preference. Ties keep declaration order. The public `cost` still counts argv
+edits.
+
 ```ts
 import {
   command,
@@ -248,6 +255,38 @@ exposes `parse(raw)` for checking one answer. A value-dependent rule may introdu
 requirement once the real values are known. Interactive repair asks for confirmation of the
 additional edits and keeps the answers already supplied.
 
+Repairs can also change individual fields inside a token. For example, the following command keeps
+the supplied host, offers each visible mode, and asks for the missing port.
+
+```ts
+const deploy = command('deploy', {
+  args: [option(
+    'server',
+    parsers.object({
+      host: parsers.string,
+      mode: parsers.enum(['fast', 'safe']),
+      port: parsers.integer,
+    }),
+  )],
+});
+const [server,] = deploy.repairTemplates(['--server=host=api,mode=fst']);
+// server?.argv is ['--server=host=api,mode=fast,port=<PORT>']
+server?.input.parse('8080'); // 8080
+server?.fill('8080'); // ['--server=host=api,mode=fast,port=8080']
+```
+
+Lists, pairs, tuples, records, objects and arguments with `valueDelimiter` preserve valid
+components, including aliases and their order. A missing list or record starts with one item.
+Objects add only missing required fields. For a union, a separator that identifies one structured
+alternative allows repair within that alternative. Otherwise the search uses whole-value choices.
+Explicit whole-token completions on a parser wrapper take precedence.
+
+Several inputs can share an argv index. A compound input's `offset` locates the placeholder in the
+preview token in UTF-16 code units. Its `valuePath` identifies the field by name, pair side or
+one-based position, starting with the item number for `valueDelimiter`. Interactive prompt callbacks
+receive the same path. Use `input.parse()` to check individual answers, including enclosing
+separators, and `template.validate()` to check the assembled command.
+
 JSON diagnostics include `repairs` with `cost` and `edits`, and `repairTemplates` with `input`,
 `inputs` and `edits` when available. Apply edits in order using zero-based indices. A `replace` edit
 preserves the original inline `=value` suffix. A `set` edit replaces the entire token. Programmatic
@@ -256,10 +295,10 @@ preserves the original inline `=value` suffix. A `set` edit replaces the entire 
 The search follows successive parse errors, correcting visible spellings, adding missing flags or
 counters, and removing standalone conflicting long flags. It explores at most 64 new invocations to
 a depth of six edits. Fixed-arity options and positionals can resume after partially supplied
-values. The search skips argument-file expansion mode, literal tails and delimited inputs. Review
-the proposed changes, since a valid command may have different effects. Parsers, validators and
-external command resolvers can run multiple times. Keep them free of side effects. Search never
-calls handlers or lifecycle hooks.
+values. A compound token counts as one edit with up to six unresolved components. The search skips
+argument-file expansion mode and literal tails. Review the proposed changes, since a valid command
+may have different effects. Parsers, validators and external command resolvers can run multiple
+times. Keep them free of side effects. Search never calls handlers or lifecycle hooks.
 
 ### Argument files
 
@@ -1918,8 +1957,9 @@ detects and serves dynamic completion requests.
 Enable repair-aware completion with `cli.run({ repair: 'suggest' })` or any other repair mode. For
 direct calls, pass `{ repair: true }` to `resolveDynamicCompletion()`. With `--mapped` already
 supplied, the next word can prioritize `--format=json`. Completing `--format=` narrows the choices
-to the required value. If no candidate matches a prefix, the resolver can suggest a corrected option
-or subcommand spelling.
+to the required value. If no candidate matches a prefix, the resolver can suggest a corrected
+option, subcommand, value or active component, with closer spellings first. For example, a list of
+modes can complete `--modes=safe,fst` to `--modes=safe,fast` without changing the first item.
 
 Repair-aware completion filters conflicting options, group members, exclusive arguments,
 non-repeatable options already supplied and subcommands blocked by local arguments. Shell

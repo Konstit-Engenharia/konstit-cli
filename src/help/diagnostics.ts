@@ -80,8 +80,9 @@ export function suggestToken(
   return suggestion === undefined ? '' : `; a similar argument exists: '${suggestion}'`;
 }
 
-function editDistance(left: string, right: string): number {
-  const previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+export function editDistance(left: string | readonly string[], right: string | readonly string[], swaps = false): number {
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  let older: number[] = [];
   for (let leftIndex = 1; leftIndex <= left.length; leftIndex += 1) {
     const current = [leftIndex];
     for (let rightIndex = 1; rightIndex <= right.length; rightIndex += 1) {
@@ -91,8 +92,15 @@ function editDistance(left: string, right: string): number {
       current[rightIndex] = left[leftIndex - 1] === right[rightIndex - 1]
         ? substitution
         : 1 + Math.min(substitution, deletion, insertion);
+      if (
+        swaps && leftIndex > 1 && rightIndex > 1
+        && left[leftIndex - 1] === right[rightIndex - 2] && left[leftIndex - 2] === right[rightIndex - 1]
+      ) {
+        current[rightIndex] = Math.min(current[rightIndex]!, older[rightIndex - 2]! + 1);
+      }
     }
-    previous.splice(0, previous.length, ...current);
+    older = previous;
+    previous = current;
   }
   return previous[right.length] ?? 0;
 }

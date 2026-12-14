@@ -1,4 +1,5 @@
 import type { ArgumentDefinition } from '../argument/index.js';
+import { formatValueLocation } from '../parser/compound.js';
 import {
   ErrorKind,
   type CliError,
@@ -58,24 +59,28 @@ export async function selectRepair<Value>(
   let problem = '';
   while (true) {
     const input = template.inputs[position]!;
+    const label = input.argumentName + formatValueLocation(input.valuePath ?? []);
     const last = answers.length === template.inputs.length || position === template.inputs.length - 1;
     const value = await ask({
       argumentName: input.argumentName,
+      ...(input.valuePath ? { valuePath: input.valuePath } : {}),
       commandPath: error.commandPath,
       sensitive: false,
-      message: problem + 'Enter ' + input.argumentName + (last ? ' to run' : ' to continue') + ', or press Enter to cancel:',
+      message: problem + 'Enter ' + label + (last ? ' to run' : ' to continue') + ', or press Enter to cancel:',
     });
     if (!value || options.signal?.aborted) {
       return undefined;
     }
-    answers[position] = value;
-    if (answers.length < template.inputs.length) {
+    if (!last || input.valuePath) {
       try {
         input.parse(value);
       } catch {
-        problem = 'Invalid value for ' + input.argumentName + '. ';
+        problem = 'Invalid value for ' + label + '. ';
         continue;
       }
+    }
+    answers[position] = value;
+    if (!last) {
       problem = '';
       position++;
       continue;
@@ -105,7 +110,16 @@ export async function selectRepair<Value>(
       return parsed;
     }
     const failure = parsed.error;
-    position = template.inputs.findIndex((slot) => slot.index === failure.tokenIndex);
+    // A record can reject a duplicate key even when its individual parser
+    // accepted it. Retry that component without losing earlier answers.
+    const path = failure.valuePath;
+    position = template.inputs.findIndex((slot) =>
+      slot.index === failure.tokenIndex && path?.length === slot.valuePath?.length
+      && path?.every((part, i) => part === slot.valuePath![i])
+    );
+    if (position < 0) {
+      position = template.inputs.findIndex((slot) => slot.index === failure.tokenIndex);
+    }
     if (position < 0) {
       position = template.inputs.findIndex((slot) => slot.argumentName === failure.argumentName);
     }

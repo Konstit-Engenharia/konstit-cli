@@ -236,7 +236,7 @@ function parseOptionOccurrence(
   } else if (values.length === 0 && argument.hasDefaultMissingValue) {
     storeParsedValues(argument, [argument.defaultMissingValue], display, definition, path, state, 'cli', index, inherited, overrideSelf);
   } else {
-    storeRawValues(argument, values, display, definition, path, state, 'cli', valueIndices, index, inherited, overrideSelf);
+    storeRawValues(argument, values, display, definition, path, state, 'cli', valueIndices, index, inherited, overrideSelf, inline);
   }
 }
 

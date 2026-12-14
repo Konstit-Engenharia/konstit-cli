@@ -10,10 +10,33 @@ import {
   requiredValues,
 } from './parsing/relations.js';
 import { rejectedTokens } from './parsing/values.js';
+import { repairSchema } from './repair-compound.js';
+import { rankSpellings } from './repair-spelling.js';
 import type { CommandDefinition } from './schema.js';
 
 export function repairable(command: CommandDefinition, arg: ArgumentDefinition): boolean {
   return !arg.hidden && !arg.sensitive && arg.deprecated === undefined && !command.overrides.some((rule) => rule.source === arg.name);
+}
+
+/** Match canonical spellings within the same command scope and token kind. */
+export function repairNames(command: CommandDefinition, args: readonly ArgumentDefinition[], word: string, ambiguous?: readonly string[]) {
+  const names: string[] = [];
+  if (word.startsWith('-')) {
+    const long = word.startsWith('--');
+    for (const arg of args) {
+      const name = long ? arg.long : arg.short;
+      if (name && repairable(command, arg)) {
+        names.push((long ? '--' : '-') + name);
+      }
+    }
+  } else {
+    for (const child of command.subcommands) {
+      if (!child.hidden && child.deprecated === undefined && (!ambiguous || ambiguous.includes(child.name))) {
+        names.push(child.name);
+      }
+    }
+  }
+  return rankSpellings(word, names, !ambiguous);
 }
 
 export function repairTargets(error: CliError): readonly (string | undefined)[] {
@@ -55,14 +78,20 @@ export interface InputSite {
   readonly type: 'insert' | 'set';
   readonly index: number;
   readonly prefix: string;
+  readonly raw?: string;
 }
 
 /** Each edit supplies one token. Partial occurrences resume after their last consumed value. */
 export function inputSite(arg: ArgumentDefinition, error: CliError, argv: readonly string[], insertAt: number): InputSite | undefined {
-  if (arg.valueDelimiter !== undefined || arg.literal) {
+  if (arg.literal) {
     return;
   }
   const index = requiredValues.get(error)?.index ?? error.tokenIndex;
+  if (index !== undefined && rejectedTokens.has(error) && (arg.valueDelimiter || repairSchema(arg.parser!))) {
+    const word = argv[index]!;
+    const start = word.length - (rejectedTokens.get(error) ?? word.length);
+    return { type: 'set', index, prefix: word.slice(0, start), raw: word.slice(start) };
+  }
   if (error.kind === ErrorKind.TooFewValues && arg.repeatable && error.relatedArguments.length) {
     return { type: 'insert', index: insertAt, prefix: '--' + arg.long + '=' };
   }
