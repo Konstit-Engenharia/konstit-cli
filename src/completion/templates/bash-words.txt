@@ -1,0 +1,22 @@
+  # Readline may split one argv token at '=' or ':' and replace only its last part.
+  local prefix="" word rest="${COMP_LINE-}" i last=-1
+  local -a words=()
+  if [[ -n "${COMP_POINT-}" ]]; then rest="${rest:0:COMP_POINT}"; fi
+  rest="${rest#*"${COMP_WORDS[0]}"}"
+  for ((i=1; i<=COMP_CWORD; i++)); do
+    word="${COMP_WORDS[i]}"
+    if (( i == COMP_CWORD )) && [[ -n "${COMP_POINT-}" ]]; then
+      local fragment="${rest#"${rest%%[![:space:]]*}"}"
+      if [[ "$word" == "$fragment"* ]]; then word="$fragment"; fi
+    fi
+    if (( last >= 0 )) && [[ -n "$word" && "$rest" == "$word"* && ( "$word" == [=:]* || "${words[last]}" == *[=:] ) ]]; then
+      words[last]+="$word"
+    else
+      ((++last))
+      words[last]="$word"
+    fi
+    rest="${rest#*"$word"}"
+  done
+  if (( $# >= 2 && last >= 0 )) && [[ "${words[last]}" == *"$2" ]]; then
+    prefix="${words[last]%"$2"}"
+  fi

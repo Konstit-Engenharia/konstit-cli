@@ -82,18 +82,23 @@
 }
 
 {{NAME}}_complete_value() {
-  local key="$1:$2" current="$3" candidate handled=1 ignore_case=0 restore_nocasematch=0
+  local key="$1:$2" current="$3" candidate handled=1 prefix="${4-}" delimiter delimiter_hex ignore_case=0 restore_nocasematch=0
   local -a candidates=()
   case "$key" in
 {{STATIC_VALUE_CASES}}
   esac
   if (( handled == 0 )); then
+    {{NAME}}_decode_hex "$delimiter_hex"; delimiter="$REPLY"
+    if [[ -n "$delimiter" && "$current" == *"$delimiter"* ]]; then
+      prefix+="${current%"$delimiter"*}$delimiter"
+      current="${current##*"$delimiter"}"
+    fi
     if (( ignore_case )) && ! shopt -q nocasematch; then
       shopt -s nocasematch
       restore_nocasematch=1
     fi
     for candidate in "${candidates[@]}"; do
-      [[ "$candidate" == "$current"* ]] && COMPREPLY+=("$candidate")
+      [[ "$candidate" == "$current"* ]] && COMPREPLY+=("$prefix$candidate")
     done
     if (( restore_nocasematch )); then shopt -u nocasematch; fi
     return 0
@@ -113,8 +118,8 @@
 
 {{PENDING_TRANSITION}}
 
-{{NAME}}() {
-  local context="0" word child current previous option suffix candidate spec
+{{NAME}}_complete() {
+  local context="0" word child current option candidate spec
   local candidate_context routed_context offer_subcommands=0
   local pending_option="" pending_delimiter="__NONE__" pending_delimiter_hex positional_key maximum cluster short attached output_prefix attached_present
   local scan_state=command pending_terminator="" pending_terminator_hex positional_trailing
@@ -123,8 +128,8 @@
   local pending_allow_hyphen=0 pending_allow_negative=0 pending_single_raw=0 pending_raw_count=0
   local positional_handled=1 positional_index=0 positional_remaining=0 consume_as_positional=0 positional_allow_hyphen=0 positional_allow_negative=0 positional_repeatable=0 pending_action=""
   COMPREPLY=()
-  for ((index = 1; index < COMP_CWORD; index++)); do
-    word="${COMP_WORDS[index]}"
+  for ((index = 0; index < last; index++)); do
+    word="${words[index]}"
     if [[ "$scan_state" == option-values ]]; then
       {{NAME}}_pending_transition "$word"
       case "$pending_action" in
@@ -171,8 +176,7 @@
         {{NAME}}_decode_hex "$pending_delimiter_hex"; pending_delimiter="$REPLY"
         {{NAME}}_decode_hex "$pending_terminator_hex"; pending_terminator="$REPLY"
         [[ -z "$pending_delimiter" ]] && pending_delimiter="__NONE__"
-        suffix="${word#*=}"
-        {{NAME}}_value_count "$suffix" "$pending_delimiter"
+        {{NAME}}_value_count "${word#*=}" "$pending_delimiter"
         pending_consumed="$REPLY"
         pending_raw_count=1
         if (( pending_max < 0 || pending_consumed < pending_max )) && (( !pending_single_raw )); then
@@ -222,7 +226,7 @@
             scan_state=option-values
           fi
           break
-        elif {{NAME}}_declared_option "$context" "$short"; then
+        elif {{NAME}}_bound_option "$context" "$short"; then
           continue
         else
           break
@@ -254,8 +258,7 @@
       fi
     fi
   done
-  current="${COMP_WORDS[COMP_CWORD]}"
-  previous="${COMP_WORDS[COMP_CWORD-1]:-}"
+  current="${words[last]}"
   if [[ "$scan_state" == option-values ]]; then
     {{NAME}}_pending_transition "$current"
     case "$pending_action" in
@@ -269,16 +272,18 @@
     esac
   fi
   candidate_context="$context"
-  if (( {{HAS_DEFAULT_SUBCOMMANDS}} )) && [[ "$scan_state" == command && "$current" != -- ]] && ! {{NAME}}_literal_positional "$context" "$positional_index"; then
-    if [[ "$current" != -* ]] && {{NAME}}_default_subcommand "$context" >/dev/null; then offer_subcommands=1; fi
-    routed_context="$({{NAME}}_default_context "$context" "$positional_index" "$current")"
-    if [[ "$routed_context" != "$context" ]]; then context="$routed_context"; positional_index=0; fi
+  if [[ "$scan_state" == command && "$current" != -- ]] && ! {{NAME}}_literal_positional "$context" "$positional_index"; then
+    if [[ "$current" != -* ]]; then offer_subcommands=1; fi
+    if (( {{HAS_DEFAULT_SUBCOMMANDS}} )); then
+      routed_context="$({{NAME}}_default_context "$context" "$positional_index" "$current")"
+      if [[ "$routed_context" != "$context" ]]; then context="$routed_context"; positional_index=0; fi
+    fi
   fi
   if [[ "$scan_state" == command ]] && {{NAME}}_literal_positional "$context" "$positional_index"; then scan_state=literal; fi
   consume_as_positional=0
   if [[ "$scan_state" == literal || "$current" != -* ]]; then
     consume_as_positional=1
-  elif [[ "$current" != -- ]]; then
+  elif [[ "$current" != -- && "$current" != - ]]; then
     if positional_spec="$({{NAME}}_positional_spec "$context" "$positional_index")"; then
       IFS=$'\t' read -r maximum positional_delimiter_hex positional_allow_hyphen positional_allow_negative positional_repeatable positional_terminator_hex positional_trailing <<< "$positional_spec"
       if ! {{NAME}}_declared_option "$context" "$current"; then
@@ -286,40 +291,7 @@
       fi
     fi
   fi
-  if [[ "$scan_state" == command && "$current" == -?* && "$current" != --* ]]; then
-    cluster="${current:1}"
-    for ((short_index = 0; short_index < ${#cluster}; short_index++)); do
-      short="-${cluster:short_index:1}"
-      if {{NAME}}_takes_value "$context" "$short"; then
-        attached="${cluster:short_index+1}"
-        attached_present=0
-        if [[ -n "$attached" ]]; then attached_present=1; fi
-        output_prefix="${current:0:short_index+2}"
-        if (( attached_present )) && [[ "$attached" == =* ]]; then attached="${attached:1}"; output_prefix+="="; fi
-        if (( attached_present )); then
-          {{NAME}}_complete_value "$context" "$short" "$attached" || return 0
-          local -a values=("${COMPREPLY[@]}")
-          COMPREPLY=()
-          for candidate in "${values[@]}"; do COMPREPLY+=("$output_prefix$candidate"); done
-          return 0
-        fi
-        break
-      elif ! {{NAME}}_declared_option "$context" "$short"; then
-        break
-      fi
-    done
-  fi
-  if [[ "$scan_state" == command && "$current" == --*=* ]]; then
-    option="${current%%=*}"
-    suffix="${current#*=}"
-    if {{NAME}}_takes_value "$context" "$option"; then
-      {{NAME}}_complete_value "$context" "$option" "$suffix" || return 0
-      local -a values=("${COMPREPLY[@]}")
-      COMPREPLY=()
-      for candidate in "${values[@]}"; do COMPREPLY+=("$option=$candidate"); done
-      return 0
-    fi
-  fi
+{{CURRENT_OPTION}}
   if (( consume_as_positional )); then
     positional_key="@positional:$positional_index"
     {{NAME}}_complete_value "$context" "$positional_key" "$current"
@@ -327,11 +299,17 @@
   fi
   if (( offer_subcommands )) || { [[ "$scan_state" == command ]] && (( consume_as_positional == 0 )); }; then
     while IFS= read -r candidate; do
+      [[ -z "$current" && "$candidate" == -* && $positional_handled == 0 && "$context" == "$candidate_context" ]] && continue
       [[ "$candidate" == "$current"* ]] && COMPREPLY+=("$candidate")
     done < <({{NAME}}_candidates "$candidate_context")
   fi
   if (( positional_handled != 0 && consume_as_positional )) && {{NAME}}_allows_files "$context:$positional_index"; then
     while IFS= read -r candidate; do COMPREPLY+=("$candidate"); done < <(compgen -f -- "$current")
   fi
+}
+{{NAME}}() {
+{{BASH_WORDS}}
+  {{NAME}}_complete
+  if [[ -n "$prefix" ]]; then COMPREPLY=("${COMPREPLY[@]#"$prefix"}"); fi
 }
 complete -F {{NAME}} {{EXECUTABLE_QUOTED}}

@@ -7,7 +7,7 @@ import {
   builtinOptionTokens,
   candidates,
   childScanEntries,
-  completionForArguments,
+  completionForArgument,
   declaredOptionTokens,
   literalPositionalKeys,
   optionTokens,
@@ -19,6 +19,7 @@ import {
 import {
   bourneScanReplacements,
   casePatterns,
+  encodeShellDelimiter,
   shellOptionSpec,
   shellPositionalSpec,
 } from './spec.js';
@@ -39,7 +40,9 @@ export function generateZsh(
         staticValueCases.push(
           `    ${casePatterns(node.id, completion.tokens)}) values=(${
             completion.values.map(({ value }) => shellQuote(value)).join(' ')
-          }); descriptions=(${descriptions.map(shellQuote).join(' ')}); ignore_case=${completion.ignoreCase === true ? 1 : 0} ;;`,
+          }); descriptions=(${descriptions.map(shellQuote).join(' ')}); delimiter_hex=${
+            shellQuote(encodeShellDelimiter(completion.delimiter))
+          }; ignore_case=${completion.ignoreCase === true ? 1 : 0} ;;`,
         );
       }
       if (completion.hint !== undefined) {
@@ -93,12 +96,10 @@ export function generateZsh(
       ];
     }).join('\n'),
     SUBCOMMAND_CASES: nodes.flatMap((node) =>
-      childScanEntries(node, nodes).map(([token, target,]) =>
-        `    ${shellQuote(`${node.id}:${token}`)}) print -r -- ${shellQuote(target.id)} ;;`
-      )
+      childScanEntries(node).map(([token, target,]) => `    ${shellQuote(`${node.id}:${token}`)}) print -r -- ${shellQuote(target.id)} ;;`)
     ).join('\n'),
     CANDIDATE_CASES: nodes.map((node) => {
-      const values = candidates(node, nodes).map(({ value }) => shellQuote(value));
+      const values = candidates(node).map(({ value }) => shellQuote(value));
       return `    ${shellQuote(node.id)}) reply=(${values.join(' ')}) ;;`;
     }).join('\n'),
     STATIC_VALUE_CASES: staticValueCases.join('\n'),
@@ -108,7 +109,7 @@ export function generateZsh(
         if (argument.hidden) {
           return [];
         }
-        const completion = completionForArguments([argument]);
+        const completion = completionForArgument(argument);
         return completion.values.length === 0 && completion.hint === undefined
           ? [`    ${shellQuote(`${node.id}:${index}`)}) return 0 ;;`]
           : [];

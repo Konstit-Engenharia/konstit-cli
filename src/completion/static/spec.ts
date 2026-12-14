@@ -1,6 +1,7 @@
 import type { ArgumentDefinition } from '../../argument/types.js';
 import { shellQuote } from '../quotes.js';
 import {
+  bourneCurrentOption,
   bourneDefaultRouting,
   bournePendingTransition,
 } from '../templates.js';
@@ -14,6 +15,7 @@ export function bourneScanReplacements(nodes: readonly CompletionNode[]): Readon
   return {
     HAS_DEFAULT_SUBCOMMANDS: entries.length === 0 ? '0' : '1',
     DEFAULT_ROUTING: entries.length === 0 ? '' : bourneDefaultRouting,
+    CURRENT_OPTION: bourneCurrentOption,
     PENDING_TRANSITION: bournePendingTransition,
     DEFAULT_SUBCOMMAND_CASES: entries.map(([id, child,]) => `    ${shellQuote(id)}) printf '%s\\n' ${shellQuote(child)} ;;`).join('\n'),
   };

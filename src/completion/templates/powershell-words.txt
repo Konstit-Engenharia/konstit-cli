@@ -1,0 +1,36 @@
+  # The native completer receives the entire AST, including text after the cursor.
+  $arguments = [System.Collections.Generic.List[string]]::new()
+  $current = ''
+  $replacementPrefix = ''
+  $elements = $commandAst.CommandElements
+  for ($i = 1; $i -lt $elements.Count; $i++) {
+    $element = $elements[$i]
+    $extent = $element.Extent
+    if ($extent.StartOffset -ge $cursorPosition) { break }
+    $text = $extent.Text
+    if ($extent.EndOffset -gt $cursorPosition) {
+      $text = $text.Substring(0, $cursorPosition - $extent.StartOffset)
+    }
+    if ($element -is [System.Management.Automation.Language.StringConstantExpressionAst] -or
+        $element -is [System.Management.Automation.Language.ExpandableStringExpressionAst]) {
+      if ($extent.EndOffset -le $cursorPosition) { $text = $element.Value }
+      elseif ($text -match '^["'']') { $text = $text.Substring(1) }
+    }
+    # A comma after a short option can separate two AST elements of one argv word.
+    if ($i -gt 1 -and $extent.StartOffset -eq $elements[$i - 1].Extent.EndOffset + 1 -and
+        $commandAst.Extent.Text[$extent.StartOffset - $commandAst.Extent.StartOffset - 1] -eq ',') {
+      $text = $arguments[-1] + ',' + $text
+      $arguments.RemoveAt($arguments.Count - 1)
+    }
+    if ($extent.EndOffset -ge $cursorPosition) {
+      $current = $text
+      # TabExpansion replaces only the active item of an array or trailing comma.
+      if ($wordToComplete -cne $text -and $text.Contains(',')) {
+        $replacementPrefix = $text.Substring(0, $text.LastIndexOf(',') + 1)
+      }
+      break
+    }
+    $arguments.Add($text)
+  }
+  $wordToComplete = $current
+  $arguments.Add($current)

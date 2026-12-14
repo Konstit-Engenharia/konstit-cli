@@ -316,8 +316,13 @@ printf 'VALUES:%s\n' "\${COMPREPLY[*]}"
       ],
     });
     const fish = generateCompletion(fishCli, 'fish');
-    expect(fish).toContain('-a \'\\\'fast mode\\\'\' -d \'Fast mode\'');
-    expect(fish).toContain('-a \'\\\'other\\\'\' -d \'Other mode\'');
+    expect(fish.match(/\(__bun_clap_fish_completion_context prefix\)/gu)).toHaveLength(1);
+    if (Bun.which('fish') !== null) {
+      const result = runShell('fish', fish + '\ncomplete --do-complete \'fish-completion --mode=\'\n');
+      expect(result.exitCode).toBe(0);
+      expect(result.stderr).toBe('');
+      expect(result.stdout.trim().split(/\r?\n/u)).toEqual(['--mode=fast mode\tFast mode', '--mode=other\tOther mode']);
+    }
 
     const zsh = generateCompletion(caseCli, 'zsh');
     expect(zsh).toContain('descriptions=(\'Fast mode\' \'Safe mode\')');

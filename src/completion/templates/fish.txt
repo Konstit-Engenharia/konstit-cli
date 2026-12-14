@@ -107,7 +107,32 @@ function {{NAME}}_pending_transition --argument-names pending_word --no-scope-sh
     set pending_action take-value
 end
 
-function {{NAME}} --argument-names target
+function {{NAME}}_value --argument-names target key word fragment delimiter
+    if not contains -- "$target" prefix directory file
+        echo "value:$key"
+        return
+    end
+    if test -n "$delimiter"
+        set fragment (string split -r -m 1 -- "$delimiter" "$fragment")[-1]
+    end
+    set -l length (math (string length -- "$word") - (string length -- "$fragment"))
+    set -l prefix (string sub -l $length -- "$word")
+    switch "$target"
+        case directory
+            printf '%s\n' "$prefix"(__fish_complete_directories "$fragment")
+        case file
+            printf '%s\n' "$prefix"(__fish_complete_path "$fragment")
+        case prefix
+            printf '%s\n' "$prefix"
+    end
+end
+
+# Compute the prefix once for the entire list, including choices with descriptions.
+function {{NAME}}_values --argument-names prefix
+    printf '%s\n' "$prefix"$argv[2..-1]
+end
+
+function {{NAME}} --argument-names target delimiter_hex
     set -l tokens (commandline -opc)
     set -l context 0
     set -l pending_min 0
@@ -121,6 +146,7 @@ function {{NAME}} --argument-names target
     set -l pending_single_raw 0
     set -l pending_terminator
     set -l pending_terminator_hex
+    set -l pending_option
     set -l scan_state command
     set -l positional_index 0
     set -l positional_remaining 0
@@ -133,7 +159,16 @@ function {{NAME}} --argument-names target
     set -l positional_terminator_hex
     set -l positional_trailing 0
     set -l pending_action
-    for word in $tokens[2..-1]
+    set -l current (commandline -ct)
+    set -q current[1]; or set current ''
+    if test -n "$delimiter_hex"
+        {{NAME}}_value "$target" '' "$current" "$current" ({{NAME}}_decode "$delimiter_hex")
+        return
+    end
+    # Inspect the last word with the same rules, stopping before consuming it.
+    set -l remaining (count $tokens)
+    for word in $tokens[2..-1] "$current"
+        set remaining (math $remaining - 1)
         if test "$scan_state" = option-values
             {{NAME}}_pending_transition "$word"
             switch "$pending_action"
@@ -141,6 +176,10 @@ function {{NAME}} --argument-names target
                     set scan_state command
                     continue
                 case take-value
+                    if test $remaining -eq 0
+                        {{NAME}}_value "$target" "$context:$pending_option" "$word" "$word" "$pending_delimiter"
+                        return
+                    end
                     set -l value_count 1
                     if test -n "$pending_delimiter"
                         set value_count (count (string split -- "$pending_delimiter" "$word"))
@@ -153,6 +192,12 @@ function {{NAME}} --argument-names target
                     continue
                 case resume-command
                     set scan_state command
+            end
+        end
+        if test $remaining -eq 0
+            test "$word" = --; and break
+            if test "$target" = named; or test "$target" = default-options
+                string match -qr '^(-[^-]|--[^=]+=)' -- "$word"; or break
             end
         end
         if test {{HAS_DEFAULT_SUBCOMMANDS}} -eq 1; and test "$scan_state" = command
@@ -242,7 +287,16 @@ function {{NAME}} --argument-names target
                 end
             end
             if test -n "$new_option"
+                set pending_option "$new_option"
                 set pending_delimiter ({{NAME}}_decode "$pending_delimiter_hex")
+                if test $remaining -eq 0
+                    if test $attached_present -eq 1; or string match -qr '^-[^-]' -- "$word"
+                        test $pending_max -eq 0; and break
+                        {{NAME}}_value "$target" "$context:$pending_option" "$word" "$attached" "$pending_delimiter"
+                        return
+                    end
+                    break
+                end
                 set pending_terminator ({{NAME}}_decode "$pending_terminator_hex")
                 set pending_consumed 0
                 set pending_raw_count 0
@@ -266,6 +320,13 @@ function {{NAME}} --argument-names target
                 set scan_state option-values
                 continue
             end
+        end
+        if test $remaining -eq 0
+            if test "$scan_state" = command; and test "$word" = -; and test -z "$target"
+                echo option-start
+                return
+            end
+            break
         end
         if test "$scan_state" = command; and test $consume_as_positional -eq 0
             switch "$context:$word"
@@ -301,17 +362,6 @@ function {{NAME}} --argument-names target
         if test $positional_remaining -le 0; and test $positional_remaining -ne -1
             test $positional_repeatable -eq 0; and set positional_index (math $positional_index + 1)
             set positional_remaining 0
-        end
-    end
-    if test {{HAS_DEFAULT_SUBCOMMANDS}} -eq 1; and test "$scan_state" = command; and test -z "$target"
-        set -l current (commandline -ct)
-        set -q current[1]; or set current ''
-        if test "$current" != --
-            set -l routed ({{NAME}}_default_context "$context" "$positional_index" "$current")
-            if test "$routed" != "$context"
-                set context "$routed"
-                set positional_index 0
-            end
         end
     end
     if test "$scan_state" = command; and {{NAME}}_literal_positional "$context" "$positional_index"

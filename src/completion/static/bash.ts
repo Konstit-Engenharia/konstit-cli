@@ -2,12 +2,15 @@ import {
   shellIdentifier,
   shellQuote,
 } from '../quotes.js';
-import { renderTemplate } from '../templates.js';
+import {
+  bashCompletionWords,
+  renderTemplate,
+} from '../templates.js';
 import {
   builtinOptionTokens,
   candidates,
   childScanEntries,
-  completionForArguments,
+  completionForArgument,
   declaredOptionTokens,
   literalPositionalKeys,
   optionTokens,
@@ -19,6 +22,7 @@ import {
 import {
   bourneScanReplacements,
   casePatterns,
+  encodeShellDelimiter,
   shellOptionSpec,
   shellPositionalSpec,
 } from './spec.js';
@@ -37,7 +41,9 @@ export function generateBash(
         staticValueCases.push(
           `    ${casePatterns(node.id, completion.tokens)}) candidates=(${
             completion.values.map(({ value }) => shellQuote(value)).join(' ')
-          }); handled=0; ignore_case=${completion.ignoreCase === true ? 1 : 0} ;;`,
+          }); handled=0; delimiter_hex=${shellQuote(encodeShellDelimiter(completion.delimiter))}; ignore_case=${
+            completion.ignoreCase === true ? 1 : 0
+          } ;;`,
         );
       }
       if (completion.hint !== undefined) {
@@ -45,13 +51,14 @@ export function generateBash(
         valueHintCases.push(
           `    ${
             casePatterns(node.id, completion.tokens)
-          }) while IFS= read -r candidate; do COMPREPLY+=("$candidate"); done < <(compgen ${action} -- "$current"); return 0 ;;`,
+          }) while IFS= read -r candidate; do COMPREPLY+=("$prefix$candidate"); done < <(compgen ${action} -- "$current"); return 0 ;;`,
         );
       }
     }
   }
 
   return renderTemplate('bash', {
+    BASH_WORDS: bashCompletionWords,
     EXECUTABLE: executable,
     EXECUTABLE_QUOTED: shellQuote(executable),
     NAME: name,
@@ -91,12 +98,12 @@ export function generateBash(
       ];
     }).join('\n'),
     SUBCOMMAND_CASES: nodes.flatMap((node) =>
-      childScanEntries(node, nodes).map(([token, target,]) =>
+      childScanEntries(node).map(([token, target,]) =>
         `    ${shellQuote(`${node.id}:${token}`)}) printf '%s\\n' ${shellQuote(target.id)} ;;`
       )
     ).join('\n'),
     CANDIDATE_CASES: nodes.map((node) => {
-      const values = candidates(node, nodes).map(({ value }) => shellQuote(value));
+      const values = candidates(node).map(({ value }) => shellQuote(value));
       return `    ${shellQuote(node.id)}) printf '%s\\n' ${values.join(' ')} ;;`;
     }).join('\n'),
     STATIC_VALUE_CASES: staticValueCases.join('\n'),
@@ -106,7 +113,7 @@ export function generateBash(
         if (argument.hidden) {
           return [];
         }
-        const completion = completionForArguments([argument]);
+        const completion = completionForArgument(argument);
         return completion.values.length === 0 && completion.hint === undefined
           ? [`    ${shellQuote(`${node.id}:${index}`)}) return 0 ;;`]
           : [];

@@ -1820,8 +1820,9 @@ process.exitCode = await cli.run();
 ```
 
 The generated scripts include visible options, aliases, built-ins, nested subcommands, and static
-parser values. Hidden arguments and commands are omitted. Plain `cli.run()` detects and serves
-dynamic completion requests.
+parser values. When a command is registered under several parents, completions inherit globals from
+the selected path. Hidden arguments and commands are omitted from suggestions. Plain `cli.run()`
+detects and serves dynamic completion requests.
 
 Use parser metadata for static values and path completion:
 
@@ -1875,8 +1876,10 @@ directory hints.
 
 `map` and `refine` preserve component completion unless you supply explicit whole-value
 `completions`. An argument's `complete` callback takes precedence and receives the full value after
-any option prefix and argument-level delimiter. Standalone static scripts only use whole-value
-suggestions.
+any option prefix and argument-level delimiter. Standalone scripts also preserve option prefixes and
+split at the argument's `valueDelimiter`. For example, with a comma delimiter and the choices `fast`
+and `safe`, `--mode=fast,s` completes to `--mode=fast,safe`. Each item uses the parser's whole-value
+suggestions. Completing fields inside a compound parser requires dynamic completion.
 
 ### Dynamic providers
 

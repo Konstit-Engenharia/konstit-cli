@@ -5,7 +5,10 @@ import {
   shellQuote,
 } from '../quotes.js';
 import type { CompletionShell } from '../shell.js';
-import { powerShellArgvWord } from '../templates.js';
+import {
+  bashCompletionWords,
+  powerShellCompletionWords,
+} from '../templates.js';
 
 /** The environment variable set to `1` by generated dynamic completion scripts. */
 export const dynamicCompletionEnvironment = 'KONSTIT_CLI_COMPLETE';
@@ -32,24 +35,8 @@ export function runDynamicCompletionScript(
         '  REPLY="$result"',
         '}',
         `${name}() {`,
-        '  local encoded description candidate prefix="" word rest="${COMP_LINE-}" i last=-1',
-        '  local -a words=()',
-        // Bash can split a single argv word at '=' or ':'. Rejoin adjacent pieces,
-        // then return just the suffix Readline replaces (the function's second argument).
-        '  rest="${rest#*"${COMP_WORDS[0]}"}"',
-        '  for ((i=1; i<=COMP_CWORD; i++)); do',
-        '    word="${COMP_WORDS[i]}"',
-        '    if (( last >= 0 )) && [[ -n "$word" && "$rest" == "$word"* && ( "$word" == [=:]* || "${words[last]}" == *[=:] ) ]]; then',
-        '      words[last]+="$word"',
-        '    else',
-        '      ((++last))',
-        '      words[last]="$word"',
-        '    fi',
-        '    rest="${rest#*"$word"}"',
-        '  done',
-        '  if (( $# >= 2 && last >= 0 )) && [[ "${words[last]}" == *"$2" ]]; then',
-        '    prefix="${words[last]%"$2"}"',
-        '  fi',
+        '  local encoded description candidate',
+        bashCompletionWords,
         '  COMPREPLY=()',
         '  while IFS=$\'\\t\' read -r encoded description; do',
         `    ${name}_decode "$encoded"`,
@@ -81,7 +68,10 @@ export function runDynamicCompletionScript(
         '    candidates+=("$REPLY")',
         `    ${name}_decode "$description"`,
         '    descriptions+=("$REPLY")',
-        `  done < <(${dynamicCompletionEnvironment}=1 ${executableQuoted} "\${words[@]:1}")`,
+        // Zsh keeps the complete command line in `words`. Limit the bridge to
+        // the active word so options typed after the cursor do not affect the
+        // parser state used for this request.
+        `  done < <(${dynamicCompletionEnvironment}=1 ${executableQuoted} "\${(@)words[2,CURRENT-1]}" "\${PREFIX-\${words[CURRENT]}}")`,
         `  if (( \${#candidates[@]} )); then`,
         `    compadd -Q -d descriptions -- "\${candidates[@]}"`,
         '  else',
@@ -135,19 +125,7 @@ export function runDynamicCompletionScript(
         '    }',
         '    return [Text.Encoding]::UTF8.GetString($bytes)',
         '  }',
-        // PowerShell parses comma-delimited words as arrays (or errors after a trailing comma).
-        // The resolver needs the full token, but TabExpansion replaces only the final element.
-        '  $arguments = @($commandAst.CommandElements | Select-Object -Skip 1 | ForEach-Object {',
-        '    if ($_ -is [System.Management.Automation.Language.ArrayLiteralAst] -or $_ -is [System.Management.Automation.Language.ErrorExpressionAst]) {',
-        '      $_.Extent.Text',
-        `    } else { ${powerShellArgvWord} }`,
-        '  })',
-        '  $prefix = ""',
-        '  $last = $commandAst.CommandElements[-1]',
-        '  if ($arguments.Count -gt 0 -and $last.Extent.EndOffset -eq $cursorPosition -and',
-        '      $last.Extent.Text.Contains(",") -and $last.Extent.Text.EndsWith($wordToComplete, [StringComparison]::Ordinal)) {',
-        '    $prefix = $last.Extent.Text.Substring(0, $last.Extent.Text.Length - $wordToComplete.Length)',
-        '  } elseif ([string]::IsNullOrEmpty($wordToComplete)) { $arguments += \'\' }',
+        powerShellCompletionWords,
         `  $previous = [Environment]::GetEnvironmentVariable(${environmentQuoted}, 'Process')`,
         '  try {',
         `    [Environment]::SetEnvironmentVariable(${environmentQuoted}, '1', 'Process')`,
@@ -159,7 +137,7 @@ export function runDynamicCompletionScript(
         '    $fields = $value -split "`t", 2',
         '    if ($fields.Count -ne 2) { continue }',
         '    $completion = & $decodeHex $fields[0]',
-        '    if ($completion.StartsWith($prefix, [StringComparison]::Ordinal)) { $completion = $completion.Substring($prefix.Length) }',
+        '    if ($completion.StartsWith($replacementPrefix, [StringComparison]::Ordinal)) { $completion = $completion.Substring($replacementPrefix.Length) }',
         '    $description = & $decodeHex $fields[1]',
         '    if ([string]::IsNullOrEmpty($description)) { $description = $completion }',
         '    [System.Management.Automation.CompletionResult]::new($completion, $completion, \'ParameterValue\', $description)',

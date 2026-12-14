@@ -15,6 +15,7 @@ import {
 import {
   dynamicCompletionEnvironment,
   generateCompletion,
+  resolveDynamicCompletion,
   type CompletionShell,
 } from '../src/completion';
 
@@ -155,6 +156,23 @@ printf 'DYNAMIC:%s\n' "\${COMPREPLY[*]}"
     const result = runShell('bash', script);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain('DYNAMIC:run --target we');
+  });
+
+  bashTest('Bash rejoins split words and returns only the text Readline replaces', () => {
+    const result = runShell(
+      'bash',
+      `${generateCompletion(cli, 'bash')}
+COMP_LINE='demo --mode=prX --verbose'
+COMP_POINT=14
+COMP_WORDS=(demo --mode = prX --verbose)
+COMP_CWORD=3
+_bun_clap_demo demo pr =
+printf '%s\\n' "\${COMPREPLY[@]}"
+`,
+    );
+    expect(result.stderr).toBe('');
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.trim()).toBe('prod');
   });
 
   bashTest('rejoins adjacent Bash word breaks and replaces only the current component', () => {
@@ -882,6 +900,178 @@ printf 'AFTER_TERMINATOR:%s\n' "\${COMPREPLY[*]}"
       },
       shell === 'pwsh' ? { timeout: 20_000 } : undefined,
     );
+  }
+});
+
+describe('standalone completions match the dynamic resolver', () => {
+  const shared = command('go', {
+    visibleAliases: ['launch'],
+    aliases: ['start'],
+    args: [positional('place', parsers.enum(['south', 'west']))],
+  });
+  const parent = (name: string, short: string) => command(name, {
+    inferSubcommands: true,
+    args: [option(name, parsers.enum([`${name}-val`]), { global: true, short })],
+    subcommands: [command('secret', { hide: true }), shared],
+  });
+  const tree = command('argv-state', { subcommands: [parent('one', 'a'), parent('two', 'b')] });
+  const clusters = command('argv-state', {
+    args: [
+      flag('verbose', { short: 'v' }),
+      option('mode', parsers.enum(['fast', 'safe']), { short: 'm', requireEquals: true }),
+      option('empty', parsers.string, { short: 'e', numArgs: 0 }),
+      option('hidden', parsers.string, { short: 'x', hide: true }),
+      positional('place', parsers.enum(['welcome', '-hmfast']), { allowHyphenValues: true }),
+    ],
+  });
+  const multiple = command('argv-state', {
+    args: [
+      flag('verbose', { short: 'v' }),
+      option('mode', parsers.enum(['fast', 'safe']), {
+        short: 'm',
+        numArgs: { min: 1, max: 3 },
+        valueDelimiter: ',',
+        valueTerminator: 'END',
+      }),
+      positional('place', parsers.enum(['forest']), { numArgs: 2, valueDelimiter: '📎' }),
+    ],
+    subcommands: [command('run', { args: [flag('child')] })],
+  });
+
+  for (const shell of ['bash', 'zsh'] as const) {
+    test.skipIf(Bun.which(shell) === null)(`${shell} keeps inline option values local to the completer`, () => {
+      const setup = shell === 'bash'
+        ? 'COMP_WORDS=(argv-state --mode=fast s) && COMP_CWORD=2'
+        : 'words=(argv-state --mode=fast s) && CURRENT=3';
+      const result = runShell(
+        shell,
+        `
+compdef() { :; }
+compadd() { :; }
+${generateCompletion(multiple, shell)}
+suffix=outer
+${setup}
+_bun_clap_argv_state
+printf '%s\\n' "$suffix"
+`,
+      );
+      expect(result.stderr).toBe('');
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout.trim()).toBe('outer');
+    });
+  }
+
+  test.skipIf(Bun.which('pwsh') === null)('PowerShell replaces only the active span in a longer command', () => {
+    const script = generateCompletion(multiple, 'powershell');
+    const result = runShell([
+      'pwsh',
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      `${script}
+foreach ($inputLine in @('-vmf|INVALID', '--mode |', '--mode fast,safe,fast f|', '--mode=fast,s|', '-vmfast,s|afe')) {
+  $line = 'argv-state ' + $inputLine + ' --verbose'
+  $results = TabExpansion2 ($line.Replace('|', '')) ($line.IndexOf('|'))
+  $results.CompletionMatches | Select-Object -ExpandProperty CompletionText
+}
+`,
+    ], '');
+    expect(result.stderr).toBe('');
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.trim().split(/\r?\n/u)).toEqual(['-vmfast', 'fast', 'safe', 'forest', 'safe', 'safe']);
+  }, 20_000);
+
+  for (const shell of completionShells) {
+    const shellTest = test.skipIf(Bun.which(shell === 'powershell' ? 'pwsh' : shell) === null);
+    const compare = async (definition: Parameters<typeof generateCompletion>[0], inputs: string[][]) => {
+      const script = generateCompletion(definition, shell);
+      for (const argv of inputs) {
+        const expected = await resolveDynamicCompletion(definition, argv);
+        const result = completeStaticShell(shell, script, argv.slice(0, -1), argv.at(-1));
+        expect(result.stderr).toBe('');
+        expect(result.exitCode).toBe(0);
+        const values = result.stdout.split(/\r?\n/u).filter(Boolean).map((line) => line.split('\t', 1)[0] ?? '');
+        expect({ argv, values: values.sort() }).toEqual({
+          argv,
+          values: expected.candidates.map(({ value }) => value).sort(),
+        });
+      }
+    };
+    shellTest(`${shell} prioritizes positionals and subcommands before an option prefix is typed`, () => {
+      const result = completeStaticShell(shell, generateCompletion(multiple, shell), []);
+      expect(result.stderr).toBe('');
+      expect(result.exitCode).toBe(0);
+      const values = result.stdout.trim().split(/\r?\n/u).map((line) => line.split('\t', 1)[0] ?? '');
+      expect(values.sort()).toEqual(['forest', 'run']);
+    }, { timeout: 20_000 });
+    shellTest(`${shell} inherits globals through the selected path to a shared command`, () =>
+      compare(tree, [
+        ['tw'],
+        ['two', 'lau'],
+        ['two', 'go', '--two', 'two-'],
+        ['two', 'go', '--on'],
+        ['two', 'go', '-b', 't'],
+        ['two', 'start', '--tw'],
+        ['two', 'la', '-b', 't'],
+        ['one', 'launch', '--one', 'o'],
+      ]), { timeout: 20_000 });
+    shellTest(`${shell} stops at the first option in a cluster and respects positional boundaries`, () =>
+      compare(clusters, [
+        ['-m'],
+        ['-vm'],
+        ['-vm='],
+        ['-vmf'],
+        ['-hmf'],
+        ['-emf'],
+        ['-xmf'],
+        ['-M', 'fa'],
+        ['-'],
+      ]), { timeout: 20_000 });
+    shellTest(`${shell} routes pending values, delimiters, terminators and subcommands`, () =>
+      compare(multiple, [
+        ['ru'],
+        ['--mode', 'fast', 'run'],
+        ['-vmfast', 's'],
+        ['-vm', 'fast', 's'],
+        ['--mode', 'fast', 's'],
+        ['--mode=fast', 'safe', 'f'],
+        ['--mode', 'fast,'],
+        ['--mode', 'fast,s'],
+        ['--mode', 'fast', '--v'],
+        ['--mode', 'fast', 'END', 'f'],
+        ['--mode', 'fast', 'run', '--c'],
+        ['-vm', 'run', '--c'],
+        ['--mode', 'fast', 'end', 'f'],
+        ['-vmfast,s'],
+        ['-vm=fast,s'],
+        ['--mode=fast,s'],
+        ['--mode', 'fast,safe,fast', 'f'],
+        ['forest📎f'],
+      ]), { timeout: 30_000 });
+    shellTest(`${shell} treats a joined literal positional as a whole value`, () =>
+      compare(
+        command('argv-state', {
+          args: [positional('expression', parsers.enum(['fast,safe', 'slow']), {
+            trailingVarArg: true,
+            literal: true,
+            joinWith: ' ',
+            valueDelimiter: ',',
+          })],
+        }),
+        [['fast,s']],
+      ), { timeout: 20_000 });
+    if (shell === 'powershell') {
+      shellTest('PowerShell uses each parser’s case policy after a delimiter', () =>
+        compare(
+          command('argv-state', {
+            args: [
+              option('strict', parsers.enum(['fast', 'safe']), { valueDelimiter: ',' }),
+              option('folded', parsers.enum(['fast', 'safe'], { ignoreCase: true }), { valueDelimiter: ',' }),
+            ],
+          }),
+          [['--strict=fast,S'], ['--folded=fast,S']],
+        ), { timeout: 20_000 });
+    }
   }
 });
 

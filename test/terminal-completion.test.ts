@@ -100,6 +100,10 @@ PS2=''
     expect(output).toContain('demo --mode dev ');
 
     output = '';
+    terminal.write('\x15demo --mode=p\t');
+    await waitFor('demo --mode=prod ');
+
+    output = '';
     terminal.write('\x15demo -- --l\t');
     await waitFor('demo -- --literal ');
 

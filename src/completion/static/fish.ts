@@ -1,4 +1,3 @@
-import type { ArgumentDefinition } from '../../argument/types.js';
 import {
   completionDefault,
   defaultOptions,
@@ -12,13 +11,13 @@ import {
   builtinOptionTokens,
   childEntries,
   childScanEntries,
-  completionForArguments,
   declaredOptionTokens,
   defaultSubcommandEntries,
   hasVisiblePositionals,
   literalPositionalKeys,
   optionTokens,
   parsePositionals,
+  valueCompletions,
   visibleArguments,
   type CompletionNode,
 } from './model.js';
@@ -52,27 +51,10 @@ export function generateFish(
       if (argument.long !== undefined) {
         baseParts.push(`-l ${fishQuote(argument.long)}`);
       }
-      if (argument.kind === 'option' && argument.maxValues !== 0) {
-        baseParts.push('-r');
-      }
-      if (argument.help !== undefined) {
-        baseParts.push(`-d ${fishQuote(argument.help)}`);
-      }
-      registrations.push(...appendFishValueCompletion(baseParts, argument));
-      for (
-        const alias of [
-          ...(argument.negativeLong === undefined ? [] : [argument.negativeLong]),
-          ...argument.aliases,
-        ]
-      ) {
-        const aliasParts = [
-          commandPrefix,
-          `-n ${condition}`,
-          `-l ${fishQuote(alias)}`,
-          ...(argument.kind === 'option' && argument.maxValues !== 0 ? ['-r'] : []),
-          ...(argument.help === undefined ? [] : [`-d ${fishQuote(argument.help)}`]),
-        ];
-        registrations.push(...appendFishValueCompletion(aliasParts, argument));
+      const description = argument.help === undefined ? '' : ` -d ${fishQuote(argument.help)}`;
+      registrations.push(baseParts.join(' ') + description);
+      for (const alias of [...(argument.negativeLong === undefined ? [] : [argument.negativeLong]), ...argument.aliases]) {
+        registrations.push(`${commandPrefix} -n ${condition} -l ${fishQuote(alias)}${description}`);
       }
     }
     if (!node.definition.disableHelpFlag) {
@@ -94,18 +76,15 @@ export function generateFish(
       );
     }
     const defaultCondition = fishQuote(`string match -q '${node.id}:*' (${name} default-options)`);
-    for (const { value, argument, description } of defaultOptions(node.definition, node.arguments)) {
+    for (const { value, description } of defaultOptions(node.definition, node.arguments)) {
       const spelling = value.startsWith('--') ? `-l ${fishQuote(value.slice(2))}` : `-s ${fishQuote(value.slice(1))}`;
       const parts = [commandPrefix, `-n ${defaultCondition}`, spelling];
-      if (argument?.kind === 'option' && argument.maxValues !== 0) {
-        parts.push('-r');
-      }
       if (description !== undefined) {
         parts.push(`-d ${fishQuote(description)}`);
       }
-      registrations.push(...(argument === undefined ? [parts.join(' ')] : appendFishValueCompletion(parts, argument)));
+      registrations.push(parts.join(' '));
     }
-    const childList = childEntries(node, nodes);
+    const childList = childEntries(node);
     const defaultHasPositionals = completionDefault(node.definition)?.arguments.some(({ kind, hidden }) =>
       kind === 'positional' && !hidden
     );
@@ -117,24 +96,22 @@ export function generateFish(
         }`,
       );
     }
-    for (const [index, positional,] of parsePositionals(node).entries()) {
-      if (positional.hidden) {
-        continue;
+    for (const { tokens, values, delimiter, hint } of valueCompletions(node)) {
+      const positional = tokens[0]?.startsWith('@positional:') === true;
+      const keys = tokens.map((token) =>
+        fishQuote(positional ? `${node.id}:${token.slice('@positional:'.length)}` : `value:${node.id}:${token}`)
+      );
+      const valueCondition = fishQuote(`contains -- (${name}) ${keys.join(' ')}`);
+      const positionalDelimiter = positional ? ` ${encodeShellDelimiter(delimiter)}` : '';
+      if (values.length > 0) {
+        const prefix = positional && delimiter === undefined ? '\'\'' : `(${name} prefix${positionalDelimiter})`;
+        const choices = values.map(({ value, description }) => fishQuote(description === undefined ? value : `${value}\t${description}`));
+        const candidates = fishQuote(`(${name}_values ${prefix} ${choices.join(' ')})`);
+        registrations.push(`${commandPrefix} -f -n ${valueCondition} -a ${candidates}`);
       }
-      const positionalCondition = fishQuote(`test (${name}) = '${node.id}:${index}'`);
-      const completion = completionForArguments([positional]);
-      if (completion.values.length > 0) {
-        for (const value of completion.values) {
-          registrations.push(
-            `${commandPrefix} -f -n ${positionalCondition} -a ${fishQuote(fishQuote(value.value))}${
-              value.description === undefined ? '' : ` -d ${fishQuote(value.description)}`
-            }`,
-          );
-        }
-      } else if (completion.hint === 'directory') {
-        registrations.push(
-          `${commandPrefix} -f -n ${positionalCondition} -a ${fishQuote('(__fish_complete_directories)')}`,
-        );
+      if (hint !== undefined) {
+        const paths = fishQuote(`(${name} ${hint}${positionalDelimiter})`);
+        registrations.push(`${commandPrefix} -f -n ${valueCondition} -a ${paths}`);
       }
     }
     registrations.push('');
@@ -147,7 +124,7 @@ export function generateFish(
       HAS_DEFAULT_SUBCOMMANDS: defaults.length === 0 ? '0' : '1',
       DEFAULT_SUBCOMMAND_CASES: defaults.map(([id, child,]) => `        case ${fishQuote(id)}; echo ${fishQuote(child)}`).join('\n'),
       SUBCOMMAND_TEST_CASES: nodes.flatMap((node) =>
-        childScanEntries(node, nodes).map(([token,]) => `        case ${fishQuote(`${node.id}:${token}`)}; return 0`)
+        childScanEntries(node).map(([token,]) => `        case ${fishQuote(`${node.id}:${token}`)}; return 0`)
       ).join('\n'),
       OPTION_KIND_CASES: routingNodes.flatMap((node) => [
         ...builtinOptionTokens(node).map((token) => `        case ${fishQuote(`${node.id}:${token}`)}; echo builtin`),
@@ -184,7 +161,7 @@ export function generateFish(
           });
       }).join('\n'),
       SUBCOMMAND_CASES: nodes.flatMap((node) =>
-        childScanEntries(node, nodes).flatMap(([token, target,]) => [
+        childScanEntries(node).flatMap(([token, target,]) => [
           `                case ${fishQuote(`${node.id}:${token}`)}`,
           `                    set context ${fishQuote(target.id)}`,
           '                    set positional_index 0',
@@ -232,27 +209,4 @@ export function generateFish(
       REGISTRATIONS: registrations.join('\n').trimEnd(),
     }).trimEnd()
   }\n`;
-}
-
-function appendFishValueCompletion(
-  parts: string[],
-  argument: ArgumentDefinition,
-): readonly string[] {
-  if (argument.kind !== 'option' || argument.maxValues === 0) {
-    return [parts.join(' ')];
-  }
-  const completion = completionForArguments([argument]);
-  if (completion.values.length > 0) {
-    return completion.values.map(({ value, description }) =>
-      [
-        ...parts,
-        '-f',
-        `-a ${fishQuote(fishQuote(value))}`,
-        ...(description === undefined ? [] : [`-d ${fishQuote(description)}`]),
-      ].join(' ')
-    );
-  } else if (completion.hint === 'directory') {
-    parts.push('-f', `-a ${fishQuote('(__fish_complete_directories)')}`);
-  }
-  return [parts.join(' ')];
 }

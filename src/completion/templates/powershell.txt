@@ -4,7 +4,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
 
   $takesValue = {
     param([string]$context, [string]$token)
-    switch ("$context`:$token") {
+    switch -CaseSensitive ("$context`:$token") {
 {{TAKES_VALUE_CASES}}
       default { return $false }
     }
@@ -12,7 +12,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
 
   $getOptionSpec = {
     param([string]$context, [string]$token)
-    switch ("$context`:$token") {
+    switch -CaseSensitive ("$context`:$token") {
 {{OPTION_SPEC_CASES}}
       default { return $null }
     }
@@ -20,7 +20,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
 
   $getPositionalSpec = {
     param([string]$context, [int]$index)
-    switch ("$context`:$index") {
+    switch -CaseSensitive ("$context`:$index") {
 {{POSITIONAL_SPEC_CASES}}
       default { return $null }
     }
@@ -28,7 +28,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
 
   $isLiteralPositional = {
     param([string]$context, [int]$index)
-    switch ("$context`:$index") {
+    switch -CaseSensitive ("$context`:$index") {
 {{LITERAL_POSITIONAL_CASES}}
       default { return $false }
     }
@@ -36,7 +36,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
 
   $isDeclaredOption = {
     param([string]$context, [string]$token)
-    switch ("$context`:$token") {
+    switch -CaseSensitive ("$context`:$token") {
 {{DECLARED_OPTION_CASES}}
       default { return $false }
     }
@@ -44,7 +44,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
 
   $isBuiltinOption = {
     param([string]$context, [string]$token)
-    switch ("$context`:$token") {
+    switch -CaseSensitive ("$context`:$token") {
 {{BUILTIN_OPTION_CASES}}
       default { return $false }
     }
@@ -52,7 +52,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
 
   $getSubcommand = {
     param([string]$context, [string]$token)
-    switch ("$context`:$token") {
+    switch -CaseSensitive ("$context`:$token") {
 {{SUBCOMMAND_CASES}}
       default { return $null }
     }
@@ -60,7 +60,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
 
   $getDefaultSubcommand = {
     param([string]$context)
-    switch ($context) {
+    switch -CaseSensitive ($context) {
 {{DEFAULT_SUBCOMMAND_CASES}}
       default { return $null }
     }
@@ -102,7 +102,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
 
   $getValueMode = {
     param([string]$context, [string]$token)
-    switch ("$context`:$token") {
+    switch -CaseSensitive ("$context`:$token") {
 {{VALUE_MODE_CASES}}
       default { return $null }
     }
@@ -110,7 +110,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
 
   $getStaticValues = {
     param([string]$context, [string]$token)
-    switch ("$context`:$token") {
+    switch -CaseSensitive ("$context`:$token") {
 {{STATIC_VALUE_CASES}}
       default { return @() }
     }
@@ -118,7 +118,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
 
   $getCandidates = {
     param([string]$context)
-    switch ($context) {
+    switch -CaseSensitive ($context) {
 {{CANDIDATE_CASES}}
       default { @() }
     }
@@ -126,7 +126,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
 
   $allowsFiles = {
     param([string]$context)
-    switch ($context) {
+    switch -CaseSensitive ($context) {
 {{ALLOWS_FILES_CASES}}
       default { return $false }
     }
@@ -176,12 +176,9 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
   $positionalDelimiter = ''
   $positionalTerminator = ''
   $scanState = 'command'
-  $tokens = @($commandAst.CommandElements | ForEach-Object { {{ARGV_WORD}} })
-  $currentIncluded = $wordToComplete.Length -gt 0 -and $tokens.Count -gt 0
-  $limit = $tokens.Count
-  if ($currentIncluded) { $limit-- }
-  for ($index = 1; $index -lt $limit; $index++) {
-    $word = $tokens[$index]
+{{POWERSHELL_WORDS}}
+  for ($index = 0; $index -lt $arguments.Count - 1; $index++) {
+    $word = $arguments[$index]
     if ($scanState -eq 'option-values') {
       $pendingAction = & $pendingTransition $word
       if ($pendingAction -eq 'take-terminator') {
@@ -293,7 +290,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
       $positionalDelimiter = & $decodeHex $positionalSpec.DelimiterHex
       $positionalTerminator = & $decodeHex $positionalSpec.TerminatorHex
     }
-    if ($positionalTerminator.Length -gt 0 -and $word -eq $positionalTerminator) {
+    if ($positionalTerminator.Length -gt 0 -and $word -ceq $positionalTerminator) {
       $positionalIndex++
       $positionalRemaining = 0
       $positionalSpec = $null
@@ -315,39 +312,58 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
     }
   }
 
-  $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+  $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
   $emit = {
     param([string]$value, [string]$description, [string]$prefix = '')
     $completion = "$prefix$value"
     if ($completion.StartsWith($wordToComplete, [System.StringComparison]::OrdinalIgnoreCase) -and $seen.Add($completion)) {
       if ([string]::IsNullOrEmpty($description)) { $description = $value }
-      [System.Management.Automation.CompletionResult]::new($completion, $value, 'ParameterValue', $description)
+      $replacement = if ($replacementPrefix.Length -gt 0 -and $completion.StartsWith($replacementPrefix, [System.StringComparison]::Ordinal)) {
+        $completion.Substring($replacementPrefix.Length)
+      } else { $completion }
+      [System.Management.Automation.CompletionResult]::new($replacement, $value, 'ParameterValue', $description)
     }
   }
   $completeValue = {
     param([string]$mode, [string]$token, [string]$partial, [string]$prefix = '')
+    $delimiter = ''
+    $spec = & $getOptionSpec $context $token
+    if ($null -eq $spec -and $token -match '^@positional:(\d+)$') {
+      $spec = & $getPositionalSpec $context ([int]$Matches[1])
+    }
+    if ($null -ne $spec) { $delimiter = & $decodeHex $spec.DelimiterHex }
+    $fragment = $partial
+    $prefixValue = $prefix
+    if (-not [string]::IsNullOrEmpty($delimiter)) {
+      $delimiterIndex = $partial.LastIndexOf($delimiter, [System.StringComparison]::Ordinal)
+      if ($delimiterIndex -ge 0) {
+        $prefixValue = "$prefix$($partial.Substring(0, $delimiterIndex + $delimiter.Length))"
+        $fragment = $partial.Substring($delimiterIndex + $delimiter.Length)
+      }
+    }
     if ($mode -eq 'static') {
+      $comparison = if ($spec.IgnoreCase) { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
       foreach ($entry in @(& $getStaticValues $context $token)) {
         $value = [string]$entry.Value
-        if ($value.StartsWith($partial, [System.StringComparison]::OrdinalIgnoreCase)) {
-          & $emit $value $entry.Description $prefix
+        if ($value.StartsWith($fragment, $comparison)) {
+          & $emit $value $entry.Description $prefixValue
         }
       }
       return
     }
-    if ([string]::IsNullOrEmpty($partial)) {
+    if ([string]::IsNullOrEmpty($fragment)) {
       $parent = '.'
       $leaf = ''
     } else {
-      $parent = Split-Path -Path $partial -Parent
-      $leaf = Split-Path -Path $partial -Leaf
+      $parent = Split-Path -Path $fragment -Parent
+      $leaf = Split-Path -Path $fragment -Leaf
       if ([string]::IsNullOrEmpty($parent)) { $parent = '.' }
     }
     Get-ChildItem -LiteralPath $parent -ErrorAction SilentlyContinue |
       Where-Object { ($mode -ne 'directory' -or $_.PSIsContainer) -and $_.Name.StartsWith($leaf, [System.StringComparison]::OrdinalIgnoreCase) } |
       ForEach-Object {
         $value = if ($parent -eq '.') { $_.Name } else { Join-Path $parent $_.Name }
-        & $emit $value $value $prefix
+        & $emit $value $value $prefixValue
       }
   }
 
@@ -362,9 +378,9 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
     $scanState = 'command'
   }
   $candidateContext = $context
-  $offerSubcommands = $false
-  if ({{HAS_DEFAULT_SUBCOMMANDS}} -and $scanState -eq 'command' -and $wordToComplete -ne '--' -and -not (& $isLiteralPositional $context $positionalIndex)) {
-    $offerSubcommands = -not $wordToComplete.StartsWith('-') -and $null -ne (& $getDefaultSubcommand $context)
+  if ($scanState -eq 'command' -and (& $isLiteralPositional $context $positionalIndex)) { $scanState = 'literal' }
+  $offerSubcommands = $scanState -eq 'command' -and -not $wordToComplete.StartsWith('-')
+  if ({{HAS_DEFAULT_SUBCOMMANDS}} -and $scanState -eq 'command' -and $wordToComplete -ne '--') {
     $routed = & $routeDefault $context $positionalIndex $wordToComplete
     if ($routed -ne $context) {
       $context = $routed
@@ -379,7 +395,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
     if ($positionalRemaining -eq 0) { $positionalSpec = & $getPositionalSpec $context $positionalIndex }
     $declaredToken = if ($wordToComplete -match '^(--[^=]+)=') { $Matches[1] } elseif ($wordToComplete -match '^-[^-]') { $wordToComplete.Substring(0, 2) } else { $wordToComplete }
     $declared = (& $isBuiltinOption $context $wordToComplete) -or (& $isDeclaredOption $context $declaredToken)
-    if (-not $declared -and $null -ne $positionalSpec -and ($positionalSpec.AllowHyphen -or ($positionalSpec.AllowNegative -and $wordToComplete -match '^-(?:[0-9]|\.[0-9])'))) { $consumeAsPositional = $true }
+    if (-not $declared -and $wordToComplete -ne '-' -and $null -ne $positionalSpec -and ($positionalSpec.AllowHyphen -or ($positionalSpec.AllowNegative -and $wordToComplete -match '^-(?:[0-9]|\.[0-9])'))) { $consumeAsPositional = $true }
   }
   if ($scanState -eq 'command' -and $wordToComplete -match '^(--[^=]+)=(.*)$' -and (& $takesValue $context $Matches[1])) {
     $option = $Matches[1]
@@ -393,22 +409,22 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
     $cluster = $wordToComplete.Substring(1)
     for ($shortIndex = 0; $shortIndex -lt $cluster.Length; $shortIndex++) {
       $short = "-$($cluster[$shortIndex])"
-      if (-not (& $takesValue $context $short)) {
+      $spec = & $getOptionSpec $context $short
+      if ($null -eq $spec) {
         if (-not (& $isDeclaredOption $context $short)) { break }
         continue
       }
+      if (-not (& $takesValue $context $short)) { break }
       $attached = $cluster.Substring($shortIndex + 1)
-      $attachedPresent = $attached.Length -gt 0
-      if ($attachedPresent -and $attached.StartsWith('=')) { $attached = $attached.Substring(1) }
-      if ($attachedPresent) {
-        $prefix = $wordToComplete.Substring(0, $shortIndex + 2)
-        if ($cluster.Substring($shortIndex + 1).StartsWith('=')) { $prefix += '=' }
-        $mode = & $getValueMode $context $short
-        if ($null -eq $mode) { $mode = 'file' }
-        & $completeValue $mode $short $attached $prefix
-        return
+      $prefix = $wordToComplete.Substring(0, $shortIndex + 2)
+      if ($attached.StartsWith('=')) {
+        $prefix += '='
+        $attached = $attached.Substring(1)
       }
-      break
+      $mode = & $getValueMode $context $short
+      if ($null -eq $mode) { $mode = 'file' }
+      & $completeValue $mode $short $attached $prefix
+      return
     }
   }
   if ($consumeAsPositional) {
@@ -419,7 +435,10 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
   }
   if ($offerSubcommands -or ($scanState -eq 'command' -and -not $consumeAsPositional)) {
     foreach ($candidate in @(& $getCandidates $candidateContext)) {
-      & $emit $candidate.Value $candidate.Description
+      if ($wordToComplete.Length -eq 0 -and $null -ne $mode -and $context -eq $candidateContext -and $candidate.Value.StartsWith('-')) { continue }
+      if ($candidate.Value.StartsWith($wordToComplete, [System.StringComparison]::Ordinal)) {
+        & $emit $candidate.Value $candidate.Description
+      }
     }
   }
 }

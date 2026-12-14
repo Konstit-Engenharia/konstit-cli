@@ -1,8 +1,11 @@
 import type { CompletionShell } from './shell.js';
+import bashWordsTemplate from './templates/bash-words.txt' with { type: 'text' };
 import bashTemplate from './templates/bash.txt' with { type: 'text' };
+import bourneCurrentTemplate from './templates/bourne-current.txt' with { type: 'text' };
 import bourneDefaultTemplate from './templates/bourne-default.txt' with { type: 'text' };
 import bournePendingTemplate from './templates/bourne-pending.txt' with { type: 'text' };
 import fishTemplate from './templates/fish.txt' with { type: 'text' };
+import powerShellWordsTemplate from './templates/powershell-words.txt' with { type: 'text' };
 import powerShellTemplate from './templates/powershell.txt' with { type: 'text' };
 import zshTemplate from './templates/zsh.txt' with { type: 'text' };
 
@@ -16,10 +19,9 @@ const completionTemplates: Readonly<Record<CompletionShell, string>> = Object.fr
 const blockTemplatePlaceholder = /^\{\{([A-Z_]+)\}\}\n/gm;
 const templatePlaceholder = /\{\{([A-Z_]+)\}\}/g;
 
-/** The PowerShell expression that preserves command parameter spelling. */
-export const powerShellArgvWord =
-  'if ($_ -is [System.Management.Automation.Language.CommandParameterAst]) { $_.Extent.Text } else { [string]$_.Value }';
-
+export const powerShellCompletionWords = powerShellWordsTemplate.replaceAll('\r\n', '\n').trimEnd();
+export const bashCompletionWords = bashWordsTemplate.replaceAll('\r\n', '\n').trimEnd();
+export const bourneCurrentOption = bourneCurrentTemplate.replaceAll('\r\n', '\n').trimEnd();
 export const bourneDefaultRouting = bourneDefaultTemplate.replaceAll('\r\n', '\n').trimEnd();
 export const bournePendingTransition = bournePendingTemplate.replaceAll('\r\n', '\n').trimEnd();
 
