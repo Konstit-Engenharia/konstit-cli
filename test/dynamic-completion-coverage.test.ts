@@ -18,6 +18,14 @@ import {
 } from '../src/completion/dynamic';
 
 describe('dynamic completion coverage', () => {
+  test('ignores unknown config bindings during scanning', async () => {
+    const cli = command('tool', {
+      args: [option('query', parsers.string)],
+    });
+    const result = await resolveDynamicCompletion(cli, ['--query', ''], { config: { values: { unknown: 'ignored' } }, env: {} });
+    expect(result.argument?.name).toBe('query');
+  });
+
   test('returns a positional file hint alongside command candidates', async () => {
     const cli = command('tool', {
       args: [positional('input', parsers.string, { valueHint: 'file' })],

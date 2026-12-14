@@ -88,6 +88,25 @@ function {{NAME}}_default_context --argument-names context position token
     echo "$context"
 end
 
+# A terminator is consumed. A command boundary leaves the same word for the command scanner.
+function {{NAME}}_pending_transition --argument-names pending_word --no-scope-shadowing
+    if test -n "$pending_terminator"; and test "$pending_word" = "$pending_terminator"
+        set pending_action take-terminator
+        return
+    end
+    if test $pending_allow_hyphen -eq 0; and string match -qr '^-.+' -- "$pending_word"
+        if test $pending_allow_negative -eq 0; or not string match -qr '^-(?:[0-9]|\.[0-9])' -- "$pending_word"
+            set pending_action resume-command
+            return
+        end
+    end
+    if test $pending_consumed -ge $pending_min; and {{NAME}}_has_subcommand "$context" "$pending_word"
+        set pending_action resume-command
+        return
+    end
+    set pending_action take-value
+end
+
 function {{NAME}} --argument-names target
     set -l tokens (commandline -opc)
     set -l context 0
@@ -113,36 +132,28 @@ function {{NAME}} --argument-names target
     set -l positional_terminator
     set -l positional_terminator_hex
     set -l positional_trailing 0
+    set -l pending_action
     for word in $tokens[2..-1]
         if test "$scan_state" = option-values
-            if test -n "$pending_terminator"; and test "$word" = "$pending_terminator"
-                set scan_state command
-                continue
-            end
-            set -l stop_pending 0
-            if test $pending_allow_hyphen -eq 0; and string match -qr '^-.+' -- "$word"
-                if test $pending_allow_negative -eq 0; or not string match -qr '^-(?:[0-9]|\.[0-9])' -- "$word"
-                    set stop_pending 1
-                end
-            end
-            if test $stop_pending -eq 0; and test $pending_consumed -ge $pending_min
-                switch "$context:$word"
-{{PENDING_SUBCOMMAND_CASES}}
-                end
-            end
-            if test $stop_pending -eq 0
-                set -l value_count 1
-                if test -n "$pending_delimiter"
-                    set value_count (count (string split -- "$pending_delimiter" "$word"))
-                end
-                set pending_consumed (math $pending_consumed + $value_count)
-                set pending_raw_count (math $pending_raw_count + 1)
-                if test $pending_max -ge 0; and test $pending_consumed -ge $pending_max; or test $pending_single_raw -eq 1; and test $pending_raw_count -ge 1
+            {{NAME}}_pending_transition "$word"
+            switch "$pending_action"
+                case take-terminator
                     set scan_state command
-                end
-                continue
+                    continue
+                case take-value
+                    set -l value_count 1
+                    if test -n "$pending_delimiter"
+                        set value_count (count (string split -- "$pending_delimiter" "$word"))
+                    end
+                    set pending_consumed (math $pending_consumed + $value_count)
+                    set pending_raw_count (math $pending_raw_count + 1)
+                    if test $pending_max -ge 0; and test $pending_consumed -ge $pending_max; or test $pending_single_raw -eq 1; and test $pending_raw_count -ge 1
+                        set scan_state command
+                    end
+                    continue
+                case resume-command
+                    set scan_state command
             end
-            set scan_state command
         end
         if test {{HAS_DEFAULT_SUBCOMMANDS}} -eq 1; and test "$scan_state" = command
             set -l routed ({{NAME}}_default_context "$context" "$positional_index" "$word")

@@ -1,4 +1,3 @@
-import type { ArgumentDefinition } from '../../argument/index.js';
 import {
   updateValueSource,
   type TrackedValueSource,
@@ -9,12 +8,10 @@ import {
   defaultArgument,
   environmentPolicy,
   restoreArgumentDefault,
+  transitionArgumentState,
   type ArgumentState,
 } from './argument-state.js';
-import {
-  argumentLongNames,
-  isNegativeNumberToken,
-} from './recognition.js';
+import { argumentLongNames } from './recognition.js';
 import type {
   GlobalBinding,
   ParseState,
@@ -73,53 +70,16 @@ export function initializeValues(
     if (argument.color) {
       const disabled = readEnv(state.session.env, 'NO_COLOR') !== undefined;
       state.values[argument.name] = disabled ? false : state.session.defaultColor;
-      state.argumentStates.set(argument.name, disabled ? environmentPolicy : defaultArgument);
+      transitionArgumentState(
+        state,
+        argument.name,
+        disabled ? environmentPolicy : defaultArgument,
+      );
       state.session.colorMode = disabled ? 'never' : 'auto';
     } else {
       restoreArgumentDefault(state, argument);
     }
   }
-}
-
-export function acceptsOptionLookingPositional(
-  argument: ArgumentDefinition,
-  token: string,
-  definition: CommandDefinition,
-  state: ParseState,
-  inheritedGlobals: readonly GlobalBinding[],
-): boolean {
-  if (token === '--' || token === '-' || !token.startsWith('-')) {
-    return false;
-  }
-  if (hasDeclaredOption(token, definition, state, inheritedGlobals)) {
-    return false;
-  }
-  return argument.allowHyphenValues
-    || (argument.allowNegativeNumbers && isNegativeNumberToken(token));
-}
-
-function hasDeclaredOption(
-  token: string,
-  definition: CommandDefinition,
-  state: ParseState,
-  inheritedGlobals: readonly GlobalBinding[],
-): boolean {
-  const bindings = availableArgumentBindings(definition, state, inheritedGlobals);
-  if (token.startsWith('--')) {
-    const name = token.slice(2).split('=', 1)[0];
-    return bindings.some(
-      ({ argument }) => name !== undefined && argumentLongNames(argument).includes(name),
-    );
-  }
-  const short = Array.from(token.slice(1))[0];
-  return short !== undefined && bindings.some(({ argument }) => argument.short === short);
-}
-
-export function currentPositional(
-  positionals: readonly ArgumentDefinition[],
-  state: ParseState,
-): ArgumentDefinition | undefined {
-  return positionals[state.positionalIndex];
 }
 
 export function availableArgumentBindings(

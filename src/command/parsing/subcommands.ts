@@ -13,28 +13,23 @@ import type { CommandDefinition } from '../schema.js';
 import { matchSubcommand } from './recognition.js';
 import type { GlobalBinding } from './types.js';
 
-export function hasExactSubcommand(
-  definition: CommandDefinition,
-  token: string,
-): boolean {
-  return matchSubcommand(definition, token).kind === 'exact';
-}
-
-export function resolveSubcommand(
+export function ambiguousSubcommandError(
+  commands: readonly CommandDefinition[],
   definition: CommandDefinition,
   token: string,
   path: readonly string[],
-  inheritedGlobals: readonly GlobalBinding[],
+  inheritedArguments: readonly ArgumentDefinition[],
   tokenIndex: number,
   redactToken: boolean,
-): CommandDefinition | undefined {
-  return resolveSubcommandWithArguments(
+) {
+  const suggestions = commands.map(({ name }) => name);
+  return commandError(
+    ErrorKind.InvalidSubcommand,
+    `subcommand '${redactToken ? '[redacted]' : token}' is ambiguous: ${suggestions.join(', ')}`,
     definition,
-    token,
     path,
-    inheritedGlobals.map(({ argument }) => argument),
-    tokenIndex,
-    redactToken,
+    inheritedArguments,
+    { tokenIndex, suggestions },
   );
 }
 
@@ -51,14 +46,7 @@ export function resolveSubcommandWithArguments(
     return match.command;
   }
   if (match.kind === 'ambiguous') {
-    throw commandError(
-      ErrorKind.InvalidSubcommand,
-      `subcommand '${redactToken ? '[redacted]' : token}' is ambiguous: ${match.commands.map(({ name }) => name).join(', ')}`,
-      definition,
-      path,
-      inheritedArguments,
-      { tokenIndex, suggestions: match.commands.map(({ name }) => name) },
-    );
+    throw ambiguousSubcommandError(match.commands, definition, token, path, inheritedArguments, tokenIndex, redactToken);
   }
   return undefined;
 }

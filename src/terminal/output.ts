@@ -12,6 +12,18 @@ export interface WriteBatchesOptions<T> {
   readonly brokenPipe?: 'stop' | 'throw';
 }
 
+interface BufferingBatch {
+  readonly phase: 'buffering';
+  readonly parts: string[];
+  length: number;
+}
+
+interface StoppedBatch {
+  readonly phase: 'stopped';
+}
+
+type BatchWriteState = BufferingBatch | StoppedBatch;
+
 /** Writes whole records, awaiting each chunk and flushing at every batch boundary. */
 export async function writeBatches<T>(
   batches: AsyncIterable<readonly T[]>,
@@ -21,19 +33,18 @@ export async function writeBatches<T>(
     throw new RangeError('bufferSize must be a positive safe integer');
   }
 
-  const parts: string[] = [];
-  let length = 0;
+  let state: BatchWriteState = { phase: 'buffering', parts: [], length: 0 };
 
-  async function flush(): Promise<boolean> {
-    const chunk = parts.join('');
-    parts.length = 0;
-    length = 0;
+  async function flush(buffer: BufferingBatch): Promise<BatchWriteState> {
+    const chunk = buffer.parts.join('');
+    buffer.parts.length = 0;
+    buffer.length = 0;
     try {
       await write(chunk);
-      return true;
+      return buffer;
     } catch (error) {
       if (brokenPipe === 'stop' && typeof error === 'object' && error !== null && 'code' in error && error.code === 'EPIPE') {
-        return false;
+        return { phase: 'stopped' };
       }
       throw error;
     }
@@ -45,14 +56,20 @@ export async function writeBatches<T>(
       if (text.length === 0) {
         continue;
       }
-      parts.push(text);
-      length += text.length;
-      if (length >= bufferSize && !(await flush())) {
-        return;
+      state.parts.push(text);
+      state.length += text.length;
+      if (state.length >= bufferSize) {
+        state = await flush(state);
+        if (state.phase === 'stopped') {
+          return;
+        }
       }
     }
-    if (length > 0 && !(await flush())) {
-      return;
+    if (state.length > 0) {
+      state = await flush(state);
+      if (state.phase === 'stopped') {
+        return;
+      }
     }
   }
 }

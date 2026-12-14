@@ -8,44 +8,40 @@ import {
   type Environment,
 } from '../../command/environment.js';
 import {
+  copyArgumentState,
+  decideArgumentSource,
   defaultArgument,
   environmentPolicy,
   hasCommandLineInput,
   recordSuppliedArgument,
   restoreArgumentDefault,
   suppliedArgument,
+  transitionArgumentState,
   type ArgumentValues,
 } from '../../command/parsing/argument-state.js';
 import {
   argumentLongNames,
-  commandWords,
-  hasOptionBinding,
-  isNegativeNumberToken,
-  literalWords,
   matchSubcommand,
-  optionAcceptsMoreValues,
   parseLongOptionToken,
   parseShortOptionCluster,
-  recognizeOptionValue,
-  recognizeWord,
   splitArgumentValue,
-  type OptionValueState,
 } from '../../command/parsing/recognition.js';
 import {
   applyValueRelations,
   collectOverrideTargets,
 } from '../../command/parsing/relations.js';
+import {
+  acceptsOptionLookingPositional,
+  ArgvCursor,
+  wordScope,
+} from '../../command/parsing/transitions.js';
 import type { CommandDefinition } from '../../command/schema.js';
 import type {
   CommandConfig,
   ConfigValue,
 } from '../../configuration/shape.js';
 import { prepareConfigValue } from '../../configuration/value.js';
-import { suggestTokenCandidates } from '../../help/diagnostics.js';
-import {
-  builtinOptions,
-  completionDefault,
-} from '../default-subcommand.js';
+import { completionDefault } from '../default-subcommand.js';
 import type {
   ScanState,
   ValueTarget,
@@ -55,14 +51,13 @@ export function createScanState(
   root: CommandDefinition,
   env: Environment,
   config: CommandConfig | undefined,
+  words: readonly string[],
 ): ScanState {
   const state: ScanState = {
+    cursor: new ArgvCursor(words),
     active: {
-      command: root,
+      ...wordScope(root, [], completionDefault(root)),
       commandPath: [root.name],
-      inheritedGlobals: [],
-      positionalIndex: 0,
-      argvState: commandWords,
       config,
     },
     env,
@@ -126,11 +121,10 @@ function finalizeScope(
 ): void {
   const overriddenTargets = collectOverrideTargets(definition, target);
   for (const argument of definition.arguments) {
-    if (
-      argument.env === undefined
-      || hasCommandLineInput(target, argument.name)
-      || overriddenTargets.has(argument.name)
-    ) {
+    if (argument.env === undefined) {
+      continue;
+    }
+    if (decideArgumentSource(target, argument, { kind: 'env', overridden: overriddenTargets.has(argument.name) }) !== 'apply') {
       continue;
     }
     const raw = readEnv(state.env, argument.env);
@@ -152,7 +146,7 @@ function applyEnvironmentValue(
   if (argument.kind === 'flag') {
     if (argument.color) {
       target.values[argument.name] = false;
-      target.argumentStates.set(argument.name, environmentPolicy);
+      transitionArgumentState(target, argument.name, environmentPolicy);
     } else {
       target.values[argument.name] = argument.action === ArgumentAction.SetTrue;
       recordSuppliedArgument(target, argument.name, 'env');
@@ -168,11 +162,11 @@ function applyEnvironmentValue(
     return;
   }
 
-  const values = splitValue(argument, raw);
+  const values = splitArgumentValue(argument, raw);
   if (argument.output === 'scalar' && values.length > 1) {
     return;
   }
-  target.argumentStates.set(argument.name, { kind: 'unparsed', input: 'env' });
+  transitionArgumentState(target, argument.name, { kind: 'unparsed', input: 'env' });
   if (visibleRawValues !== undefined) {
     visibleRawValues[argument.name] = [...values];
   }
@@ -198,14 +192,15 @@ function applyConfigValues(
     const localArgument = definition.arguments.find(({ name: argumentName }) => argumentName === name);
     const argument = localArgument
       ?? inheritedGlobals.find(({ name: argumentName }) => argumentName === name);
-    if (
-      argument === undefined
-      || hasCommandLineInput(target, name)
-      || target.argumentStates.get(name)?.source === 'env'
-      || target.argumentStates.get(name)?.source === 'config'
-      || hasEnvironmentValue(state.env, argument)
-      || overriddenTargets.has(name)
-    ) {
+    if (argument === undefined) {
+      continue;
+    }
+    const action = decideArgumentSource(target, argument, {
+      kind: 'config',
+      env: state.env,
+      overridden: overriddenTargets.has(name),
+    });
+    if (action !== 'apply') {
       continue;
     }
     const visible = localArgument === undefined
@@ -213,10 +208,6 @@ function applyConfigValues(
       : state.owners.get(name) === definition;
     applyConfigValue(argument, value, target, state, visible);
   }
-}
-
-function hasEnvironmentValue(env: Environment, argument: ArgumentDefinition): boolean {
-  return argument.env !== undefined && readEnv(env, argument.env) !== undefined;
 }
 
 function applyConfigValue(
@@ -244,12 +235,7 @@ function applyConfigValue(
 
 function copyArgument(from: ArgumentValues, to: ArgumentValues, name: string): void {
   to.values[name] = from.values[name];
-  const argument = from.argumentStates.get(name);
-  if (argument === undefined) {
-    to.argumentStates.delete(name);
-  } else {
-    to.argumentStates.set(name, argument);
-  }
+  copyArgumentState(from, to, name);
 }
 
 function initializeArguments(
@@ -263,156 +249,71 @@ function initializeArguments(
       state.values[argument.name] = !disabled
         && process.stdout.isTTY === true
         && readEnv(state.env, 'TERM') !== 'dumb';
-      state.argumentStates.set(argument.name, disabled ? environmentPolicy : defaultArgument);
+      transitionArgumentState(
+        state,
+        argument.name,
+        disabled ? environmentPolicy : defaultArgument,
+      );
     } else {
       restoreArgumentDefault(state, argument);
     }
   }
 }
 
-export function scanWords(state: ScanState, words: readonly string[]): void {
-  const isSubcommand = (word: string): boolean => resolveSubcommand(state.active.command, word) !== undefined;
-  for (const [index, word,] of words.entries()) {
-    if (word === undefined) {
-      break;
+export function scanWords(state: ScanState): void {
+  while (true) {
+    const step = state.cursor.next(state.active, 'scan');
+    if (step === undefined) {
+      return;
     }
-
-    let argvState = state.active.argvState;
-    if (argvState.kind === 'option-values') {
-      const action = recognizeOptionValue(argvState, word, isSubcommand);
-      if (action === 'take-value') {
-        consumePending(state, argvState, word);
-        continue;
-      }
-      finishPendingOption(state, argvState);
-      argvState = commandWords;
-      if (action === 'take-terminator') {
-        continue;
-      }
-    }
-
-    if (argvState.kind === 'command') {
-      advanceDefaultSubcommands(state, word);
-    }
-    const positional = currentPositional(state);
-    if (positional?.literal === true) {
-      state.active.argvState = literalWords;
-      argvState = literalWords;
-      if (positional.joinWith !== undefined) {
-        storeArgumentValues(positional, [words.slice(index).join(positional.joinWith)], state);
+    switch (step.kind) {
+      case 'long-option':
+        scanLongOption(state, step.token);
         break;
-      }
-    }
-    const consumeAsPositional = argvState.kind === 'command' && acceptsOptionLookingPositional(state, word, positional);
-    const kind = recognizeWord(argvState, word, consumeAsPositional);
-    if (kind === 'end-options') {
-      state.active.argvState = literalWords;
-      if (positional?.valueTerminator !== word) {
-        continue;
-      }
-    }
-    if (kind === 'long-option') {
-      scanLongOption(state, word);
-      continue;
-    }
-    if (kind === 'short-options') {
-      scanShortOptions(state, word);
-      continue;
-    }
-
-    if (kind === 'command-word') {
-      const child = resolveSubcommand(state.active.command, word);
-      if (child !== undefined) {
-        enterSubcommand(state, child);
-        continue;
-      }
-    }
-
-    if (positional !== undefined) {
-      if (word === positional.valueTerminator) {
-        state.active.positionalIndex += 1;
-      } else {
-        const count = storeArgumentValues(positional, splitValue(positional, word), state);
-        if (
-          !positional.repeatable
-          && positional.maxValues !== null
-          && count >= positional.maxValues
-        ) {
-          state.active.positionalIndex += 1;
-        }
-        if (positional.trailingVarArg) {
-          state.active.argvState = literalWords;
-        }
-      }
+      case 'short-options':
+        scanShortOptions(state, step.token);
+        break;
+      case 'enter-default':
+      case 'enter-child':
+        enterSubcommand(state, step.child);
+        break;
+      case 'positional':
+        storeArgumentValues(step.argument, step.values, state);
+        break;
+      // A partial command can still offer completions after a display request or an invalid word.
+      case 'help':
+      case 'subcommand-help':
+      case 'version':
+      case 'json':
+      case 'unexpected':
+      case 'ambiguous':
+        break;
     }
   }
 }
 
-/** Moves to the implicit scope while leaving the triggering word for that scope to read. */
-export function advanceDefaultSubcommands(state: ScanState, word: string, atCursor = false): void {
-  while (state.active.argvState.kind === 'command') {
-    const { command, inheritedGlobals } = state.active;
-    const child = completionDefault(command);
+/** Enter implicit scopes without consuming the unfinished cursor word. */
+export function implicitValueTarget(state: ScanState, word: string): ValueTarget | undefined {
+  let entered = false;
+  while (true) {
+    const child = state.cursor.implicitChild(state.active, word);
     if (child === undefined) {
-      return;
+      return entered ? findValueTarget(state, word) : undefined;
     }
-    const positional = currentPositional(state);
-    if (positional?.literal === true) {
-      return;
-    }
-
-    const kind = recognizeWord(commandWords, word, acceptsOptionLookingPositional(state, word, positional));
-    if (kind === 'end-options') {
-      if (positional !== undefined || atCursor) {
-        return;
-      }
-    } else if (kind === 'long-option' || kind === 'short-options') {
-      if (builtinOptions(command).some(({ value }) => value === word) || hasOptionBinding(activeArguments(state), word, kind)) {
-        return;
-      }
-    } else if (
-      kind !== 'command-word'
-      || positional !== undefined
-      || !child.arguments.some((argument) => argument.kind === 'positional')
-      || (word === 'help' && !command.disableHelpSubcommand)
-      || (word !== '' && (
-        matchSubcommand(command, word).kind !== 'none'
-        || suggestTokenCandidates(word, command, inheritedGlobals).some((candidate) => matchSubcommand(command, candidate).kind === 'exact')
-      ))
-    ) {
-      return;
-    }
-
     enterSubcommand(state, child);
+    entered = true;
   }
 }
 
-/** Resolves the pending option state at the boundary before the cursor word. */
 export function resolvePendingWordBoundary(state: ScanState, currentWord: string): void {
-  const pending = state.active.argvState;
-  if (pending.kind !== 'option-values') {
-    return;
-  }
-  const action = recognizeOptionValue(
-    pending,
-    currentWord,
-    (word) => resolveSubcommand(state.active.command, word) !== undefined,
-  );
-  if (action === 'take-value') {
-    return;
-  }
-  finishPendingOption(state, pending);
-}
-
-function finishPendingOption(state: ScanState, pending: OptionValueState): void {
-  if (pending.consumed === 0) {
+  const pending = state.cursor.finishOption(currentWord, (word) => resolveSubcommand(state.active.command, word) !== undefined);
+  if (pending?.consumed === 0) {
     storeDefaultMissing(pending.argument, state);
   }
-  state.active.argvState = commandWords;
 }
 
 export function activeArguments(state: ScanState): readonly ArgumentDefinition[] {
-  return [...state.active.command.arguments, ...state.active.inheritedGlobals];
+  return state.active.args;
 }
 
 function activeNamedArgument(
@@ -446,18 +347,7 @@ function scanLongOption(state: ScanState, word: string): void {
     return;
   }
 
-  if (inlineValue === undefined && argument.requireEquals) {
-    storeDefaultMissing(argument, state);
-    return;
-  }
-  const inlineValues = inlineValue === undefined
-    ? []
-    : splitArgumentValue(argument, inlineValue);
-  if (inlineValues.length > 0) {
-    storeArgumentValues(argument, inlineValues, state);
-  }
-  const consumed = inlineValues.length;
-  setPending(state, argument, consumed);
+  startOption(state, argument, inlineValue);
 }
 
 function scanShortOptions(state: ScanState, word: string): void {
@@ -472,35 +362,24 @@ function scanShortOptions(state: ScanState, word: string): void {
       continue;
     }
 
-    const inlineSource = cluster.slice(index + 1).join('');
-    const hasInlineValue = inlineSource.length > 0;
-    let inline = inlineSource;
-    if (inline.startsWith('=')) {
-      inline = inline.slice(1);
-    }
-    if (!hasInlineValue && argument.requireEquals) {
-      storeDefaultMissing(argument, state);
-      return;
-    }
-    const inlineValues = hasInlineValue ? splitValue(argument, inline) : [];
-    if (inlineValues.length > 0) {
-      storeArgumentValues(argument, inlineValues, state);
-    }
-    const consumed = inlineValues.length;
-    setPending(state, argument, consumed);
+    const source = cluster.slice(index + 1).join('');
+    startOption(state, argument, source === '' ? undefined : source.startsWith('=') ? source.slice(1) : source);
     return;
   }
 }
 
-function setPending(
-  state: ScanState,
-  argument: ArgumentDefinition,
-  consumed: number,
-): void {
-  const optionState: OptionValueState = { kind: 'option-values', argument, consumed };
-  if (optionAcceptsMoreValues(optionState)) {
-    state.active.argvState = optionState;
-  } else if (consumed === 0) {
+function startOption(state: ScanState, argument: ArgumentDefinition, inline: string | undefined): void {
+  if (inline === undefined && argument.requireEquals) {
+    storeDefaultMissing(argument, state);
+    return;
+  }
+  const consumed = state.cursor.readOption(
+    argument,
+    inline,
+    (word) => resolveSubcommand(state.active.command, word) !== undefined,
+    (values, _index, count) => storeArgumentValues(argument, values, state, count === 0),
+  );
+  if (consumed === 0 && state.cursor.state.kind === 'command') {
     storeDefaultMissing(argument, state);
   }
 }
@@ -516,73 +395,12 @@ function storeDefaultMissing(
   storeCompletedValues(argument, argument.hasDefaultMissingValue ? [argument.defaultMissingValue] : [], state, 'cli');
 }
 
-function consumePending(
-  state: ScanState,
-  pending: OptionValueState,
-  word: string,
-): void {
-  const values = splitValue(pending.argument, word);
-  storeArgumentValues(pending.argument, values, state, pending.consumed === 0);
-  pending.consumed += values.length;
-  if (!optionAcceptsMoreValues(pending)) {
-    state.active.argvState = commandWords;
-  }
-}
-
-function acceptsOptionLookingPositional(state: ScanState, token: string, argument: ArgumentDefinition | undefined): boolean {
-  if (
-    argument === undefined
-    || token === '--'
-    || token === '-'
-    || !token.startsWith('-')
-    || hasDeclaredOption(state, token)
-  ) {
-    return false;
-  }
-  return argument.allowHyphenValues
-    || (argument.allowNegativeNumbers && isNegativeNumberToken(token));
-}
-
-function hasDeclaredOption(state: ScanState, token: string): boolean {
-  if (token.startsWith('--')) {
-    const equalsIndex = token.indexOf('=');
-    const name = token.slice(2, equalsIndex < 0 ? undefined : equalsIndex);
-    return activeNamedArgument(state, name) !== undefined
-      || (!state.active.command.disableHelpFlag && token === '--help')
-      || (
-        !state.active.command.disableVersionFlag
-        && state.active.command.version !== undefined
-        && token === '--version'
-      )
-      || (state.active.command.enableJsonFlag && token === '--json');
-  }
-  const short = token[1];
-  return short !== undefined
-    && (
-      activeShortArgument(state, short) !== undefined
-      || (!state.active.command.disableHelpFlag && token === '-h')
-      || (
-        !state.active.command.disableVersionFlag
-        && state.active.command.version !== undefined
-        && token === '-V'
-      )
-      || (state.active.command.enableJsonFlag && token === '--json')
-    );
-}
-
-function splitValue(
-  argument: ArgumentDefinition,
-  raw: string,
-): readonly string[] {
-  return splitArgumentValue(argument, raw);
-}
-
 function storeArgumentValues(
   argument: ArgumentDefinition,
   rawValues: readonly string[],
   state: ScanState,
   occurrenceStart = true,
-): number {
+): void {
   beginArgumentInput(argument, state, occurrenceStart);
   const storedRaw = state.rawValues[argument.name] ?? [];
   storedRaw.push(...rawValues);
@@ -592,7 +410,6 @@ function storeArgumentValues(
   if (parsed.length > 0) {
     storeCompletedValues(argument, parsed, state, 'cli');
   }
-  return storedRaw.length;
 }
 
 function parseCompletionValues(argument: ArgumentDefinition, rawValues: readonly string[]): unknown[] {
@@ -616,7 +433,7 @@ function beginArgumentInput(
   occurrenceStart: boolean,
 ): void {
   if (!hasCommandLineInput(state, argument.name) || (occurrenceStart && shouldOverrideSelf(argument, state))) {
-    state.argumentStates.set(argument.name, { kind: 'unparsed', input: 'cli' });
+    transitionArgumentState(state, argument.name, { kind: 'unparsed', input: 'cli' });
     state.rawValues[argument.name] = [];
     state.values[argument.name] = collectsArgumentValues(argument) ? [] : undefined;
   }
@@ -687,11 +504,8 @@ function enterSubcommand(state: ScanState, child: CommandDefinition): void {
     inheritedGlobals: parent.inheritedGlobals,
   });
   state.active = {
-    command: child,
+    ...wordScope(child, [...parent.inheritedGlobals, ...parent.command.arguments.filter(({ global }) => global)], completionDefault(child)),
     commandPath: [...parent.commandPath, child.name],
-    inheritedGlobals: [...parent.inheritedGlobals, ...parent.command.arguments.filter(({ global }) => global)],
-    positionalIndex: 0,
-    argvState: commandWords,
     config: parent.config?.subcommands?.[child.name],
   };
   for (const argument of child.arguments) {
@@ -701,21 +515,21 @@ function enterSubcommand(state: ScanState, child: CommandDefinition): void {
 }
 
 export function currentPositional(state: ScanState): ArgumentDefinition | undefined {
-  return state.active.command.arguments.filter(
-    ({ kind }) => kind === 'positional',
-  )[state.active.positionalIndex];
+  return state.cursor.positional(state.active);
 }
 
 export function findValueTarget(
   state: ScanState,
   currentWord: string,
 ): ValueTarget | undefined {
-  const argvState = state.active.argvState;
+  const argvState = state.cursor.state;
   if (argvState.kind === 'option-values') {
     return valueTarget(argvState.argument, currentWord, '');
   }
   const positional = currentPositional(state);
-  if (argvState.kind === 'literal' || positional?.literal === true || acceptsOptionLookingPositional(state, currentWord, positional)) {
+  if (
+    argvState.kind === 'literal' || positional?.literal === true || acceptsOptionLookingPositional(state.active, positional, currentWord)
+  ) {
     return positional === undefined ? undefined : valueTarget(positional, currentWord, '');
   }
 
@@ -755,7 +569,7 @@ export function findValueTarget(
   return undefined;
 }
 
-function valueTarget(
+export function valueTarget(
   argument: ArgumentDefinition,
   current: string,
   outputPrefix: string,
@@ -767,9 +581,10 @@ function valueTarget(
   if (delimiterIndex < 0) {
     return { argument, current, outputPrefix };
   }
+  const start = delimiterIndex + argument.valueDelimiter.length;
   return {
     argument,
-    current: current.slice(delimiterIndex + argument.valueDelimiter.length),
-    outputPrefix: `${outputPrefix}${current.slice(0, delimiterIndex + 1)}`,
+    current: current.slice(start),
+    outputPrefix: outputPrefix + current.slice(0, start),
   };
 }

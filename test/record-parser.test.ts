@@ -146,3 +146,28 @@ test('completes unused keys and active values without running custom key transfo
   expect((await resolveDynamicCompletion(app, ['--secret=web='])).candidates).toEqual([]);
   expect(app.tryParse(['--secret=web=private'])).toMatchObject({ error: { message: 'invalid value for \'--secret\'' } });
 });
+
+test('does not complete metadata-known duplicate record keys', async () => {
+  const complete = async (raw: string) => (await resolveDynamicCompletion(cli, [`--limits=${raw}`])).candidates;
+
+  expect(await complete('web=4,web=')).toEqual([]);
+  expect(await complete('web=4,w=')).toEqual([]);
+  expect(await complete('W=4,web=')).toEqual([]);
+  expect((await complete('web=4,api=')).map(({ value }) => value)).toEqual(['--limits=web=4,api=auto']);
+});
+
+test('preserves unknown record key spellings for case-sensitive normalization', async () => {
+  const seen: string[] = [];
+  const keys = parsers.enum(['web', 'api'], {
+    ignoreCase: true,
+    normalizeUnknown(raw) {
+      seen.push(raw);
+      return raw === 'x' ? 'web' : raw === 'X' ? 'api' : raw;
+    },
+  });
+  const app = command('jobs', { args: [option('limits', parsers.record(keys, parsers.boolean))] });
+  const { candidates } = await resolveDynamicCompletion(app, ['--limits=x=true,X=f']);
+  expect(seen).toEqual([]);
+  expect(candidates).toEqual([{ value: '--limits=x=true,X=false' }]);
+  expect(app.parse(['--limits=x=true,X=false'])).toMatchObject({ value: { limits: { web: true, api: false } } });
+});

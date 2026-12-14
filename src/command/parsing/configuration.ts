@@ -12,16 +12,15 @@ import { prepareConfigValue } from '../../configuration/value.js';
 import { commandError } from '../../help/diagnostics.js';
 import { parsers } from '../../parser/index.js';
 import { ErrorKind } from '../../result/error.js';
-import {
-  readEnv,
-  type Environment,
-} from '../environment.js';
+import { readEnv } from '../environment.js';
 import type { CommandDefinition } from '../schema.js';
 import {
+  decideArgumentSource,
   environmentPolicy,
   hasCommandLineInput,
+  markArgumentConfigFile,
   recordSuppliedArgument,
-  suppliedArgument,
+  transitionArgumentState,
 } from './argument-state.js';
 import { availableArgumentBindings } from './state.js';
 import type {
@@ -171,15 +170,15 @@ export function applyConfigValues(
     const binding = availableArgumentBindings(definition, state, inheritedGlobals).find(
       ({ argument }) => argument.name === name,
     );
-    const source = binding?.state.argumentStates.get(name)?.source;
-    if (
-      binding === undefined
-      || hasCommandLineInput(binding.state, name)
-      || source === 'env'
-      || source === 'config'
-      || hasEnvironmentValue(state.session.env, binding.argument)
-      || isOverriddenTarget(binding.definition, binding.state, name)
-    ) {
+    if (binding === undefined) {
+      continue;
+    }
+    const action = decideArgumentSource(binding.state, binding.argument, {
+      kind: 'config',
+      env: state.session.env,
+      overridden: isOverriddenTarget(binding.definition, binding.state, name),
+    });
+    if (action !== 'apply') {
       continue;
     }
     configArgumentValue(
@@ -192,9 +191,8 @@ export function applyConfigValues(
       inheritedArguments,
     );
     const file = binding.argument.sensitive ? undefined : configEntryFile(config, name);
-    const supplied = suppliedArgument(binding.state, name);
-    if (file !== undefined && supplied !== undefined) {
-      binding.state.argumentStates.set(name, { ...supplied, configFile: file });
+    if (file !== undefined) {
+      markArgumentConfigFile(binding.state, name, file);
     }
   }
 }
@@ -216,11 +214,7 @@ export function applyPromptValues(
     if (raw === undefined) {
       continue;
     }
-    const current = state.argumentStates.get(argument.name);
-    if (
-      current !== undefined
-      && (current.kind === 'supplied' || current.kind === 'unparsed' || current.source === 'env')
-    ) {
+    if (decideArgumentSource(state, argument, { kind: 'prompt' }) !== 'apply') {
       continue;
     }
     storeRawValues(
@@ -236,10 +230,6 @@ export function applyPromptValues(
       inheritedArguments,
     );
   }
-}
-
-function hasEnvironmentValue(env: Environment, argument: ArgumentDefinition): boolean {
-  return argument.env !== undefined && readEnv(env, argument.env) !== undefined;
 }
 
 function isOverriddenTarget(
@@ -260,11 +250,10 @@ export function applyEnvironmentFallbacks(
   overriddenTargets: ReadonlySet<string>,
 ): void {
   for (const argument of definition.arguments) {
-    if (
-      argument.env === undefined
-      || hasCommandLineInput(state, argument.name)
-      || overriddenTargets.has(argument.name)
-    ) {
+    if (argument.env === undefined) {
+      continue;
+    }
+    if (decideArgumentSource(state, argument, { kind: 'env', overridden: overriddenTargets.has(argument.name) }) !== 'apply') {
       continue;
     }
     const raw = readEnv(state.session.env, argument.env);
@@ -277,7 +266,7 @@ export function applyEnvironmentFallbacks(
         : argument.action === ArgumentAction.SetTrue;
       if (argument.color) {
         state.session.colorMode = 'never';
-        state.argumentStates.set(argument.name, environmentPolicy);
+        transitionArgumentState(state, argument.name, environmentPolicy);
       } else {
         recordSuppliedArgument(state, argument.name, 'env');
       }

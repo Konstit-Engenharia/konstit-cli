@@ -20,6 +20,11 @@ interface PromptTarget {
   readonly commandPath: readonly string[];
 }
 
+type PromptLoopState<Value> =
+  | { readonly phase: 'inspect' | 'done'; readonly result: ParseResult<Value>; }
+  | { readonly phase: 'ask'; readonly result: ParseResult<Value>; readonly targets: readonly PromptTarget[]; readonly index: number; }
+  | { readonly phase: 'reparse'; };
+
 function promptEnabled(options: RunOptions): boolean {
   if (options.prompt !== undefined) {
     return true;
@@ -203,25 +208,46 @@ export async function promptConfiguredResult<Value>(
   const ask = promptHandler(options);
   const prompted = new Set<string>();
   const promptValues: Record<string, string> = {};
-  let current = initial;
-  while (true) {
-    const targets = current.type === 'error'
-      ? targetsFromError(definition, current.error, prompted)
-      : current.type === 'value'
-      ? targetsFromValue(definition, current.value, prompted, externalCommandDefinitions.get(current.value as object))
-      : [];
-    if (targets.length === 0) {
-      return current;
-    }
-    for (const target of targets) {
-      const key = promptKey(target.commandPath, target.argument.name);
-      prompted.add(key);
-      const response = await ask(promptRequest(target));
-      if (response === undefined) {
-        return current;
+  let state: PromptLoopState<Value> = { phase: 'inspect', result: initial };
+  while (state.phase !== 'done') {
+    switch (state.phase) {
+      case 'inspect': {
+        const result: ParseResult<Value> = state.result;
+        const targets: readonly PromptTarget[] = result.type === 'error'
+          ? targetsFromError(definition, result.error, prompted)
+          : result.type === 'value'
+          ? targetsFromValue(definition, result.value, prompted, externalCommandDefinitions.get(result.value as object))
+          : [];
+        state = targets.length === 0
+          ? { phase: 'done', result }
+          : { phase: 'ask', result, targets, index: 0 };
+        break;
       }
-      promptValues[key] = response;
+      case 'ask': {
+        const target = state.targets[state.index];
+        if (target === undefined) {
+          state = { phase: 'reparse' };
+          break;
+        }
+        const key = promptKey(target.commandPath, target.argument.name);
+        prompted.add(key);
+        const response = await ask(promptRequest(target));
+        if (response === undefined) {
+          // Cancellation keeps the last complete parse, discarding answers from this batch.
+          state = { phase: 'done', result: state.result };
+          break;
+        }
+        promptValues[key] = response;
+        state = { phase: 'ask', result: state.result, targets: state.targets, index: state.index + 1 };
+        break;
+      }
+      case 'reparse':
+        state = {
+          phase: 'inspect',
+          result: tryParseConfigured<Value>(definition, argv, defaultColor, options, promptValues),
+        };
+        break;
     }
-    current = tryParseConfigured<Value>(definition, argv, defaultColor, options, promptValues);
   }
+  return state.result;
 }

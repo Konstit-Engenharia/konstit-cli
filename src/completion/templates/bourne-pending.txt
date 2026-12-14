@@ -1,0 +1,14 @@
+# A terminator is consumed. A command boundary leaves the same word for the command scanner.
+{{NAME}}_pending_transition() {
+  local pending_word="$1"
+  if [[ -n "$pending_terminator" && "$pending_word" == "$pending_terminator" ]]; then
+    pending_action=take-terminator
+  elif (( !pending_allow_hyphen )) && [[ "$pending_word" == -?* ]] &&
+    { (( !pending_allow_negative )) || [[ "$pending_word" != -[0-9]* && "$pending_word" != -.[0-9]* ]]; }; then
+    pending_action=resume-command
+  elif (( pending_consumed >= pending_min )) && {{NAME}}_subcommand "$context" "$pending_word" >/dev/null; then
+    pending_action=resume-command
+  else
+    pending_action=take-value
+  fi
+}

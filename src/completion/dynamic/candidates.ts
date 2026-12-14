@@ -2,6 +2,7 @@ import { parserCompletionCandidates } from '../../parser/completions.js';
 import {
   compoundOf,
   type CompletionValueHint,
+  type CompoundParser,
   type ValueParser,
 } from '../../parser/core.js';
 import {
@@ -35,20 +36,80 @@ interface ParserSuggestions {
   readonly hint?: CompletionValueHint | undefined;
 }
 
-// Resolve only declared spellings. A custom key parser may have additional equivalences.
-function unusedKeys(
-  candidates: readonly DynamicCompletionCandidate[],
-  key: ValueParser<string>,
-  previous: readonly string[],
-): readonly DynamicCompletionCandidate[] {
+type CompoundSequenceParser = Exclude<CompoundParser, { readonly kind: 'object' | 'union'; }>;
+
+type CompoundCompletionState =
+  | { readonly kind: 'invalid'; }
+  | { readonly kind: 'pair-key' | 'pair-value' | 'item'; readonly child: ValueParser<unknown>; readonly start: number; }
+  | {
+    readonly kind: 'record-key';
+    readonly child: ValueParser<unknown>;
+    readonly start: number;
+    readonly used: (key: string) => boolean;
+  };
+
+// Only declared spellings can be compared without running application code on unfinished input.
+function recordKeyLookup(key: ValueParser<string>, previous: readonly string[]): (raw: string) => boolean {
   const normalize = (raw: string) => key.ignoreCase ? raw.toLowerCase() : raw;
-  const used = new Set(previous.map(normalize));
+  const declared = new Map<string, string>();
   for (const choice of key.choices ?? []) {
-    if (choice.aliases?.some((alias) => used.has(normalize(alias)))) {
-      used.add(normalize(choice.value));
+    declared.set(normalize(choice.value), choice.value);
+    for (const alias of choice.aliases ?? []) {
+      declared.set(normalize(alias), choice.value);
     }
   }
-  return candidates.filter(({ value }) => !used.has(normalize(value)));
+  // normalizeUnknown receives the original spelling even on case-insensitive enums.
+  const canonical = (raw: string) => declared.get(normalize(raw)) ?? raw;
+  const used = new Set(previous.map(canonical));
+  return (raw) => used.has(canonical(raw));
+}
+
+function advanceCompoundState(compound: CompoundSequenceParser, current: string): CompoundCompletionState {
+  const { separator } = compound;
+  let start = 0;
+  let split = current.indexOf(separator);
+  if (compound.kind === 'pair') {
+    if (split === 0) {
+      return { kind: 'invalid' };
+    }
+    return split === -1
+      ? { kind: 'pair-key', child: compound.key, start }
+      : { kind: 'pair-value', child: compound.value, start: split + separator.length };
+  }
+
+  const limit = compound.kind === 'tuple' ? compound.fields.length : compound.maxItems;
+  let index = 0;
+  let previousKeys: string[] | undefined;
+  while (split !== -1) {
+    if ((split === start && compound.kind !== 'tuple') || index + 1 === limit) {
+      return { kind: 'invalid' };
+    }
+    if (compound.kind === 'record') {
+      const entry = current.slice(start, split);
+      const end = entry.indexOf(compound.keyValueSeparator);
+      if (end < 1) {
+        return { kind: 'invalid' };
+      }
+      previousKeys ??= [];
+      previousKeys.push(entry.slice(0, end));
+    }
+    index += 1;
+    start = split + separator.length;
+    split = current.indexOf(separator, start);
+  }
+
+  if (compound.kind === 'record' && previousKeys !== undefined) {
+    const used = recordKeyLookup(compound.key, previousKeys);
+    const end = current.indexOf(compound.keyValueSeparator, start);
+    if (end === -1) {
+      return { kind: 'record-key', child: compound.item, start, used };
+    }
+    if (used(current.slice(start, end))) {
+      return { kind: 'invalid' };
+    }
+  }
+  const child = compound.kind === 'tuple' ? compound.fields[index] as ValueParser<unknown> : compound.item;
+  return { kind: 'item', child, start };
 }
 
 function suggestObject(schema: ObjectSchema, input: string, filter: boolean): ParserSuggestions {
@@ -129,56 +190,19 @@ function suggestValues(
     };
   }
 
-  const { separator } = compound;
-  let start = 0;
-  let split = current.indexOf(separator);
-  let child: ValueParser<unknown>;
-  let previousKeys: string[] | undefined;
-  if (compound.kind === 'pair') {
-    if (split === 0) {
-      return { current, candidates: [] };
-    }
-    if (split === -1) {
-      child = compound.key;
-    } else {
-      child = compound.value;
-      start = split + separator.length;
-    }
-  } else {
-    const limit = compound.kind === 'tuple' ? compound.fields.length : compound.maxItems;
-    let index = 0;
-    while (split !== -1) {
-      if ((split === start && compound.kind !== 'tuple') || index + 1 === limit) {
-        return { current, candidates: [] };
-      }
-      if (compound.kind === 'record') {
-        const entry = current.slice(start, split);
-        const end = entry.indexOf(compound.keyValueSeparator);
-        if (end < 1) {
-          return { current, candidates: [] };
-        }
-        previousKeys ??= [];
-        previousKeys.push(entry.slice(0, end));
-      }
-      index += 1;
-      start = split + separator.length;
-      split = current.indexOf(separator, start);
-    }
-    child = compound.kind === 'tuple' ? compound.fields[index] as ValueParser<unknown> : compound.item;
+  const state = advanceCompoundState(compound, current);
+  if (state.kind === 'invalid') {
+    return { current, candidates: [] };
   }
-
-  const nested = suggestValues(child, current.slice(start), filter);
-  const prefix = current.slice(0, start);
-  const allowSeparator = compound.kind === 'pair' && start > 0;
-  const candidates = compound.kind === 'record' && previousKeys !== undefined && !current.includes(compound.keyValueSeparator, start)
-    ? unusedKeys(nested.candidates, compound.key, previousKeys)
-    : nested.candidates;
+  const nested = suggestValues(state.child, current.slice(state.start), filter);
+  const prefix = current.slice(0, state.start);
   return {
     current: nested.current,
-    candidates: candidates
-      .filter(({ value }) => allowSeparator || !value.includes(separator))
+    candidates: nested.candidates
+      .filter(({ value }) => state.kind !== 'record-key' || !state.used(value))
+      .filter(({ value }) => state.kind === 'pair-value' || !value.includes(compound.separator))
       .map((candidate) => ({ ...candidate, value: prefix + candidate.value })),
-    hint: child.completionHint ?? nested.hint,
+    hint: state.child.completionHint ?? nested.hint,
   };
 }
 

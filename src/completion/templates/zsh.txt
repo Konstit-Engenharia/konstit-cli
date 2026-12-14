@@ -115,6 +115,8 @@
   esac
 }
 
+{{PENDING_TRANSITION}}
+
 {{NAME}}() {
   local context="0" word child current previous option suffix prefix="" spec
   local candidate_context routed_context offer_subcommands=0
@@ -123,28 +125,28 @@
   local positional_delimiter="__NONE__" positional_delimiter_hex positional_terminator="" positional_terminator_hex positional_spec
   integer index short_index end_options pending_min=0 pending_max=0 pending_consumed=0 pending_require_equals=0
   integer pending_allow_hyphen=0 pending_allow_negative=0 pending_single_raw=0 pending_raw_count=0
-  integer positional_handled=1 positional_index=0 positional_remaining=0 stop_pending=0 consume_as_positional=0 positional_allow_hyphen=0 positional_allow_negative=0 positional_repeatable=0
+  integer positional_handled=1 positional_index=0 positional_remaining=0 consume_as_positional=0 positional_allow_hyphen=0 positional_allow_negative=0 positional_repeatable=0
+  local pending_action=""
   local -a reply
   for ((index = 2; index < CURRENT; index++)); do
     word="${words[index]}"
     if [[ "$scan_state" == option-values ]]; then
-      if [[ -n "$pending_terminator" && "$word" == "$pending_terminator" ]]; then scan_state=command; continue; fi
-      stop_pending=0
-      if (( pending_allow_hyphen == 0 )) && [[ "$word" == -- || ( "$word" == -* && "$word" != - ) ]]; then
-        if (( pending_allow_negative == 0 )) || [[ "$word" != -[0-9]* && "$word" != -.[0-9]* ]]; then stop_pending=1; fi
-      fi
-      child=""
-      if (( stop_pending == 0 && pending_consumed >= pending_min )); then
-        child="$({{NAME}}_subcommand "$context" "$word")" || child=""
-        [[ -n "$child" ]] && stop_pending=1
-      fi
-      if (( stop_pending == 0 )); then
-        {{NAME}}_value_count "$word" "$pending_delimiter"
-        ((pending_consumed += REPLY, pending_raw_count++))
-        if (( (pending_max >= 0 && pending_consumed >= pending_max) || (pending_single_raw && pending_raw_count >= 1) )); then scan_state=command; fi
-        continue
-      fi
-      scan_state=command
+      {{NAME}}_pending_transition "$word"
+      case "$pending_action" in
+        take-terminator)
+          scan_state=command
+          continue
+          ;;
+        take-value)
+          {{NAME}}_value_count "$word" "$pending_delimiter"
+          ((pending_consumed += REPLY, pending_raw_count++))
+          if (( (pending_max >= 0 && pending_consumed >= pending_max) || (pending_single_raw && pending_raw_count >= 1) )); then scan_state=command; fi
+          continue
+          ;;
+        resume-command)
+          scan_state=command
+          ;;
+      esac
     fi
     if (( {{HAS_DEFAULT_SUBCOMMANDS}} )) && [[ "$scan_state" == command ]]; then
       routed_context="$({{NAME}}_default_context "$context" "$positional_index" "$word")"
@@ -258,20 +260,16 @@
   current="${words[CURRENT]}"
   previous="${words[CURRENT-1]}"
   if [[ "$scan_state" == option-values ]]; then
-    stop_pending=0
-    if [[ -n "$pending_terminator" && "$current" == "$pending_terminator" ]]; then
-      stop_pending=1
-    elif (( pending_allow_hyphen == 0 )) && [[ "$current" == -- || ( "$current" == -* && "$current" != - ) ]]; then
-      if (( pending_allow_negative == 0 )) || [[ "$current" != -[0-9]* && "$current" != -.[0-9]* ]]; then stop_pending=1; fi
-    fi
-    if (( stop_pending == 0 && pending_consumed >= pending_min )); then
-      child="$({{NAME}}_subcommand "$context" "$current")" && stop_pending=1
-    fi
-    if (( stop_pending == 0 )); then
-      {{NAME}}_complete_value "$context" "$pending_option" "$current" "" || _files
-      return
-    fi
-    scan_state=command
+    {{NAME}}_pending_transition "$current"
+    case "$pending_action" in
+      take-value)
+        {{NAME}}_complete_value "$context" "$pending_option" "$current" "" || _files
+        return
+        ;;
+      take-terminator|resume-command)
+        scan_state=command
+        ;;
+    esac
   fi
   candidate_context="$context"
   if (( {{HAS_DEFAULT_SUBCOMMANDS}} )) && [[ "$scan_state" == command && "$current" != -- ]] && ! {{NAME}}_literal_positional "$context" "$positional_index"; then

@@ -11,18 +11,21 @@ import {
   subcommandCandidates,
 } from './candidates.js';
 import {
-  advanceDefaultSubcommands,
   createScanState,
   currentPositional,
   finalizeRelations,
   findValueTarget,
+  implicitValueTarget,
   resolvePendingWordBoundary,
   scanWords,
+  valueTarget,
 } from './scan.js';
 import type {
   DynamicCompletionCandidate,
   DynamicCompletionOptions,
   DynamicCompletionResult,
+  ScanState,
+  ValueTarget,
 } from './types.js';
 
 /**
@@ -53,58 +56,64 @@ export async function resolveCompletion(
   const filter = options.filter ?? true;
   const definition = getCommandDefinition(configuredCommand);
   const precedingWords = input.slice(0, cursor);
-  const state = createScanState(definition, env, options.config);
-  scanWords(state, options.argumentFiles === true ? expandArgumentFiles(definition, precedingWords).tokens : precedingWords);
-  resolvePendingWordBoundary(state, currentWord);
+  const words = options.argumentFiles === true ? expandArgumentFiles(definition, precedingWords).tokens : precedingWords;
+  const state = createScanState(definition, env, options.config, words);
+  scanWords(state);
+  const plan = planCompletion(state, currentWord);
+  finalizeRelations(state);
+  switch (plan.kind) {
+    case 'value':
+      return completeArgument(state, plan.target, input, cursor, filter);
+    case 'command':
+      return freezeResult({
+        candidates: filterAndDedupe(plan.candidates, currentWord, filter),
+        commandPath: plan.commandPath,
+        current: currentWord,
+      });
+    case 'positional': {
+      const result = await completeArgument(state, plan.target, input, cursor, filter);
+      // Positional candidates already used the active parser's case policy.
+      const commands = filterAndDedupe(plan.candidates, currentWord, filter);
+      return freezeResult({ ...result, candidates: filterAndDedupe([...commands, ...result.candidates], '', false) });
+    }
+  }
+}
 
+type CompletionPlan =
+  | { kind: 'value'; target: ValueTarget; }
+  | { kind: 'command'; commandPath: readonly string[]; candidates: DynamicCompletionCandidate[]; }
+  | { kind: 'positional'; target: ValueTarget; candidates: DynamicCompletionCandidate[]; };
+
+function planCompletion(state: ScanState, currentWord: string): CompletionPlan {
+  resolvePendingWordBoundary(state, currentWord);
   const target = findValueTarget(state, currentWord);
   if (target !== undefined) {
-    finalizeRelations(state);
-    return completeArgument(
-      state,
-      target,
-      input,
-      cursor,
-      filter,
-    );
+    return { kind: 'value', target };
   }
 
+  // Capture the parent candidates before an implicit child takes ownership of the word.
   const candidates: DynamicCompletionCandidate[] = [];
   const commandPath = state.active.commandPath;
-  if (state.active.argvState.kind !== 'literal' && (currentWord.length === 0 || currentWord.startsWith('-'))) {
+  if (state.cursor.state.kind !== 'literal' && (currentWord.length === 0 || currentWord.startsWith('-'))) {
     candidates.push(...namedCandidates(state));
   }
-  if (state.active.argvState.kind !== 'literal' && !currentWord.startsWith('-')) {
+  if (state.cursor.state.kind !== 'literal' && !currentWord.startsWith('-')) {
     candidates.push(...subcommandCandidates(state));
   }
 
-  advanceDefaultSubcommands(state, currentWord, true);
-  const implicitTarget = commandPath === state.active.commandPath ? undefined : findValueTarget(state, currentWord);
-  finalizeRelations(state);
+  const implicitTarget = implicitValueTarget(state, currentWord);
   if (implicitTarget !== undefined && implicitTarget.argument.kind !== 'positional') {
-    return completeArgument(state, implicitTarget, input, cursor, filter);
+    return { kind: 'value', target: implicitTarget };
   }
   const positional = !currentWord.startsWith('-') ? currentPositional(state) : implicitTarget?.argument;
-  if (positional !== undefined) {
-    const positionalResult = await completeArgument(
-      state,
-      implicitTarget ?? { argument: positional, current: currentWord, outputPrefix: '' },
-      input,
-      cursor,
-      filter,
-    );
-    return freezeResult({
-      ...positionalResult,
-      // Positional candidates already used the active parser's case policy.
-      candidates: filterAndDedupe([...filterAndDedupe(candidates, currentWord, filter), ...positionalResult.candidates], '', false),
-    });
+  if (positional === undefined) {
+    return { kind: 'command', commandPath, candidates };
   }
-
-  return freezeResult({
-    candidates: filterAndDedupe(candidates, currentWord, filter),
-    commandPath,
-    current: currentWord,
-  });
+  return {
+    kind: 'positional',
+    target: implicitTarget ?? valueTarget(positional, currentWord, ''),
+    candidates,
+  };
 }
 
 function validateCursor(cursor: number, argvLength: number): void {

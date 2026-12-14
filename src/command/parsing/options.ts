@@ -9,23 +9,20 @@ import { ErrorKind } from '../../result/error.js';
 import type { CommandDefinition } from '../schema.js';
 import {
   argumentLongNames,
-  optionAcceptsMoreValues,
   parseLongOptionToken,
   parseShortOptionCluster,
-  recognizeOptionValue,
-  type OptionValueState,
 } from './recognition.js';
 import {
   availableArgumentBindings,
   deprecatedAliasMessage,
 } from './state.js';
 import { resolveSubcommandWithArguments } from './subcommands.js';
+import type { ArgvCursor } from './transitions.js';
 import type {
   GlobalBinding,
   ParseState,
 } from './types.js';
 import {
-  splitRawValue,
   storeParsedValues,
   storeRawValues,
   storeSwitch,
@@ -47,14 +44,13 @@ function inheritedArgumentDefinitions(
 
 export function parseLongOption(
   definition: CommandDefinition,
-  argv: readonly string[],
+  cursor: ArgvCursor,
   index: number,
   token: string,
-  argvOffset: number,
   path: readonly string[],
   state: ParseState,
   inheritedGlobals: readonly GlobalBinding[],
-): number {
+): void {
   const { name, inlineValue } = parseLongOptionToken(token);
   const binding = availableArgumentBindings(definition, state, inheritedGlobals).find(
     ({ argument }) => argumentLongNames(argument).includes(name),
@@ -78,7 +74,7 @@ export function parseLongOption(
       path,
       inheritedArgumentDefinitions(inheritedGlobals),
       {
-        tokenIndex: argvOffset + index,
+        tokenIndex: index,
         suggestions,
       },
     );
@@ -110,7 +106,7 @@ export function parseLongOption(
         definition,
         path,
         inheritedArgumentDefinitions(inheritedGlobals),
-        { argumentName: argument.name, tokenIndex: argvOffset + index },
+        { argumentName: argument.name, tokenIndex: index },
       );
     }
     storeSwitch(
@@ -121,126 +117,23 @@ export function parseLongOption(
       binding.state,
       inheritedArgumentDefinitions(inheritedGlobals),
       argument.negativeLong === name ? false : undefined,
-      argvOffset + index,
+      index,
       argumentDefinition.argsOverrideSelf,
     );
-    return index + 1;
+    return;
   }
-  if (argument.requireEquals && inlineValue === undefined) {
-    const prompted = promptValue(state, path, argument);
-    if (prompted !== undefined) {
-      storeRawValues(
-        argument,
-        [prompted],
-        `--${name}`,
-        definition,
-        path,
-        binding.state,
-        'prompt',
-        undefined,
-        undefined,
-        inheritedArgumentDefinitions(inheritedGlobals),
-        argumentDefinition.argsOverrideSelf,
-      );
-      return index + 1;
-    }
-    if (argument.hasDefaultMissingValue) {
-      storeParsedValues(
-        argument,
-        [argument.defaultMissingValue],
-        `--${name}`,
-        definition,
-        path,
-        binding.state,
-        'cli',
-        argvOffset + index,
-        inheritedArgumentDefinitions(inheritedGlobals),
-        argumentDefinition.argsOverrideSelf,
-      );
-      return index + 1;
-    }
-    throw commandError(
-      ErrorKind.NoEquals,
-      `an equals sign is required for '--${name}=<VALUE>'`,
-      definition,
-      path,
-      inheritedArgumentDefinitions(inheritedGlobals),
-      {
-        argumentName: argument.name,
-        tokenIndex: argvOffset + index,
-      },
-    );
-  }
-  const consumed = consumeOptionValues(
-    argument,
-    argv,
-    index,
-    inlineValue,
-    argvOffset,
-    definition,
-    path,
-    `--${name}`,
-    inheritedArgumentDefinitions(inheritedGlobals),
-    promptValue(state, path, argument),
-  );
-  const prompted = promptValue(state, path, argument);
-  if (consumed.values.length === 0 && prompted !== undefined) {
-    storeRawValues(
-      argument,
-      [prompted],
-      `--${name}`,
-      definition,
-      path,
-      binding.state,
-      'prompt',
-      undefined,
-      undefined,
-      inheritedArgumentDefinitions(inheritedGlobals),
-      argumentDefinition.argsOverrideSelf,
-    );
-    return consumed.nextIndex;
-  }
-  if (consumed.values.length === 0 && argument.hasDefaultMissingValue) {
-    storeParsedValues(
-      argument,
-      [argument.defaultMissingValue],
-      `--${name}`,
-      definition,
-      path,
-      binding.state,
-      'cli',
-      argvOffset + index,
-      inheritedArgumentDefinitions(inheritedGlobals),
-      argumentDefinition.argsOverrideSelf,
-    );
-  } else {
-    storeRawValues(
-      argument,
-      consumed.values,
-      `--${name}`,
-      definition,
-      path,
-      binding.state,
-      'cli',
-      consumed.valueIndices,
-      argvOffset + index,
-      inheritedArgumentDefinitions(inheritedGlobals),
-      argumentDefinition.argsOverrideSelf,
-    );
-  }
-  return consumed.nextIndex;
+  parseOptionOccurrence(binding, definition, cursor, index, path, inheritedGlobals, `--${name}`, inlineValue);
 }
 
 export function parseShortOptions(
   definition: CommandDefinition,
-  argv: readonly string[],
+  cursor: ArgvCursor,
   index: number,
   token: string,
-  argvOffset: number,
   path: readonly string[],
   state: ParseState,
   inheritedGlobals: readonly GlobalBinding[],
-): number {
+): void {
   const cluster = parseShortOptionCluster(token);
   for (const [clusterIndex, short,] of cluster.entries()) {
     const binding = availableArgumentBindings(definition, state, inheritedGlobals).find(
@@ -265,7 +158,7 @@ export function parseShortOptions(
         path,
         inheritedArgumentDefinitions(inheritedGlobals),
         {
-          tokenIndex: argvOffset + index,
+          tokenIndex: index,
           suggestions,
         },
       );
@@ -288,7 +181,7 @@ export function parseShortOptions(
         binding.state,
         inheritedArgumentDefinitions(inheritedGlobals),
         undefined,
-        argvOffset + index,
+        index,
         argumentDefinition.argsOverrideSelf,
       );
       continue;
@@ -298,125 +191,60 @@ export function parseShortOptions(
     const attached = attachedSource.startsWith('=')
       ? attachedSource.slice(1)
       : attachedSource;
-    if (argument.requireEquals && !hasAttachedValue) {
-      const prompted = promptValue(state, path, argument);
-      if (prompted !== undefined) {
-        storeRawValues(
-          argument,
-          [prompted],
-          `-${short}`,
-          definition,
-          path,
-          binding.state,
-          'prompt',
-          undefined,
-          undefined,
-          inheritedArgumentDefinitions(inheritedGlobals),
-          argumentDefinition.argsOverrideSelf,
-        );
-        return index + 1;
-      }
-      if (argument.hasDefaultMissingValue) {
-        storeParsedValues(
-          argument,
-          [argument.defaultMissingValue],
-          `-${short}`,
-          definition,
-          path,
-          binding.state,
-          'cli',
-          argvOffset + index,
-          inheritedArgumentDefinitions(inheritedGlobals),
-          argumentDefinition.argsOverrideSelf,
-        );
-        return index + 1;
-      }
-      throw commandError(
-        ErrorKind.NoEquals,
-        `an attached value is required for '-${short}<VALUE>'`,
-        definition,
-        path,
-        inheritedArgumentDefinitions(inheritedGlobals),
-        {
-          argumentName: argument.name,
-          tokenIndex: argvOffset + index,
-        },
-      );
-    }
-    const consumed = consumeOptionValues(
-      argument,
-      argv,
-      index,
-      hasAttachedValue ? attached : undefined,
-      argvOffset,
+    parseOptionOccurrence(binding, definition, cursor, index, path, inheritedGlobals, `-${short}`, hasAttachedValue ? attached : undefined);
+    return;
+  }
+}
+
+function parseOptionOccurrence(
+  binding: GlobalBinding,
+  definition: CommandDefinition,
+  cursor: ArgvCursor,
+  index: number,
+  path: readonly string[],
+  inheritedGlobals: readonly GlobalBinding[],
+  display: string,
+  inline: string | undefined,
+): void {
+  const { argument, state } = binding;
+  const inherited = inheritedArgumentDefinitions(inheritedGlobals);
+  const overrideSelf = binding.definition.argsOverrideSelf;
+  const prompted = promptValue(state, path, argument);
+  const missingAttachment = argument.requireEquals && inline === undefined;
+  if (missingAttachment && prompted === undefined && !argument.hasDefaultMissingValue) {
+    throw commandError(
+      ErrorKind.NoEquals,
+      display.startsWith('--')
+        ? `an equals sign is required for '${display}=<VALUE>'`
+        : `an attached value is required for '${display}<VALUE>'`,
       definition,
       path,
-      `-${short}`,
-      inheritedArgumentDefinitions(inheritedGlobals),
-      promptValue(state, path, argument),
+      inherited,
+      { argumentName: argument.name, tokenIndex: index },
     );
-    const prompted = promptValue(state, path, argument);
-    if (consumed.values.length === 0 && prompted !== undefined) {
-      storeRawValues(
-        argument,
-        [prompted],
-        `-${short}`,
-        definition,
-        path,
-        binding.state,
-        'prompt',
-        undefined,
-        undefined,
-        inheritedArgumentDefinitions(inheritedGlobals),
-        argumentDefinition.argsOverrideSelf,
-      );
-      return consumed.nextIndex;
-    }
-    if (consumed.values.length === 0 && argument.hasDefaultMissingValue) {
-      storeParsedValues(
-        argument,
-        [argument.defaultMissingValue],
-        `-${short}`,
-        definition,
-        path,
-        binding.state,
-        'cli',
-        argvOffset + index,
-        inheritedArgumentDefinitions(inheritedGlobals),
-        argumentDefinition.argsOverrideSelf,
-      );
-    } else {
-      storeRawValues(
-        argument,
-        consumed.values,
-        `-${short}`,
-        definition,
-        path,
-        binding.state,
-        'cli',
-        consumed.valueIndices,
-        argvOffset + index,
-        inheritedArgumentDefinitions(inheritedGlobals),
-        argumentDefinition.argsOverrideSelf,
-      );
-    }
-    return consumed.nextIndex;
   }
-  return index + 1;
+  const { values, valueIndices } = missingAttachment
+    ? { values: [], valueIndices: [] }
+    : consumeOptionValues(argument, cursor, index, inline, definition, path, display, inherited, prompted);
+  if (values.length === 0 && prompted !== undefined) {
+    storeRawValues(argument, [prompted], display, definition, path, state, 'prompt', undefined, undefined, inherited, overrideSelf);
+  } else if (values.length === 0 && argument.hasDefaultMissingValue) {
+    storeParsedValues(argument, [argument.defaultMissingValue], display, definition, path, state, 'cli', index, inherited, overrideSelf);
+  } else {
+    storeRawValues(argument, values, display, definition, path, state, 'cli', valueIndices, index, inherited, overrideSelf);
+  }
 }
 
 interface ConsumedOptionValues {
   readonly values: readonly string[];
   readonly valueIndices: readonly number[];
-  readonly nextIndex: number;
 }
 
 function consumeOptionValues(
   argument: ArgumentDefinition,
-  argv: readonly string[],
+  cursor: ArgvCursor,
   optionIndex: number,
   inlineValue: string | undefined,
-  argvOffset: number,
   definition: CommandDefinition,
   path: readonly string[],
   display: string,
@@ -425,20 +253,17 @@ function consumeOptionValues(
 ): ConsumedOptionValues {
   const values: string[] = [];
   const valueIndices: number[] = [];
-  const optionState: OptionValueState = { kind: 'option-values', argument, consumed: 0 };
-  let nextIndex = optionIndex + 1;
-  const isSubcommand = (word: string): boolean =>
+  const isSubcommand = (word: string, index: number): boolean =>
     resolveSubcommandWithArguments(
       definition,
       word,
       path,
       inheritedArguments,
-      argvOffset + nextIndex,
+      index,
       argument.sensitive,
     ) !== undefined;
 
-  const append = (raw: string, rawIndex: number): void => {
-    const parts = splitRawValue(argument, raw);
+  const append = (parts: readonly string[], rawIndex: number): void => {
     const delimiterCanExpandSingle = argument.repeatable && argument.maxValues === 1;
     if (
       !delimiterCanExpandSingle
@@ -453,34 +278,15 @@ function consumeOptionValues(
         inheritedArguments,
         {
           argumentName: argument.name,
-          tokenIndex: argvOffset + rawIndex,
+          tokenIndex: rawIndex,
         },
       );
     }
     values.push(...parts);
-    valueIndices.push(...parts.map(() => argvOffset + rawIndex));
-    optionState.consumed = values.length;
+    valueIndices.push(...parts.map(() => rawIndex));
   };
 
-  if (inlineValue !== undefined) {
-    append(inlineValue, optionIndex);
-  }
-  while (optionAcceptsMoreValues(optionState)) {
-    const raw = argv[nextIndex];
-    if (raw === undefined) {
-      break;
-    }
-    const action = recognizeOptionValue(optionState, raw, isSubcommand);
-    if (action === 'take-terminator') {
-      nextIndex += 1;
-      break;
-    }
-    if (action === 'resume-command') {
-      break;
-    }
-    append(raw, nextIndex);
-    nextIndex += 1;
-  }
+  cursor.readOption(argument, inlineValue, isSubcommand, append);
 
   if (values.length < argument.minValues && prompted === undefined) {
     throw commandError(
@@ -491,9 +297,9 @@ function consumeOptionValues(
       inheritedArguments,
       {
         argumentName: argument.name,
-        tokenIndex: argvOffset + optionIndex,
+        tokenIndex: optionIndex,
       },
     );
   }
-  return { values, valueIndices, nextIndex };
+  return { values, valueIndices };
 }

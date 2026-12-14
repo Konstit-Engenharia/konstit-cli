@@ -165,6 +165,19 @@ test('propagates cleanup failures after running the handler', async () => {
   expect(events).toEqual(['setup', 'handler', 'cleanup']);
 });
 
+test('preserves the handler failure when cleanup also fails', async () => {
+  const cli = command('tool', {
+    cleanup: () => {
+      throw new Error('cleanup failed');
+    },
+    handler: () => {
+      throw new CommandFailure('handler failed', 9);
+    },
+  });
+
+  expect(await invoke(cli, [])).toMatchObject({ exitCode: 9, stderr: 'handler failed\n' });
+});
+
 test('cleans up completed ancestor setup when a descendant setup fails', async () => {
   const events: string[] = [];
   const cli = command('tool', {

@@ -254,6 +254,23 @@ describe('interactive prompts', () => {
     expect(stderr.mock.calls[0]?.[0]).toContain('required arguments');
   });
 
+  test('discards earlier answers when an optional prompt batch is cancelled', async () => {
+    const responses = ['Ada', undefined];
+    let received: unknown;
+    const cli = command('tool', {
+      args: [
+        option('name', parsers.string, { prompt: true }),
+        option('city', parsers.string, { prompt: true }),
+      ],
+      handler: (args) => {
+        received = args;
+      },
+    });
+
+    expect(await cli.run({ argv: [], prompt: () => responses.shift() })).toBe(0);
+    expect(received).toEqual({ name: undefined, city: undefined });
+  });
+
   test('accepts prompt metadata only for value arguments', () => {
     expect(() => option('name', parsers.string, { prompt: 1 } as never)).toThrow(
       'option argument option \'prompt\' must be a boolean or string',

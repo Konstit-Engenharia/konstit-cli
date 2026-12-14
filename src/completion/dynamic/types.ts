@@ -1,8 +1,11 @@
 import type { ArgumentDefinition } from '../../argument/types.js';
 import type { Environment } from '../../command/environment.js';
 import type { ArgumentValues } from '../../command/parsing/argument-state.js';
-import type { ArgvState } from '../../command/parsing/recognition.js';
 import type { RelationState } from '../../command/parsing/relations.js';
+import type {
+  ArgvCursor,
+  WordScope,
+} from '../../command/parsing/transitions.js';
 import type { CommandDefinition } from '../../command/schema.js';
 import type { CommandConfig } from '../../configuration/shape.js';
 import type { CompletionValueHint } from '../../parser/index.js';
@@ -92,16 +95,13 @@ export interface DynamicCompletionResult {
   readonly valueHint?: CompletionValueHint;
 }
 
-export interface ActiveCommandScope {
-  readonly command: CommandDefinition;
+export interface ActiveCommandScope extends WordScope {
   readonly commandPath: readonly string[];
-  readonly inheritedGlobals: readonly ArgumentDefinition[];
-  positionalIndex: number;
-  argvState: ArgvState;
   readonly config?: CommandConfig | undefined;
 }
 
 export interface ScanState extends ArgumentValues {
+  readonly cursor: ArgvCursor;
   active: ActiveCommandScope;
   readonly env: Environment;
   readonly owners: Map<string, CommandDefinition>;

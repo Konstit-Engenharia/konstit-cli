@@ -19,6 +19,18 @@ import {
 } from '../src/argument';
 import { getCommandDefinition } from '../src/command';
 import { parseConfigured } from '../src/command/parse';
+import {
+  copyArgumentState,
+  decideArgumentSource,
+  defaultArgument,
+  environmentPolicy,
+  markArgumentConfigFile,
+  suppliedArgumentNames,
+  transitionArgumentState,
+  type ArgumentValues,
+} from '../src/command/parsing/argument-state';
+import { applyConfigValues } from '../src/command/parsing/configuration';
+import type { ParseState } from '../src/command/parsing/types';
 import type { CommandDefinition } from '../src/command/schema';
 import { setCommandDefinition } from '../src/command/store';
 import { validateCommandRelations } from '../src/command/validation/relations';
@@ -30,6 +42,47 @@ function definitionWithArguments(...args: ArgumentDefinition[]): CommandDefiniti
 }
 
 describe('internal parser invariants', () => {
+  test('lower-priority sources respect unparsed, implicit and supplied arguments', () => {
+    const argument = getArgumentDefinition(option('value', parsers.string, { env: 'VALUE' }));
+    const state: ArgumentValues = { values: {}, argumentStates: new Map() };
+    const env = { kind: 'env', overridden: false } as const;
+    const config = { kind: 'config', overridden: false, env: {} } as const;
+    const prompt = { kind: 'prompt' } as const;
+    const actions = () => [env, config, prompt].map((source) => decideArgumentSource(state, argument, source));
+
+    transitionArgumentState(state, 'value', defaultArgument);
+    expect(actions()).toEqual(['apply', 'apply', 'apply']);
+    expect(decideArgumentSource(state, argument, { ...env, overridden: true })).toBe('overridden');
+    expect(decideArgumentSource(state, argument, { ...config, env: { VALUE: 'child' } })).toBe('keep-env');
+    transitionArgumentState(state, 'value', environmentPolicy);
+    expect(actions()).toEqual(['apply', 'keep-env', 'keep-env']);
+    transitionArgumentState(state, 'value', { kind: 'unparsed', input: 'env' });
+    expect(actions()).toEqual(['apply', 'keep-env', 'keep-env']);
+    transitionArgumentState(state, 'value', { kind: 'supplied', input: 'config', valueCount: 1 });
+    expect(actions()).toEqual(['apply', 'keep-config', 'keep-supplied']);
+
+    markArgumentConfigFile(state, 'value', 'config.json');
+    const copied: ArgumentValues = { values: {}, argumentStates: new Map() };
+    copyArgumentState(state, copied, 'value');
+    transitionArgumentState(state, 'value', { kind: 'supplied', input: 'cli', valueCount: 1 });
+    expect(actions()).toEqual(['keep-cli', 'keep-cli', 'keep-cli']);
+    expect(copied.argumentStates.get('value')).toMatchObject({ input: 'config', configFile: 'config.json' });
+    transitionArgumentState(state, 'value', { kind: 'clear' });
+    copyArgumentState(state, copied, 'value');
+    expect([...suppliedArgumentNames(copied)]).toEqual([]);
+  });
+
+  test('ignores unknown config bindings when applying values to an internal definition', () => {
+    const state: ParseState = {
+      values: {},
+      argumentStates: new Map(),
+      session: { defaultColor: false, env: {}, warnings: [], validation: { phase: 'collecting', validators: [] } },
+      hideStandardFlags: false,
+    };
+    applyConfigValues(definitionWithArguments(), { values: { unknown: 'ignored' } }, ['tool'], state, []);
+    expect(state.values).toEqual({});
+  });
+
   test('stops parsing and completion scanning at an undefined runtime token', async () => {
     const cli = command('tool', { args: [flag('verbose', { short: 'v' })] });
     const argv = [undefined, '--unknown'] as unknown as string[];

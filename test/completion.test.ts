@@ -633,6 +633,10 @@ printf 'AFTER_TERMINATOR:%s\n' "\${COMPREPLY[*]}"
       positional('final', parsers.enum(['final'])),
     ],
   });
+  const pendingChildCli = command('argv-state', {
+    args: [option('values', parsers.string, { numArgs: { min: 0, max: 2 } })],
+    subcommands: [command('run', { args: [flag('child-force')] })],
+  });
   const positionalTerminatorCli = command('argv-state', {
     args: [
       positional('revisions', parsers.enum(['HEAD', 'HEAD~1']), {
@@ -741,6 +745,18 @@ printf 'AFTER_TERMINATOR:%s\n' "\${COMPREPLY[*]}"
         expect(result.exitCode).toBe(0);
         expect(result.stdout.trim()).toBe('final');
       }
+    }, { timeout: 20_000 });
+
+    shellTest(`${shell} hands an optional pending option value to a child command`, () => {
+      const result = completeStaticShell(
+        shell,
+        generateCompletion(pendingChildCli, shell),
+        ['--values', 'run'],
+        '--c',
+      );
+      expect(result.stderr).toBe('');
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout.trim()).toBe('--child-force');
     }, { timeout: 20_000 });
 
     shellTest(`${shell} advances a positional with a double-dash value terminator`, () => {

@@ -22,6 +22,7 @@ import {
   recordSuppliedArgument,
   suppliedArgument,
   suppliedArgumentNames,
+  transitionArgumentState,
   type InputSource,
 } from './argument-state.js';
 import { splitArgumentValue } from './recognition.js';
@@ -38,14 +39,13 @@ export function splitRawValue(argument: ArgumentDefinition, raw: string): readon
 
 export function storePositionalValue(
   argument: ArgumentDefinition,
-  raw: string,
+  values: readonly string[],
   tokenIndex: number,
   definition: CommandDefinition,
   path: readonly string[],
   state: ParseState,
   inheritedArguments: readonly ArgumentDefinition[],
 ): void {
-  const values = argument.joinWith === undefined ? splitRawValue(argument, raw) : [raw];
   const previous = suppliedArgument(state, argument.name);
   const currentCount = previous?.source === 'cli' ? previous.valueCount : 0;
   if (
@@ -155,7 +155,7 @@ export function storeParsedValues(
 
   if (replaceSource || repeatedOption) {
     state.values[argument.name] = collectsValues ? [] : undefined;
-    state.argumentStates.delete(argument.name);
+    transitionArgumentState(state, argument.name, { kind: 'clear' });
   }
 
   if (collectsValues) {

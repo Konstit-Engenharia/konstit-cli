@@ -146,7 +146,7 @@ export function generateFish(
       NAME: name,
       HAS_DEFAULT_SUBCOMMANDS: defaults.length === 0 ? '0' : '1',
       DEFAULT_SUBCOMMAND_CASES: defaults.map(([id, child,]) => `        case ${fishQuote(id)}; echo ${fishQuote(child)}`).join('\n'),
-      SUBCOMMAND_TEST_CASES: routingNodes.flatMap((node) =>
+      SUBCOMMAND_TEST_CASES: nodes.flatMap((node) =>
         childScanEntries(node, nodes).map(([token,]) => `        case ${fishQuote(`${node.id}:${token}`)}; return 0`)
       ).join('\n'),
       OPTION_KIND_CASES: routingNodes.flatMap((node) => [
@@ -183,16 +183,6 @@ export function generateFish(
             ];
           });
       }).join('\n'),
-      PENDING_SUBCOMMAND_CASES: nodes.flatMap((node) =>
-        childScanEntries(node, nodes).flatMap(([token, target,]) => [
-          `                    case ${fishQuote(`${node.id}:${token}`)}`,
-          `                        set context ${fishQuote(target.id)}`,
-          '                        set positional_index 0',
-          '                        set positional_remaining 0',
-          '                        set scan_state command',
-          '                        continue',
-        ])
-      ).join('\n'),
       SUBCOMMAND_CASES: nodes.flatMap((node) =>
         childScanEntries(node, nodes).flatMap(([token, target,]) => [
           `                case ${fishQuote(`${node.id}:${token}`)}`,

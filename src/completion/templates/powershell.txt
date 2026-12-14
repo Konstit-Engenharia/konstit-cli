@@ -147,6 +147,23 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
     return [Text.Encoding]::UTF8.GetString($bytes)
   }
 
+  # A terminator is consumed. A command boundary leaves the same word for the command scanner.
+  $pendingTransition = {
+    param([string]$pendingWord)
+    $pendingTerminator = & $decodeHex $pendingSpec.TerminatorHex
+    if ($pendingTerminator.Length -gt 0 -and $pendingTerminator -ceq $pendingWord) {
+      return 'take-terminator'
+    }
+    if (-not $pendingSpec.AllowHyphen -and $pendingWord -ne '-' -and $pendingWord.StartsWith('-') -and
+        (-not $pendingSpec.AllowNegative -or $pendingWord -notmatch '^-(?:[0-9]|\.[0-9])')) {
+      return 'resume-command'
+    }
+    if ($pendingConsumed -ge $pendingSpec.Minimum -and $null -ne (& $getSubcommand $context $pendingWord)) {
+      return 'resume-command'
+    }
+    return 'take-value'
+  }
+
   $context = '0'
   $pendingOption = $null
   $pendingSpec = $null
@@ -166,16 +183,12 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
   for ($index = 1; $index -lt $limit; $index++) {
     $word = $tokens[$index]
     if ($scanState -eq 'option-values') {
-      $pendingTerminator = & $decodeHex $pendingSpec.TerminatorHex
-      if ($pendingTerminator.Length -gt 0 -and $word -ceq $pendingTerminator) {
+      $pendingAction = & $pendingTransition $word
+      if ($pendingAction -eq 'take-terminator') {
         $scanState = 'command'
         continue
       }
-      $stopPending = -not $pendingSpec.AllowHyphen -and $word -ne '-' -and $word.StartsWith('-') -and (-not $pendingSpec.AllowNegative -or $word -notmatch '^-(?:[0-9]|\.[0-9])')
-      if (-not $stopPending -and $pendingConsumed -ge $pendingSpec.Minimum) {
-        $stopPending = $null -ne (& $getSubcommand $context $word)
-      }
-      if (-not $stopPending) {
+      if ($pendingAction -eq 'take-value') {
         $pendingConsumed += & $valueCount $word $pendingDelimiter
         $pendingRawCount++
         if (($pendingSpec.Maximum -ge 0 -and $pendingConsumed -ge $pendingSpec.Maximum) -or ($pendingSpec.SingleRaw -and $pendingRawCount -ge 1)) { $scanState = 'command' }
@@ -339,12 +352,8 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
   }
 
   if ($scanState -eq 'option-values') {
-    $pendingTerminator = & $decodeHex $pendingSpec.TerminatorHex
-    $stopPending = ($pendingTerminator.Length -gt 0 -and $wordToComplete -ceq $pendingTerminator) -or (-not $pendingSpec.AllowHyphen -and $wordToComplete -ne '-' -and $wordToComplete.StartsWith('-') -and (-not $pendingSpec.AllowNegative -or $wordToComplete -notmatch '^-(?:[0-9]|\.[0-9])'))
-    if (-not $stopPending -and $pendingConsumed -ge $pendingSpec.Minimum) {
-      $stopPending = $null -ne (& $getSubcommand $context $wordToComplete)
-    }
-    if (-not $stopPending) {
+    $pendingAction = & $pendingTransition $wordToComplete
+    if ($pendingAction -eq 'take-value') {
       $mode = & $getValueMode $context $pendingOption
       if ($null -eq $mode) { $mode = 'file' }
       & $completeValue $mode $pendingOption $wordToComplete

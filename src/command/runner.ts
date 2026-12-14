@@ -56,6 +56,16 @@ interface SelectedGlobal {
   readonly value: unknown;
 }
 
+type HookOutcome =
+  | { readonly kind: 'success'; readonly result: HandlerResult; }
+  | { readonly kind: 'failure'; readonly error: unknown; };
+
+type HookLifecycle =
+  | { readonly phase: 'entering'; }
+  | { readonly phase: 'handling'; }
+  | { readonly phase: 'cleaning'; readonly outcome: HookOutcome; }
+  | { readonly phase: 'complete'; readonly outcome: HookOutcome; };
+
 function selectDeepestCommand(
   definition: CommandDefinition,
   args: Record<string, unknown>,
@@ -352,40 +362,50 @@ export async function runConfiguredHandler<Args extends object>(
       return binding.value as ArgumentOutput<ArgumentType>;
     },
   });
-  const enteredHooks: CommandDefinition[] = [];
-  let handlerResult: HandlerResult | undefined;
-  let failure: { readonly error: unknown; } | undefined;
-  try {
-    for (const command of selected.commands) {
-      if (command.setup === undefined) {
-        if (command.cleanup !== undefined) {
-          enteredHooks.push(command);
+  const entered: CommandDefinition[] = [];
+  let lifecycle: HookLifecycle = { phase: 'entering' };
+  while (lifecycle.phase !== 'complete') {
+    if (lifecycle.phase === 'entering' || lifecycle.phase === 'handling') {
+      try {
+        if (lifecycle.phase === 'entering') {
+          for (const command of selected.commands) {
+            if (command.setup !== undefined) {
+              await command.setup(context);
+            }
+            if (command.cleanup !== undefined) {
+              entered.push(command);
+            }
+          }
+          lifecycle = { phase: 'handling' };
+        } else {
+          const args = createHandlerArguments(selected.definition, selected.args);
+          const result = await selected.definition.handler(args as never, context);
+          lifecycle = { phase: 'cleaning', outcome: { kind: 'success', result } };
         }
-        continue;
+      } catch (error) {
+        lifecycle = { phase: 'cleaning', outcome: { kind: 'failure', error } };
       }
-      await command.setup(context);
-      enteredHooks.push(command);
-    }
-    const args = createHandlerArguments(selected.definition, selected.args);
-    handlerResult = await selected.definition.handler(args as never, context);
-  } catch (error) {
-    failure = { error };
-  }
-  for (const command of enteredHooks.toReversed()) {
-    if (command.cleanup === undefined) {
       continue;
     }
-    try {
-      await command.cleanup(context);
-    } catch (error) {
-      failure ??= { error };
+    let outcome: HookOutcome = lifecycle.outcome;
+    // Only entered scopes unwind. The first failure survives all subsequent cleanup errors.
+    for (const command of entered.toReversed()) {
+      try {
+        await command.cleanup?.(context);
+      } catch (error) {
+        if (outcome.kind === 'success') {
+          outcome = { kind: 'failure', error };
+        }
+      }
     }
+    lifecycle = { phase: 'complete', outcome };
   }
-  if (failure !== undefined) {
-    if (!(failure.error instanceof CommandFailure)) {
-      throw failure.error;
+  if (lifecycle.outcome.kind === 'failure') {
+    const { error } = lifecycle.outcome;
+    if (!(error instanceof CommandFailure)) {
+      throw error;
     }
-    const { message, exitCode } = failure.error;
+    const { message, exitCode } = error;
     if (options.diagnostics === 'json') {
       await writeJsonDiagnostic({
         type: 'command-failure',
@@ -398,13 +418,17 @@ export async function runConfiguredHandler<Args extends object>(
     await writeMessage('stderr', message.endsWith('\n') ? message : `${message}\n`, options);
     return exitCode;
   }
+  const handlerResult = lifecycle.outcome.result;
   if (handlerResult === undefined) {
     return 0;
   }
   if (typeof handlerResult === 'number') {
     return normalizeHandlerExitCode(handlerResult);
   }
-  if (handlerResult === null || typeof handlerResult !== 'object' || !selected.commands.some(({ enableJsonFlag }) => enableJsonFlag)) {
+  if (
+    handlerResult === null || typeof handlerResult !== 'object'
+    || !selected.commands.some(({ enableJsonFlag }) => enableJsonFlag)
+  ) {
     throw new RangeError('A command handler exit code must be an integer from 0 to 255');
   }
   if (jsonOutput) {

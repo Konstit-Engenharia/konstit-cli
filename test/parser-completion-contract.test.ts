@@ -17,6 +17,48 @@ import {
   type DynamicCompletionContext,
 } from '../src/completion';
 
+test('replays default child options after a pending value and keeps absolute error indices', async () => {
+  const leaf = command('paint', {
+    args: [
+      option('level', parsers.integer),
+      positional('colors', parsers.enum(['blue', 'red']), { numArgs: 2, valueDelimiter: ',' }),
+      positional('output', parsers.enum(['stdout', 'file'])),
+    ],
+  });
+  const cli = command('tool', {
+    args: [option('tag', parsers.string, { numArgs: { min: 1 } })],
+    subcommands: [command('draw', { subcommands: [leaf], defaultSubcommand: 'paint' })],
+  });
+  const prefix = ['--tag', 'one', 'draw', '--level'];
+  expect(cli.tryParse([...prefix, 'bad'])).toMatchObject({
+    error: { tokenIndex: 4, commandPath: ['tool', 'draw', 'paint'] },
+  });
+  const words = [...prefix, '2', 'blue,red'];
+  expect(await resolveDynamicCompletion(cli, [...words, 's'])).toMatchObject({
+    commandPath: ['tool', 'draw', 'paint'],
+    candidates: [{ value: 'stdout' }],
+  });
+  expect(cli.parse([...words, 'stdout'])).toMatchObject({
+    value: { tag: ['one'], subcommand: { args: { subcommand: { args: { level: 2, colors: ['blue', 'red'], output: 'stdout' } } } } },
+  });
+});
+
+test('completes the same delimited positional fragment before and after the option boundary', async () => {
+  const paint = command('paint', {
+    args: [positional('colors', parsers.enum(['blue', 'red']), { repeatable: true, valueDelimiter: '📎' })],
+  });
+  const wrapper = command('tool', { subcommands: [paint], defaultSubcommand: 'paint' });
+  for (const cli of [paint, wrapper]) {
+    for (const prefix of [[], ['--']]) {
+      expect(await resolveDynamicCompletion(cli, [...prefix, 'blue📎r'])).toMatchObject({
+        current: 'r',
+        candidates: [{ value: 'blue📎red' }],
+      });
+      expect(cli.tryParse([...prefix, 'blue📎red']).ok).toBe(true);
+    }
+  }
+});
+
 type ScannerAgreement = 'shared rule' | 'intentional difference';
 
 interface ScannerRule {
@@ -173,6 +215,50 @@ const scannerRules: readonly ScannerRule[] = [
 ];
 
 describe('parser and completion scanner contract', () => {
+  test('[intentional difference] completion keeps help as positional input when the parser displays help', async () => {
+    const cli = command('tool', {
+      args: [positional('files', parsers.string, { repeatable: true, complete: ({ rawValues }) => rawValues['files'] ?? [] })],
+      subcommands: [command('run')],
+    });
+    expect(cli.tryParse(['help'])).toMatchObject({ type: 'display' });
+    const result = await resolveDynamicCompletion(cli, ['help', '']);
+    expect(result.candidates).toContainEqual({ value: 'help' });
+  });
+
+  test('[shared rule] an attached value preserves the full Unicode delimiter across completion and parsing', async () => {
+    const cli = command('paint', {
+      args: [option('tag', parsers.enum(['blue', 'red']), { short: 't', repeatable: true, valueDelimiter: '📎' })],
+    });
+    for (const prefix of ['--tag=', '-t', '-t=']) {
+      const result = await resolveDynamicCompletion(cli, [`${prefix}blue📎r`]);
+      expect(result.current).toBe('r');
+      expect(result.candidates).toEqual([{ value: `${prefix}blue📎red` }]);
+      expect(cli.tryParse(result.candidates.map(({ value }) => value))).toMatchObject({ value: { tag: ['blue', 'red'] } });
+    }
+  });
+
+  test('[shared rule] a default child replays the option after a pending parent value ends', async () => {
+    const cli = command('tool', {
+      args: [option('tag', parsers.string, { numArgs: { min: 1, max: 3 }, valueTerminator: 'end' })],
+      defaultSubcommand: 'group',
+      subcommands: [command('group', {
+        defaultSubcommand: 'run',
+        subcommands: [command('run', { args: [option('mode', parsers.enum(['fast', 'safe']))] })],
+      })],
+    });
+    for (const argv of [['--tag=a'], ['--tag', 'a', 'end'], ['--tag', 'a', 'b', 'c']]) {
+      const result = await resolveDynamicCompletion(cli, [...argv, '--mode', 's']);
+      expect(result.commandPath).toEqual(['tool', 'group', 'run']);
+      expect(result.candidates).toEqual([{ value: 'safe' }]);
+      expect(cli.tryParse([...argv, '--mode', 'safe'])).toMatchObject({
+        value: {
+          tag: argv.length === 4 ? ['a', 'b', 'c'] : ['a'],
+          subcommand: { name: 'group', args: { subcommand: { name: 'run', args: { mode: 'safe' } } } },
+        },
+      });
+    }
+  });
+
   for (const rule of scannerRules) {
     test(`[${rule.agreement}] ${rule.name}`, async () => {
       let observed: DynamicCompletionContext | undefined;

@@ -1,6 +1,7 @@
 import type { CompletionShell } from './shell.js';
 import bashTemplate from './templates/bash.txt' with { type: 'text' };
 import bourneDefaultTemplate from './templates/bourne-default.txt' with { type: 'text' };
+import bournePendingTemplate from './templates/bourne-pending.txt' with { type: 'text' };
 import fishTemplate from './templates/fish.txt' with { type: 'text' };
 import powerShellTemplate from './templates/powershell.txt' with { type: 'text' };
 import zshTemplate from './templates/zsh.txt' with { type: 'text' };
@@ -20,6 +21,7 @@ export const powerShellArgvWord =
   'if ($_ -is [System.Management.Automation.Language.CommandParameterAst]) { $_.Extent.Text } else { [string]$_.Value }';
 
 export const bourneDefaultRouting = bourneDefaultTemplate.replaceAll('\r\n', '\n').trimEnd();
+export const bournePendingTransition = bournePendingTemplate.replaceAll('\r\n', '\n').trimEnd();
 
 /** Replaces generated completion sections in a shell template. */
 export function renderTemplate(

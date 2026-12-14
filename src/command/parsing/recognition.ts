@@ -9,7 +9,7 @@ export type WordState = typeof commandWords | typeof literalWords;
 export interface OptionValueState {
   readonly kind: 'option-values';
   readonly argument: ArgumentDefinition;
-  consumed: number;
+  readonly consumed: number;
 }
 
 export type ArgvState = WordState | OptionValueState;
@@ -50,8 +50,11 @@ export function recognizeOptionValue(
   return 'take-value';
 }
 
-export function optionAcceptsMoreValues({ argument, consumed }: OptionValueState): boolean {
-  return argument.maxValues === null || consumed < argument.maxValues;
+/** Arity counts split values, including any attached to the option itself. */
+export function optionStateAfter(argument: ArgumentDefinition, consumed: number): OptionValueState | typeof commandWords {
+  return argument.maxValues !== null && consumed >= argument.maxValues
+    ? commandWords
+    : { kind: 'option-values', argument, consumed };
 }
 
 export interface LongOptionToken {

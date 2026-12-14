@@ -19,6 +19,7 @@ import {
   restoreArgumentDefault,
   suppliedArgument,
   suppliedArgumentNames,
+  transitionArgumentState,
   type ArgumentValues,
 } from './argument-state.js';
 
@@ -80,7 +81,7 @@ export function applyConditionalDefaults(
         state.values[target.name] = collectsArgumentValues(target)
           ? [...(rule.value as readonly unknown[])]
           : rule.value;
-        state.argumentStates.set(target.name, defaultArgument);
+        transitionArgumentState(state, target.name, defaultArgument);
         if (target.color) {
           if (readEnv(env, 'NO_COLOR') !== undefined) {
             state.values[target.name] = false;
@@ -136,7 +137,7 @@ export function applyValueRelations(
         state.session.colorMode = colorDisabled ? 'never' : 'auto';
       }
       if (colorDisabled) {
-        state.argumentStates.set(target, environmentPolicy);
+        transitionArgumentState(state, target, environmentPolicy);
       }
     }
   }

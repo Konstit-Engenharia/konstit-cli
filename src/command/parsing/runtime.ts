@@ -47,19 +47,10 @@ import {
   parseShortOptions,
 } from './options.js';
 import {
-  commandWords,
-  hasOptionBinding,
-  literalWords,
-  recognizeWord,
-  type WordState,
-} from './recognition.js';
-import {
   applyValueRelations,
   collectOverrideTargets,
 } from './relations.js';
 import {
-  acceptsOptionLookingPositional,
-  currentPositional,
   deprecatedAliasMessage,
   initializeValues,
   refreshInheritedSources,
@@ -67,10 +58,13 @@ import {
   validateGlobalArguments,
 } from './state.js';
 import {
-  hasExactSubcommand,
+  ambiguousSubcommandError,
   renderSubcommandHelp,
-  resolveSubcommand,
 } from './subcommands.js';
+import {
+  ArgvCursor,
+  wordScope,
+} from './transitions.js';
 import {
   DisplayRequest,
   type CollectingParseSession,
@@ -111,8 +105,7 @@ export function parseConfigured<Value>(
   try {
     const value = parseDefinition(
       definition,
-      expanded?.tokens ?? [...argv],
-      0,
+      new ArgvCursor(expanded?.tokens ?? [...argv]),
       [definition.name],
       [],
       session,
@@ -196,8 +189,7 @@ export function tryParseConfigured<Value>(
 
 function parseDefinition(
   definition: CommandDefinition,
-  argv: string[],
-  argvOffset: number,
+  cursor: ArgvCursor,
   path: readonly string[],
   inheritedGlobals: readonly GlobalBinding[],
   session: CollectingParseSession,
@@ -216,9 +208,8 @@ function parseDefinition(
     argumentStates: new Map(),
     session,
     hideStandardFlags,
-    positionalIndex: 0,
   };
-  const positionals = definition.arguments.filter(({ kind }) => kind === 'positional');
+  const inheritedArguments = inheritedGlobals.map(({ argument }) => argument);
   initializeValues(definition, state);
   validateGlobalArguments(definition, inheritedGlobals);
   validateConfigForCommand(definition, config, path, state, inheritedGlobals);
@@ -230,8 +221,8 @@ function parseDefinition(
   const defaultChild = definition.defaultSubcommand === undefined
     ? undefined
     : definition.subcommands.find(({ name }) => name === definition.defaultSubcommand);
-  const optionArguments = defaultChild === undefined ? [] : [...definition.arguments, ...inheritedGlobals.map(({ argument }) => argument)];
-  function selectChild(child: CommandDefinition, start: number, spelling?: string): void {
+  const scope = wordScope(definition, inheritedArguments, defaultChild);
+  function selectChild(child: CommandDefinition, spelling?: string): void {
     const childPath = [...path, child.name];
     collectDeprecation(
       session.warnings,
@@ -247,8 +238,7 @@ function parseDefinition(
       name: child.name,
       args: parseDefinition(
         child,
-        argv.slice(start),
-        argvOffset + start,
+        cursor,
         childPath,
         globals,
         session,
@@ -258,235 +248,99 @@ function parseDefinition(
     });
   }
 
-  let index = 0;
-  let wordState: WordState = commandWords;
-  while (index < argv.length) {
-    const token = argv[index];
-    if (token === undefined) {
+  function resolveExternal(token: string): CommandDefinition | undefined {
+    const external = definition.externalSubcommand?.(token, cursor.remaining());
+    if (external === undefined) {
+      return undefined;
+    }
+    const child = getCommandDefinition(external);
+    if (definition.subcommands.some(({ name }) => name === child.name)) {
+      throw new TypeError(`External subcommand '${token}' resolved to declared subcommand '${child.name}'`);
+    }
+    validateBuiltInCollisions(child, globals.map(({ argument }) => argument));
+    session.externalCommands ??= new Map();
+    session.externalCommands.set([...path, child.name].join('\u0000'), child);
+    return child;
+  }
+
+  scan: while (true) {
+    const step = cursor.next(scope, 'parse', resolveExternal);
+    if (step === undefined) {
       break;
     }
-
-    const positionalArgument = currentPositional(positionals, state);
-    if (positionalArgument?.literal === true) {
-      wordState = literalWords;
-    }
-    if (
-      wordState.kind === 'command'
-      && definition.enableJsonFlag
-      && token === '--json'
-    ) {
-      session.jsonRequested = true;
-      index += 1;
-      continue;
-    }
-    if (
-      wordState.kind === 'command'
-      && !definition.disableHelpFlag
-      && (token === '--help' || token === '-h')
-    ) {
-      throw new DisplayRequest(createHelpDisplay(
-        definition,
-        path,
-        inheritedGlobals.map(({ argument }) => argument),
-        { hideStandardFlags },
-      ));
-    }
-    if (
-      wordState.kind === 'command'
-      && !definition.disableVersionFlag
-      && definition.version !== undefined
-      && (token === '--version' || token === '-V')
-    ) {
-      throw new DisplayRequest({
-        ok: true,
-        type: 'display',
-        kind: DisplayKind.Version,
-        output: `${definition.name} ${definition.version}\n`,
-      });
-    }
-    const consumeAsPositional = wordState.kind === 'command'
-      && positionalArgument !== undefined
-      && acceptsOptionLookingPositional(
-        positionalArgument,
-        token,
-        definition,
-        state,
-        inheritedGlobals,
-      );
-    const kind = recognizeWord(wordState, token, consumeAsPositional);
-    if (kind === 'end-options') {
-      if (defaultChild !== undefined && positionalArgument === undefined) {
-        selectChild(defaultChild, index);
+    const { token, index } = step;
+    switch (step.kind) {
+      case 'json':
+        session.jsonRequested = true;
         break;
-      }
-      wordState = literalWords;
-      if (positionalArgument?.valueTerminator !== token) {
-        index += 1;
-        continue;
-      }
-    }
-    if (kind === 'long-option') {
-      if (defaultChild !== undefined && !hasOptionBinding(optionArguments, token, kind)) {
-        selectChild(defaultChild, index);
-        break;
-      }
-      index = parseLongOption(
-        definition,
-        argv,
-        index,
-        token,
-        argvOffset,
-        path,
-        state,
-        inheritedGlobals,
-      );
-      continue;
-    }
-    if (kind === 'short-options') {
-      if (defaultChild !== undefined && !hasOptionBinding(optionArguments, token, kind)) {
-        selectChild(defaultChild, index);
-        break;
-      }
-      index = parseShortOptions(
-        definition,
-        argv,
-        index,
-        token,
-        argvOffset,
-        path,
-        state,
-        inheritedGlobals,
-      );
-      continue;
-    }
-
-    if (kind === 'command-word') {
-      if (
-        token === 'help'
-        && definition.subcommands.length > 0
-        && !definition.disableHelpSubcommand
-        && !hasExactSubcommand(definition, token)
-      ) {
+      case 'help':
+        throw new DisplayRequest(createHelpDisplay(definition, path, inheritedArguments, { hideStandardFlags }));
+      case 'version':
+        throw new DisplayRequest({
+          ok: true,
+          type: 'display',
+          kind: DisplayKind.Version,
+          output: `${definition.name} ${definition.version}\n`,
+        });
+      case 'subcommand-help':
         throw new DisplayRequest(renderSubcommandHelp(
           definition,
-          argv.slice(index + 1),
-          argvOffset + index + 1,
+          cursor.remaining(),
+          index + 1,
           path,
           inheritedGlobals,
           hideStandardFlags,
         ));
-      }
-      let child = resolveSubcommand(
-        definition,
-        token,
-        path,
-        inheritedGlobals,
-        argvOffset + index,
-        positionalArgument?.sensitive === true,
-      );
-      if (
-        child === undefined
-        && positionalArgument === undefined
-        && definition.externalSubcommand !== undefined
-      ) {
-        const external = definition.externalSubcommand(token, argv.slice(index + 1));
-        if (external !== undefined) {
-          const externalDefinition = getCommandDefinition(external);
-          if (definition.subcommands.some(({ name }) => name === externalDefinition.name)) {
-            throw new TypeError(
-              `External subcommand '${token}' resolved to declared subcommand '${externalDefinition.name}'`,
-            );
-          }
-          validateBuiltInCollisions(externalDefinition, globals.map(({ argument }) => argument));
-          child = externalDefinition;
-          session.externalCommands ??= new Map();
-          session.externalCommands.set(
-            [...path, child.name].join('\u0000'),
-            child,
-          );
-        }
-      }
-      if (child !== undefined) {
-        selectChild(child, index + 1, token);
+      case 'long-option':
+        parseLongOption(definition, cursor, index, token, path, state, inheritedGlobals);
+        break;
+      case 'short-options':
+        parseShortOptions(definition, cursor, index, token, path, state, inheritedGlobals);
+        break;
+      case 'enter-default':
+      case 'enter-child':
+        selectChild(step.child, step.kind === 'enter-child' ? token : undefined);
+        break scan;
+      case 'ambiguous':
+        throw ambiguousSubcommandError(
+          step.commands,
+          definition,
+          token,
+          path,
+          inheritedArguments,
+          index,
+          cursor.positional(scope)?.sensitive === true,
+        );
+      case 'unexpected':
+        throw commandError(
+          definition.subcommands.length > 0 ? ErrorKind.InvalidSubcommand : ErrorKind.UnknownArgument,
+          `unexpected argument '${token}'${suggestToken(token, definition, inheritedArguments)}`,
+          definition,
+          path,
+          inheritedArguments,
+          {
+            tokenIndex: index,
+            suggestions: suggestTokenCandidates(token, definition, inheritedArguments),
+          },
+        );
+      case 'positional': {
+        const { argument } = step;
+        collectDeprecation(session.warnings, 'argument', argument.name, argument.deprecated, path, argument.name);
+        storePositionalValue(
+          argument,
+          step.values,
+          index,
+          definition,
+          path,
+          state,
+          inheritedArguments,
+        );
         break;
       }
     }
-
-    if (positionalArgument === undefined) {
-      const suggestions = suggestTokenCandidates(
-        token,
-        definition,
-        inheritedGlobals.map(({ argument }) => argument),
-      );
-      if (
-        defaultChild?.arguments.some(({ kind: argumentKind }) => argumentKind === 'positional') === true
-        && wordState.kind === 'command'
-        && !suggestions.some((candidate) => hasExactSubcommand(definition, candidate))
-      ) {
-        selectChild(defaultChild, index);
-        break;
-      }
-      const suggestion = suggestToken(
-        token,
-        definition,
-        inheritedGlobals.map(({ argument }) => argument),
-      );
-      const kind = definition.subcommands.length > 0
-        ? ErrorKind.InvalidSubcommand
-        : ErrorKind.UnknownArgument;
-      throw commandError(
-        kind,
-        `unexpected argument '${token}'${suggestion}`,
-        definition,
-        path,
-        inheritedGlobals.map(({ argument }) => argument),
-        {
-          tokenIndex: argvOffset + index,
-          suggestions,
-        },
-      );
-    }
-    if (positionalArgument.valueTerminator === token) {
-      state.positionalIndex += 1;
-      index += 1;
-      continue;
-    }
-    collectDeprecation(
-      session.warnings,
-      'argument',
-      positionalArgument.name,
-      positionalArgument.deprecated,
-      path,
-      positionalArgument.name,
-    );
-    const { joinWith } = positionalArgument;
-    storePositionalValue(
-      positionalArgument,
-      joinWith === undefined ? token : argv.slice(index).join(joinWith),
-      argvOffset + index,
-      definition,
-      path,
-      state,
-      inheritedGlobals.map(({ argument }) => argument),
-    );
-    if (joinWith !== undefined) {
-      break;
-    }
-    const count = suppliedArgument(state, positionalArgument.name)?.valueCount ?? 0;
-    if (
-      !positionalArgument.repeatable
-      && positionalArgument.maxValues !== null
-      && count >= positionalArgument.maxValues
-    ) {
-      state.positionalIndex += 1;
-    }
-    if (positionalArgument.trailingVarArg) {
-      wordState = literalWords;
-    }
-    index += 1;
   }
   if (state.subcommand === undefined && defaultChild !== undefined) {
-    selectChild(defaultChild, argv.length);
+    selectChild(defaultChild);
   }
 
   // Capture CLI presence before environment fallbacks and overrides can change it.
@@ -497,7 +351,6 @@ function parseDefinition(
     argument: conflictingArgument,
     tokenIndex: suppliedArgument(state, conflictingArgument.name)?.tokenIndex,
   };
-  const inheritedArguments = inheritedGlobals.map(({ argument }) => argument);
   const overriddenTargets = collectOverrideTargets(definition, state);
   applyEnvironmentFallbacks(
     definition,
