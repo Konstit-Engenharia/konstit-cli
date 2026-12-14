@@ -58,6 +58,7 @@ test('keeps the parser namespace explicit', () => {
     'json',
     'keyValue',
     'list',
+    'literal',
     'map',
     'pair',
     'path',

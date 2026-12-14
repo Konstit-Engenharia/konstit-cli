@@ -7,6 +7,7 @@ import {
 } from './compound.js';
 import {
   createEnumParser,
+  createLiteralParser,
   createValueParser,
   jsonParser,
   mapParser,
@@ -184,6 +185,9 @@ export const parsers = Object.freeze({
     }
     return input;
   }),
+
+  /** Accepts exactly the string representation of a literal and returns its original type. */
+  literal: createLiteralParser,
 
   /** Creates a parser that accepts one of the supplied enum values or descriptors. */
   enum<const Values extends readonly [EnumDefinition, ...EnumDefinition[]]>(

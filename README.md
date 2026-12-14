@@ -920,7 +920,9 @@ metadata returned by `describeCommand()` includes the configured heading.
 
 Set `sensitive: true` for values such as tokens or passwords. Parser failures identify the argument
 and hide the raw value and parser error details. Help, Markdown, man pages, and `describeCommand()`
-omit sensitive defaults and parser value listings. Handlers receive the parsed values as usual.
+omit sensitive defaults and parser value listings. Static and dynamic completions omit automatic
+parser suggestions for sensitive arguments. Explicit `complete` callbacks still control their own
+output. Handlers receive the parsed values as usual.
 
 ```ts
 const token = option('token', parsers.string, {
@@ -1176,6 +1178,7 @@ Built-in parsers include `string`, `integer`, `float`, `bigint`, `boolean`, `url
 `duration`, `byteSize`, `keyValue`, `cron`, and `color`. Factory parsers include:
 
 ```ts
+parsers.literal('auto');
 parsers.enum(['dev', 'prod']);
 parsers.regex(/^[a-z][a-z0-9-]*$/);
 parsers.range(1, 10);
@@ -1184,6 +1187,23 @@ parsers.path({ kind: 'file', mustExist: true });
 parsers.json(isMyConfig);
 parsers.custom('PORT', parsePort);
 ```
+
+### Exact literals
+
+`parsers.literal(value)` accepts exactly `String(value)` and returns the declared value with its
+literal TypeScript type. It supports strings, finite numbers, bigints, booleans and `null`. Matching
+preserves whitespace and case. For example, `literal(2)` rejects `02` and `2.0`.
+
+```ts
+const mode = parsers.literal('auto'); // ValueParser<'auto'>
+mode.parse('auto'); // 'auto'
+parsers.literal(false).parse('false'); // false
+parsers.literal(42n).parse('42'); // 42n
+```
+
+The spelling is available to help and shell completions. Empty strings and strings containing
+control characters can be parsed but are omitted from completion suggestions. For multiple string
+choices, aliases or case-insensitive matching, use [enums](#paths-and-enums).
 
 ### Unions and tuples
 
@@ -1194,7 +1214,7 @@ alternative fails, the error lists the parser labels and omits individual error 
 
 ```ts
 const workers = parsers.union(
-  parsers.enum(['auto']),
+  parsers.literal('auto'),
   parsers.range(1, 128, { integer: true }),
 );
 // ValueParser<'auto' | number>

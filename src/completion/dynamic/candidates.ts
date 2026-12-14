@@ -116,7 +116,7 @@ export async function completeArgument(
   const provider = argument.completion;
   let suggestions: ParserSuggestions;
   if (provider === undefined) {
-    suggestions = suggestValues(argument.parser, target.current, filter);
+    suggestions = suggestValues(argument.sensitive ? undefined : argument.parser, target.current, filter);
   } else {
     const inputs = await collectProvider(
       provider,

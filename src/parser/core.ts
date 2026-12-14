@@ -419,6 +419,31 @@ function validateEnumParserOptions(options: unknown): asserts options is EnumPar
   }
 }
 
+/** Matches one exact CLI spelling and returns the declared primitive value. */
+export function createLiteralParser<const Value extends string | number | bigint | boolean | null>(
+  value: Value,
+): ValueParser<Value> {
+  if (value !== null && typeof value !== 'string' && typeof value !== 'boolean' && typeof value !== 'bigint' && !Number.isFinite(value)) {
+    throw new TypeError('A literal must be a string, finite number, bigint, boolean, or null');
+  }
+  const token = String(value);
+  // Empty strings and control characters cannot be sent through the shell completion protocol.
+  const printable = token.length > 0 && !/\p{Cc}/u.test(token);
+  const parser = createValueParser(
+    printable ? token : JSON.stringify(token),
+    (input) => {
+      if (input !== token) {
+        throw new Error(`expected literal ${JSON.stringify(token)}`);
+      }
+      return value;
+    },
+    { completions: printable ? [token] : [] },
+    { choices: [{ value: token, ...(printable ? {} : { hide: true }) }] },
+  );
+  authoritativeEnumParsers.add(parser);
+  return parser;
+}
+
 export function createEnumParser<const Values extends readonly [EnumDefinition, ...EnumDefinition[]]>(
   values: Values,
   options: EnumParserOptions = {},

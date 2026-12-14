@@ -137,7 +137,7 @@ export function completionForArguments(
   argumentsToCombine: readonly ArgumentDefinition[],
 ): Omit<ValueCompletion, 'tokens'> {
   const values = uniqueBy(
-    argumentsToCombine.flatMap((argument) => parserCompletionCandidates(argument.parser)),
+    argumentsToCombine.flatMap((argument) => argument.sensitive ? [] : parserCompletionCandidates(argument.parser)),
     ({ value }) => value,
   );
   const hints = unique(
