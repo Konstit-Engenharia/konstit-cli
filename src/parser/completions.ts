@@ -1,6 +1,6 @@
 import type { ValueParser } from './core.js';
 
-interface CompletionValue {
+export interface CompletionValue {
   readonly value: string;
   readonly description?: string;
 }

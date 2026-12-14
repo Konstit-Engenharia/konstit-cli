@@ -4,23 +4,10 @@ import {
   renderTemplate,
 } from '../templates.js';
 import {
-  builtinOptionTokens,
-  candidates,
-  childScanEntries,
-  completionForArgument,
-  declaredOptionTokens,
   defaultSubcommandEntries,
   literalPositionalKeys,
-  optionTokens,
-  parsePositionals,
-  valueCompletions,
-  valueOptionTokens,
   type CompletionNode,
 } from './model.js';
-import {
-  encodeShellDelimiter,
-  shellMaximum,
-} from './spec.js';
 
 export function generatePowerShell(
   nodes: readonly CompletionNode[],
@@ -38,62 +25,60 @@ export function generatePowerShell(
   const defaults = defaultSubcommandEntries(nodes);
 
   for (const node of nodes) {
-    for (const token of valueOptionTokens(node)) {
+    for (const token of node.valueTokens) {
       takesValueCases.push(
         `      ${powerShellQuote(`${node.id}:${token}`)} { return $true }`,
       );
     }
-    for (const argument of node.arguments.filter(({ kind }) => kind === 'option')) {
-      for (const token of optionTokens(argument)) {
+    for (const argument of node.options) {
+      for (const token of argument.tokens) {
         optionSpecCases.push(
-          `      ${powerShellQuote(`${node.id}:${token}`)} { return [pscustomobject]@{ Minimum = ${argument.minValues}; Maximum = ${
-            shellMaximum(argument)
-          }; RequireEquals = $${argument.requireEquals}; IgnoreCase = $${argument.parser?.ignoreCase === true}; DelimiterHex = ${
-            powerShellQuote(encodeShellDelimiter(argument.valueDelimiter))
-          }; AllowHyphen = $${argument.allowHyphenValues}; AllowNegative = $${argument.allowNegativeNumbers}; SingleRaw = $${
-            argument.repeatable && argument.maxValues === 1
-          }; TerminatorHex = ${powerShellQuote(encodeShellDelimiter(argument.valueTerminator))} } }`,
+          `      ${
+            powerShellQuote(`${node.id}:${token}`)
+          } { return [pscustomobject]@{ Minimum = ${argument.minValues}; Maximum = ${argument.maximum}; RequireEquals = $${argument.requireEquals}; IgnoreCase = $${argument.ignoreCase}; DelimiterHex = ${
+            powerShellQuote(argument.delimiterHex)
+          }; AllowHyphen = $${argument.allowHyphenValues}; AllowNegative = $${argument.allowNegativeNumbers}; SingleRaw = $${argument.singleRaw}; TerminatorHex = ${
+            powerShellQuote(argument.terminatorHex)
+          } } }`,
         );
       }
     }
-    for (const [index, argument,] of parsePositionals(node).entries()) {
+    for (const [index, argument,] of node.positionals.entries()) {
       positionalSpecCases.push(
-        `      ${powerShellQuote(`${node.id}:${index}`)} { return [pscustomobject]@{ Maximum = ${shellMaximum(argument)}; IgnoreCase = $${
-          argument.parser?.ignoreCase === true
-        }; DelimiterHex = ${
-          powerShellQuote(encodeShellDelimiter(argument.joinWith === undefined ? argument.valueDelimiter : undefined))
+        `      ${
+          powerShellQuote(`${node.id}:${index}`)
+        } { return [pscustomobject]@{ Maximum = ${argument.maximum}; IgnoreCase = $${argument.ignoreCase}; DelimiterHex = ${
+          powerShellQuote(argument.delimiterHex)
         }; AllowHyphen = $${argument.allowHyphenValues}; AllowNegative = $${argument.allowNegativeNumbers}; Repeatable = $${argument.repeatable}; TerminatorHex = ${
-          powerShellQuote(encodeShellDelimiter(argument.valueTerminator))
+          powerShellQuote(argument.terminatorHex)
         }; Trailing = $${argument.trailingVarArg} } }`,
       );
     }
-    const declared = declaredOptionTokens(node);
+    const declared = node.declaredTokens;
     for (const token of declared) {
       declaredOptionCases.push(
         `      ${powerShellQuote(`${node.id}:${token}`)} { return $true }`,
       );
     }
-    const builtins = builtinOptionTokens(node);
+    const builtins = node.builtinTokens;
     for (const token of builtins) {
       builtinOptionCases.push(
         `      ${powerShellQuote(`${node.id}:${token}`)} { return $true }`,
       );
     }
-    for (const [token, target,] of childScanEntries(node)) {
+    for (const [token, target,] of node.routes) {
       subcommandCases.push(
-        `      ${powerShellQuote(`${node.id}:${token}`)} { return ${powerShellQuote(target.id)} }`,
+        `      ${powerShellQuote(`${node.id}:${token}`)} { return ${powerShellQuote(target)} }`,
       );
     }
-    for (const completion of valueCompletions(node)) {
-      const mode = completion.values.length > 0 ? 'static' : completion.hint;
-      if (mode !== undefined) {
-        for (const token of completion.tokens) {
-          valueModeCases.push(
-            `      ${powerShellQuote(`${node.id}:${token}`)} { return ${powerShellQuote(mode)} }`,
-          );
-        }
+    for (const completion of node.completions) {
+      const { mode } = completion;
+      for (const token of completion.tokens) {
+        valueModeCases.push(
+          `      ${powerShellQuote(`${node.id}:${token}`)} { return ${powerShellQuote(mode)} }`,
+        );
       }
-      if (completion.values.length > 0) {
+      if (mode === 'static') {
         const values = completion.values.map(({ value, description }) =>
           `[pscustomobject]@{ Value = ${powerShellQuote(value)}; Description = ${powerShellQuote(description ?? '')} }`
         ).join(', ');
@@ -105,7 +90,7 @@ export function generatePowerShell(
       }
     }
     candidateCases.push(`      ${powerShellQuote(node.id)} {`);
-    for (const candidate of candidates(node)) {
+    for (const candidate of node.candidates) {
       candidateCases.push(
         `        [pscustomobject]@{ Value = ${powerShellQuote(candidate.value)}; Description = ${powerShellQuote(candidate.description)} }`,
       );
@@ -131,17 +116,8 @@ export function generatePowerShell(
     VALUE_MODE_CASES: valueModeCases.join('\n'),
     STATIC_VALUE_CASES: staticValueCases.join('\n'),
     CANDIDATE_CASES: candidateCases.join('\n'),
-    ALLOWS_FILES_CASES: nodes.flatMap((node) =>
-      parsePositionals(node).flatMap((argument, index) => {
-        if (argument.hidden) {
-          return [];
-        }
-        const completion = completionForArgument(argument);
-        return completion.values.length === 0 && completion.hint === undefined
-          ? [`      ${powerShellQuote(`${node.id}:${index}`)} { return $true }`]
-          : [];
-      })
-    )
-      .join('\n'),
+    ALLOWS_FILES_CASES: nodes.flatMap((node) => node.fileFallbacks.map((key) => `      ${powerShellQuote(key)} { return $true }`)).join(
+      '\n',
+    ),
   });
 }

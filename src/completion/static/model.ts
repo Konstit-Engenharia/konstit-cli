@@ -1,46 +1,28 @@
 import type { ArgumentDefinition } from '../../argument/types.js';
 import type { CommandDefinition } from '../../command/schema.js';
 import { parserCompletionCandidates } from '../../parser/completions.js';
-import type { CompletionValueHint } from '../../parser/index.js';
 import {
+  argumentOptions,
   builtinOptions,
   defaultOptions,
 } from '../default-subcommand.js';
 
-export interface CompletionNode {
+interface CommandPath {
   readonly id: string;
   readonly definition: CommandDefinition;
   readonly arguments: readonly ArgumentDefinition[];
-  readonly children: readonly CompletionNode[];
-}
-
-interface CompletionCandidate {
-  readonly value: string;
-  readonly description: string;
-}
-
-interface CompletionValue {
-  readonly value: string;
-  readonly description?: string;
-}
-
-interface ValueCompletion {
-  readonly tokens: readonly string[];
-  readonly values: readonly CompletionValue[];
-  readonly delimiter?: string;
-  readonly hint?: CompletionValueHint;
-  readonly ignoreCase?: boolean;
+  readonly children: readonly CommandPath[];
 }
 
 export function flattenCommands(root: CommandDefinition): readonly CompletionNode[] {
-  const nodes: CompletionNode[] = [];
+  const nodes: CommandPath[] = [];
   const visit = (
     definition: CommandDefinition,
     id: string,
     inheritedGlobals: readonly ArgumentDefinition[],
-  ): CompletionNode => {
+  ): CommandPath => {
     // A definition can be reused under parents with different inherited globals.
-    const children: CompletionNode[] = [];
+    const children: CommandPath[] = [];
     const node = { id, definition, arguments: [...definition.arguments, ...inheritedGlobals], children };
     nodes.push(node);
     const globalsForChildren = [
@@ -55,21 +37,10 @@ export function flattenCommands(root: CommandDefinition): readonly CompletionNod
     return node;
   };
   visit(root, '0', []);
-  return nodes;
+  return nodes.map(compileTransitions);
 }
 
-export function visibleArguments(node: CompletionNode): readonly ArgumentDefinition[] {
-  return node.arguments.filter(({ hidden }) => !hidden);
-}
-
-export function defaultSubcommandEntries(nodes: readonly CompletionNode[]): readonly (readonly [string, string])[] {
-  return nodes.flatMap(({ id, definition, children }) => {
-    const child = children.find((entry) => entry.definition.name === definition.defaultSubcommand);
-    return child === undefined ? [] : [[id, child.id] as const];
-  });
-}
-
-export function childEntries(node: CompletionNode): readonly (readonly [string, CommandDefinition])[] {
+function childEntries(node: CommandPath): readonly (readonly [string, CommandDefinition])[] {
   return node.children.flatMap(({ definition: child }) =>
     [
       child.name,
@@ -78,7 +49,7 @@ export function childEntries(node: CompletionNode): readonly (readonly [string, 
   );
 }
 
-export function childScanEntries(node: CompletionNode): readonly (readonly [string, CompletionNode])[] {
+function childScanEntries(node: CommandPath): readonly (readonly [string, CommandPath])[] {
   const entries = node.children.flatMap((target) => {
     const child = target.definition;
     return [child.name, ...child.aliases.map(({ name }) => name)].map(
@@ -88,20 +59,20 @@ export function childScanEntries(node: CompletionNode): readonly (readonly [stri
   if (!node.definition.inferSubcommands) {
     return uniqueBy(entries, ([token,]) => token);
   }
-  const prefixes = new Map<string, Set<CompletionNode>>();
+  const prefixes = new Map<string, Set<CommandPath>>();
   for (const [token, target,] of entries) {
     const characters = Array.from(token);
     for (let length = 1; length <= characters.length; length += 1) {
       const prefix = characters.slice(0, length).join('');
-      const targets = prefixes.get(prefix) ?? new Set<CompletionNode>();
+      const targets = prefixes.get(prefix) ?? new Set<CommandPath>();
       targets.add(target);
       prefixes.set(prefix, targets);
     }
   }
-  const resolved = new Map<string, CompletionNode>();
+  const resolved = new Map<string, CommandPath>();
   for (const [prefix, targets,] of prefixes) {
     if (targets.size === 1) {
-      resolved.set(prefix, [...targets][0] as CompletionNode);
+      resolved.set(prefix, [...targets][0] as CommandPath);
     }
   }
   for (const [token, target,] of entries) {
@@ -110,101 +81,92 @@ export function childScanEntries(node: CompletionNode): readonly (readonly [stri
   return [...resolved];
 }
 
-export function optionTokens(argument: ArgumentDefinition): readonly string[] {
-  return [
-    ...(argument.short === undefined ? [] : [`-${argument.short}`]),
-    ...(argument.long === undefined ? [] : [`--${argument.long}`]),
-    ...(argument.negativeLong === undefined ? [] : [`--${argument.negativeLong}`]),
-    ...argument.aliases.map((alias) => `--${alias}`),
-  ];
+function encodeDelimiter(value: string | undefined): string {
+  return value === undefined ? '-' : Buffer.from(value).toString('hex');
 }
 
-export function completionForArgument(argument: ArgumentDefinition): Omit<ValueCompletion, 'tokens'> {
-  const values = argument.sensitive ? [] : uniqueBy(parserCompletionCandidates(argument.parser), ({ value }) => value);
-  const hint = argument.completionHint ?? argument.parser?.completionHint;
+function valuePolicy(argument: ArgumentDefinition, tokens: readonly string[]) {
   const delimiter = argument.joinWith === undefined ? argument.valueDelimiter : undefined;
+  const visible = !argument.hidden && argument.maxValues !== 0;
+  const values = !visible || argument.sensitive ? [] : uniqueBy(parserCompletionCandidates(argument.parser), ({ value }) => value);
+  const mode = values.length > 0 ? 'static' as const : visible ? argument.completionHint ?? argument.parser?.completionHint : undefined;
   return {
+    tokens,
+    visible,
     values,
-    ...(delimiter === undefined ? {} : { delimiter }),
-    ...(values.length === 0 && hint !== undefined ? { hint } : {}),
-    ...(argument.parser?.ignoreCase === true ? { ignoreCase: true } : {}),
+    mode,
+    ignoreCase: argument.parser?.ignoreCase === true,
+    delimiterHex: encodeDelimiter(delimiter),
+    terminatorHex: encodeDelimiter(argument.valueTerminator),
+    maximum: argument.trailingVarArg ? -1 : argument.maxValues ?? -1,
+    allowHyphenValues: argument.allowHyphenValues,
+    allowNegativeNumbers: argument.allowNegativeNumbers,
   };
 }
 
-export function valueCompletions(node: CompletionNode): readonly ValueCompletion[] {
-  const definitions: ValueCompletion[] = [];
-  for (const argument of visibleArguments(node)) {
-    if (argument.kind !== 'option' || argument.maxValues === 0) {
-      continue;
-    }
-    const tokens = optionTokens(argument);
-    if (tokens.length === 0) {
-      continue;
-    }
-    const completion = completionForArgument(argument);
-    if (completion.values.length > 0 || completion.hint !== undefined) {
-      definitions.push({ tokens, ...completion });
-    }
-  }
-
-  for (const [index, positional,] of parsePositionals(node).entries()) {
-    if (positional.hidden) {
-      continue;
-    }
-    const completion = completionForArgument(positional);
-    if (completion.values.length > 0 || completion.hint !== undefined) {
-      definitions.push({ tokens: [`@positional:${index}`], ...completion });
-    }
-  }
-  return definitions;
+// Hidden arguments and zero-arity options still own tokens during the scan.
+function compileTransitions(node: CommandPath) {
+  const named = node.arguments.filter((a) => a.kind !== 'positional').map((argument) => ({
+    tokens: argumentOptions(argument),
+    argument,
+  }));
+  const options = named.flatMap(({ tokens, argument }) =>
+    argument.kind !== 'option' || !tokens.length ? [] : [{
+      ...valuePolicy(argument, tokens),
+      minValues: argument.minValues,
+      requireEquals: argument.requireEquals,
+      singleRaw: argument.repeatable && argument.maxValues === 1,
+    }]
+  );
+  const positionals = node.arguments.filter((a) => a.kind === 'positional').map((argument, index) => ({
+    ...valuePolicy(argument, [`@positional:${index}`]),
+    index,
+    literal: argument.literal,
+    repeatable: argument.repeatable,
+    trailingVarArg: argument.trailingVarArg,
+  }));
+  const builtin = builtinOptions(node.definition);
+  const defaults = defaultOptions(node.definition, node.arguments);
+  const children = childEntries(node);
+  const defaultChild = node.children.find((child) => child.definition.name === node.definition.defaultSubcommand);
+  const namedCandidates = [
+    ...named.flatMap(({ tokens, argument }) => argument.hidden ? [] : tokens.map((value) => ({ value, description: argument.help }))),
+    ...builtin,
+  ];
+  const childCandidates = children.map(([value, child,]) => ({ value, description: child.about }));
+  const candidates = uniqueBy(
+    [...namedCandidates, ...defaults, ...childCandidates].map(({ value, description }) => ({ value, description: description ?? '' })),
+    ({ value }) => value,
+  );
+  return {
+    id: node.id,
+    defaultId: defaultChild?.id,
+    childCandidates,
+    namedCandidates,
+    defaults,
+    candidates,
+    routes: childScanEntries(node).map(([token, target,]) => [token, target.id] as const),
+    bindings: named.map(({ tokens, argument }) => ({ tokens, kind: argument.kind === 'option' ? 'value' : 'switch' })),
+    options,
+    positionals,
+    declaredTokens: named.flatMap(({ tokens }) => tokens),
+    builtinTokens: builtin.map(({ value }) => value),
+    valueTokens: options.flatMap((option) => option.visible ? option.tokens : []),
+    completions: [...options, ...positionals].flatMap((item) => item.mode === undefined ? [] : [{ ...item, mode: item.mode }]),
+    fileFallbacks: positionals.filter((item) => item.visible && item.mode === undefined).map((item) => `${node.id}:${item.index}`),
+    hasPositionals: positionals.some((item) => item.visible)
+      || defaultChild?.arguments.some((a) => a.kind === 'positional' && !a.hidden) === true,
+  };
 }
 
-export function parsePositionals(node: CompletionNode): readonly ArgumentDefinition[] {
-  return node.arguments.filter(({ kind }) => kind === 'positional');
+export type CompletionNode = ReturnType<typeof compileTransitions>;
+
+export function defaultSubcommandEntries(nodes: readonly CompletionNode[]) {
+  return nodes.flatMap(({ id, defaultId }) => defaultId === undefined ? [] : [[id, defaultId] as const]);
 }
 
-export function literalPositionalKeys(nodes: readonly CompletionNode[]): readonly string[] {
-  return nodes.flatMap((node) => {
-    const index = parsePositionals(node).findIndex(({ literal }) => literal === true);
-    return index === -1 ? [] : [`${node.id}:${index}`];
-  });
-}
-
-export function valueOptionTokens(node: CompletionNode): readonly string[] {
-  return visibleArguments(node)
-    .filter(({ kind, maxValues }) => kind === 'option' && maxValues !== 0)
-    .flatMap(optionTokens);
-}
-
-export function declaredOptionTokens(node: CompletionNode): readonly string[] {
-  return node.arguments.filter(({ kind }) => kind !== 'positional').flatMap(optionTokens);
-}
-
-export function builtinOptionTokens(node: CompletionNode): readonly string[] {
-  return builtinOptions(node.definition).map(({ value }) => value);
-}
-
-export function candidates(node: CompletionNode): readonly CompletionCandidate[] {
-  const result: CompletionCandidate[] = [];
-  for (const argument of visibleArguments(node)) {
-    if (argument.kind === 'positional') {
-      continue;
-    }
-    for (const token of optionTokens(argument)) {
-      result.push({ value: token, description: argument.help ?? '' });
-    }
-  }
-  for (const { value, description } of [...builtinOptions(node.definition), ...defaultOptions(node.definition, node.arguments)]) {
-    result.push({ value, description: description ?? '' });
-  }
-  for (const [token, child,] of childEntries(node)) {
-    result.push({ value: token, description: child.about ?? '' });
-  }
-  return uniqueBy(result, ({ value }) => value);
-}
-
-export function hasVisiblePositionals(node: CompletionNode): boolean {
-  return visibleArguments(node).some(({ kind }) => kind === 'positional');
+export function literalPositionalKeys(nodes: readonly CompletionNode[]) {
+  return nodes.flatMap((node) => node.positionals.filter((item) => item.literal).map((item) => `${node.id}:${item.index}`));
 }
 
 function uniqueBy<Value>(

@@ -22,13 +22,13 @@ export function builtinOptions(command: CommandDefinition): readonly NamedComple
   return options;
 }
 
-interface NamedCompletion {
+export interface NamedCompletion {
   readonly value: string;
   readonly description?: string;
   readonly argument?: ArgumentDefinition;
 }
 
-function argumentOptions(argument: ArgumentDefinition): string[] {
+export function argumentOptions(argument: ArgumentDefinition): string[] {
   return [
     ...(argument.short === undefined ? [] : [`-${argument.short}`]),
     ...argumentLongNames(argument).map((name) => `--${name}`),

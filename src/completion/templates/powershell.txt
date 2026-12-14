@@ -164,11 +164,54 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
     return 'take-value'
   }
 
+  $hyphenPositional = {
+    param([string]$token)
+    $key = if ($token.StartsWith('--')) { $token.Split('=', 2)[0] } else { $token.Substring(0, 2) }
+    if ((& $isBuiltinOption $context $token) -or (& $isDeclaredOption $context $key)) { return $false }
+    $policy = & $getPositionalSpec $context $positionalIndex
+    return $null -ne $policy -and ($policy.AllowHyphen -or ($policy.AllowNegative -and $token -match '^-(?:[0-9]|\.[0-9])'))
+  }
+
+  $recognizeOption = {
+    param([string]$token)
+    if ($token.StartsWith('--')) {
+      $option = $token.Split('=', 2)[0]
+      $spec = & $getOptionSpec $context $option
+      if ($null -eq $spec) { return $null }
+      $offset = $option.Length
+      $prefix = ''
+    } else {
+      for ($offset = 2; $offset -le $token.Length; $offset++) {
+        $option = "-$($token[$offset - 1])"
+        $spec = & $getOptionSpec $context $option
+        if ($null -ne $spec) { break }
+        if (-not (& $isDeclaredOption $context $option)) { return $null }
+      }
+      if ($null -eq $spec) { return $null }
+      $prefix = $token.Substring(0, $offset)
+    }
+    $attached = $token.Substring($offset)
+    $present = $attached.Length -gt 0
+    if ($attached.StartsWith('=')) {
+      $prefix = $token.Substring(0, $offset + 1)
+      $attached = $attached.Substring(1)
+    }
+    return [pscustomobject]@{ Option = $option; Spec = $spec; Attached = $attached; AttachedPresent = $present; Prefix = $prefix }
+  }
+
+  # Dot-source this transition so attached and separate values advance the same counters.
+  $takeValue = {
+    param([string]$rawValue)
+    $pendingConsumed += & $valueCount $rawValue $pendingDelimiter
+    if ($pendingSpec.SingleRaw -or ($pendingSpec.Maximum -ge 0 -and $pendingConsumed -ge $pendingSpec.Maximum)) {
+      $scanState = 'command'
+    }
+  }
+
   $context = '0'
   $pendingOption = $null
   $pendingSpec = $null
   $pendingConsumed = 0
-  $pendingRawCount = 0
   $pendingDelimiter = ''
   $positionalIndex = 0
   $positionalRemaining = 0
@@ -186,9 +229,7 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
         continue
       }
       if ($pendingAction -eq 'take-value') {
-        $pendingConsumed += & $valueCount $word $pendingDelimiter
-        $pendingRawCount++
-        if (($pendingSpec.Maximum -ge 0 -and $pendingConsumed -ge $pendingSpec.Maximum) -or ($pendingSpec.SingleRaw -and $pendingRawCount -ge 1)) { $scanState = 'command' }
+        . $takeValue $word
         continue
       }
       $scanState = 'command'
@@ -205,75 +246,20 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
     if ($scanState -eq 'command' -and (& $isLiteralPositional $context $positionalIndex)) { $scanState = 'literal' }
     $endOptions = $scanState -eq 'command' -and $word -eq '--'
     if ($endOptions) { $scanState = 'literal' }
-    $consumeAsPositional = $false
-    if ($scanState -eq 'command' -and $word -ne '-' -and $word.StartsWith('-')) {
-      if ($positionalRemaining -eq 0) {
-        $positionalSpec = & $getPositionalSpec $context $positionalIndex
-        if ($null -ne $positionalSpec) {
-          $positionalRemaining = $positionalSpec.Maximum
-          $positionalDelimiter = & $decodeHex $positionalSpec.DelimiterHex
-          $positionalTerminator = & $decodeHex $positionalSpec.TerminatorHex
-        }
-      }
-      $declaredToken = if ($word -match '^(--[^=]+)=') { $Matches[1] } elseif ($word -match '^-[^-]') { $word.Substring(0, 2) } else { $word }
-      $declared = (& $isBuiltinOption $context $word) -or (& $isDeclaredOption $context $declaredToken)
-      if (-not $declared -and $null -ne $positionalSpec -and ($positionalSpec.AllowHyphen -or ($positionalSpec.AllowNegative -and $word -match '^-(?:[0-9]|\.[0-9])'))) { $consumeAsPositional = $true }
-    }
-    if ($scanState -eq 'command' -and -not $consumeAsPositional -and $word -match '^(--[^=]+)=') {
-      $spec = & $getOptionSpec $context $Matches[1]
-      if ($null -ne $spec) {
-        $pendingSpec = $spec
-        $pendingDelimiter = & $decodeHex $spec.DelimiterHex
-        $pendingConsumed = & $valueCount ($word.Substring($word.IndexOf('=') + 1)) $pendingDelimiter
-        $pendingRawCount = 1
-        if (($spec.Maximum -lt 0 -or $pendingConsumed -lt $spec.Maximum) -and (-not $spec.SingleRaw)) {
-          $pendingOption = $Matches[1]
-          $scanState = 'option-values'
-        }
-      }
-      continue
-    }
-    if ($scanState -eq 'command' -and -not $consumeAsPositional) {
-      $spec = & $getOptionSpec $context $word
-      if ($null -ne $spec) {
-        if (-not $spec.RequireEquals -and $spec.Maximum -ne 0) {
-          $pendingOption = $word
-          $scanState = 'option-values'
-          $pendingSpec = $spec
-          $pendingDelimiter = & $decodeHex $spec.DelimiterHex
+    if ($scanState -eq 'command' -and $word.Length -gt 1 -and $word.StartsWith('-')) {
+      if (-not (& $hyphenPositional $word)) {
+        $binding = & $recognizeOption $word
+        if ($null -ne $binding -and $binding.Spec.Maximum -ne 0 -and ($binding.AttachedPresent -or -not $binding.Spec.RequireEquals)) {
+          $pendingOption = $binding.Option
+          $pendingSpec = $binding.Spec
+          $pendingDelimiter = & $decodeHex $pendingSpec.DelimiterHex
           $pendingConsumed = 0
-          $pendingRawCount = 0
+          $scanState = 'option-values'
+          if ($binding.AttachedPresent) { . $takeValue $binding.Attached }
         }
         continue
       }
-      if ($word -match '^-[^-]') {
-        $cluster = $word.Substring(1)
-        for ($shortIndex = 0; $shortIndex -lt $cluster.Length; $shortIndex++) {
-          $short = "-$($cluster[$shortIndex])"
-          $spec = & $getOptionSpec $context $short
-          if ($null -eq $spec) {
-            if (-not (& $isDeclaredOption $context $short)) { break }
-            continue
-          }
-          $attached = $cluster.Substring($shortIndex + 1)
-          $attachedPresent = $attached.Length -gt 0
-          if ($attachedPresent -and $attached.StartsWith('=')) { $attached = $attached.Substring(1) }
-          $pendingSpec = $spec
-          $pendingDelimiter = & $decodeHex $spec.DelimiterHex
-          $pendingConsumed = 0
-          $pendingRawCount = 0
-          if ($attachedPresent) {
-            $pendingConsumed = & $valueCount $attached $pendingDelimiter
-            $pendingRawCount = 1
-          }
-          if (($attachedPresent -or -not $spec.RequireEquals) -and ($spec.Maximum -lt 0 -or $pendingConsumed -lt $spec.Maximum) -and (-not $spec.SingleRaw -or $pendingRawCount -eq 0)) {
-            $pendingOption = $short
-            $scanState = 'option-values'
-          }
-          break
-        }
-        continue
-      }
+    } elseif ($scanState -eq 'command') {
       $child = & $getSubcommand $context $word
       if ($null -ne $child) {
         $context = $child
@@ -282,7 +268,6 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
         continue
       }
     }
-    if ($scanState -eq 'command' -and -not $consumeAsPositional -and $word -ne '-' -and $word.StartsWith('-')) { continue }
     if ($positionalRemaining -eq 0) {
       $positionalSpec = & $getPositionalSpec $context $positionalIndex
       if ($null -eq $positionalSpec) { continue }
@@ -391,40 +376,16 @@ Register-ArgumentCompleter -Native -CommandName {{EXECUTABLE_QUOTED}} -ScriptBlo
   }
   if ($scanState -eq 'command' -and (& $isLiteralPositional $context $positionalIndex)) { $scanState = 'literal' }
   $consumeAsPositional = $scanState -eq 'literal' -or -not $wordToComplete.StartsWith('-')
-  if (-not $consumeAsPositional -and $wordToComplete -ne '--') {
-    if ($positionalRemaining -eq 0) { $positionalSpec = & $getPositionalSpec $context $positionalIndex }
-    $declaredToken = if ($wordToComplete -match '^(--[^=]+)=') { $Matches[1] } elseif ($wordToComplete -match '^-[^-]') { $wordToComplete.Substring(0, 2) } else { $wordToComplete }
-    $declared = (& $isBuiltinOption $context $wordToComplete) -or (& $isDeclaredOption $context $declaredToken)
-    if (-not $declared -and $wordToComplete -ne '-' -and $null -ne $positionalSpec -and ($positionalSpec.AllowHyphen -or ($positionalSpec.AllowNegative -and $wordToComplete -match '^-(?:[0-9]|\.[0-9])'))) { $consumeAsPositional = $true }
-  }
-  if ($scanState -eq 'command' -and $wordToComplete -match '^(--[^=]+)=(.*)$' -and (& $takesValue $context $Matches[1])) {
-    $option = $Matches[1]
-    $partial = $Matches[2]
-    $mode = & $getValueMode $context $option
-    if ($null -eq $mode) { $mode = 'file' }
-    & $completeValue $mode $option $partial "$option="
-    return
-  }
-  if ($scanState -eq 'command' -and $wordToComplete -match '^-[^-]') {
-    $cluster = $wordToComplete.Substring(1)
-    for ($shortIndex = 0; $shortIndex -lt $cluster.Length; $shortIndex++) {
-      $short = "-$($cluster[$shortIndex])"
-      $spec = & $getOptionSpec $context $short
-      if ($null -eq $spec) {
-        if (-not (& $isDeclaredOption $context $short)) { break }
-        continue
+  if (-not $consumeAsPositional -and $wordToComplete -notin '-', '--') {
+    $consumeAsPositional = & $hyphenPositional $wordToComplete
+    if (-not $consumeAsPositional) {
+      $binding = & $recognizeOption $wordToComplete
+      if ($null -ne $binding -and $binding.Prefix -and (& $takesValue $context $binding.Option)) {
+        $mode = & $getValueMode $context $binding.Option
+        if ($null -eq $mode) { $mode = 'file' }
+        & $completeValue $mode $binding.Option $binding.Attached $binding.Prefix
+        return
       }
-      if (-not (& $takesValue $context $short)) { break }
-      $attached = $cluster.Substring($shortIndex + 1)
-      $prefix = $wordToComplete.Substring(0, $shortIndex + 2)
-      if ($attached.StartsWith('=')) {
-        $prefix += '='
-        $attached = $attached.Substring(1)
-      }
-      $mode = & $getValueMode $context $short
-      if ($null -eq $mode) { $mode = 'file' }
-      & $completeValue $mode $short $attached $prefix
-      return
     }
   }
   if ($consumeAsPositional) {

@@ -1,79 +1,5 @@
 # bash completion for {{EXECUTABLE}}
-{{NAME}}_takes_value() {
-  case "$1:$2" in
-{{TAKES_VALUE_CASES}}
-    *) return 1 ;;
-  esac
-}
-
-{{NAME}}_option_spec() {
-  case "$1:$2" in
-{{OPTION_SPEC_CASES}}
-    *) return 1 ;;
-  esac
-}
-
-{{NAME}}_value_count() {
-  local rest="$1" delimiter="$2" count=1
-  if [[ "$delimiter" != __NONE__ ]]; then
-    while [[ "$rest" == *"$delimiter"* ]]; do
-      rest="${rest#*"$delimiter"}"
-      ((count++))
-    done
-  fi
-  REPLY="$count"
-}
-
-{{NAME}}_decode_hex() {
-  local hex="$1" byte result=""
-  if [[ "$hex" == - || "$hex" == 00 ]]; then REPLY=""; return; fi
-  while [[ -n "$hex" ]]; do
-    printf -v byte '%b' "\\x${hex:0:2}"
-    result+="$byte"
-    hex="${hex:2}"
-  done
-  REPLY="$result"
-}
-
-{{NAME}}_positional_spec() {
-  case "$1:$2" in
-{{POSITIONAL_SPEC_CASES}}
-    *) return 1 ;;
-  esac
-}
-
-{{NAME}}_literal_positional() {
-  case "$1:$2" in
-{{LITERAL_POSITIONAL_CASES}}
-    *) return 1 ;;
-  esac
-}
-
-{{NAME}}_declared_option() {
-  local token="$2"
-  case "$1:$token" in
-{{BUILTIN_OPTION_CASES}}
-  esac
-  [[ "$token" == --*=* ]] && token="${token%%=*}"
-  [[ "$token" == -?* && "$token" != --* ]] && token="${token:0:2}"
-  {{NAME}}_bound_option "$1" "$token"
-}
-
-{{NAME}}_bound_option() {
-  case "$1:$2" in
-{{DECLARED_OPTION_CASES}}
-    *) return 1 ;;
-  esac
-}
-
-{{DEFAULT_ROUTING}}
-
-{{NAME}}_subcommand() {
-  case "$1:$2" in
-{{SUBCOMMAND_CASES}}
-    *) return 1 ;;
-  esac
-}
+{{BOURNE_SCAN}}
 
 {{NAME}}_candidates() {
   case "$1" in
@@ -82,17 +8,18 @@
 }
 
 {{NAME}}_complete_value() {
-  local key="$1:$2" current="$3" candidate handled=1 prefix="${4-}" delimiter delimiter_hex ignore_case=0 restore_nocasematch=0
+  local key="$1:$2" current="$3" candidate hint="" prefix="${4-}" delimiter delimiter_hex ignore_case=0 restore_nocasematch=0
   local -a candidates=()
   case "$key" in
 {{STATIC_VALUE_CASES}}
+    *) return 1 ;;
   esac
-  if (( handled == 0 )); then
-    {{NAME}}_decode_hex "$delimiter_hex"; delimiter="$REPLY"
-    if [[ -n "$delimiter" && "$current" == *"$delimiter"* ]]; then
-      prefix+="${current%"$delimiter"*}$delimiter"
-      current="${current##*"$delimiter"}"
-    fi
+  {{NAME}}_decode_hex "$delimiter_hex"; delimiter="$REPLY"
+  if [[ -n "$delimiter" && "$current" == *"$delimiter"* ]]; then
+    prefix+="${current%"$delimiter"*}$delimiter"
+    current="${current##*"$delimiter"}"
+  fi
+  if [[ -z "$hint" ]]; then
     if (( ignore_case )) && ! shopt -q nocasematch; then
       shopt -s nocasematch
       restore_nocasematch=1
@@ -103,213 +30,27 @@
     if (( restore_nocasematch )); then shopt -u nocasematch; fi
     return 0
   fi
-  case "$key" in
-{{VALUE_HINT_CASES}}
-    *) return 1 ;;
-  esac
+  while IFS= read -r candidate; do COMPREPLY+=("$prefix$candidate"); done < <(compgen -A "$hint" -- "$current")
+  return 0
 }
 
-{{NAME}}_allows_files() {
-  case "$1" in
-{{ALLOWS_FILES_CASES}}
-    *) return 1 ;;
-  esac
+{{NAME}}_offer_candidates() {
+  local candidate
+  while IFS= read -r candidate; do
+    [[ -z "$current" && "$candidate" == -* && $positional_handled == 0 && "$context" == "$candidate_context" ]] && continue
+    [[ "$candidate" == "$current"* ]] && COMPREPLY+=("$candidate")
+  done < <({{NAME}}_candidates "$candidate_context")
 }
 
-{{PENDING_TRANSITION}}
-
-{{NAME}}_complete() {
-  local context="0" word child current option candidate spec
-  local candidate_context routed_context offer_subcommands=0
-  local pending_option="" pending_delimiter="__NONE__" pending_delimiter_hex positional_key maximum cluster short attached output_prefix attached_present
-  local scan_state=command pending_terminator="" pending_terminator_hex positional_trailing
-  local positional_delimiter="__NONE__" positional_delimiter_hex positional_terminator="" positional_terminator_hex positional_spec
-  local index short_index end_options pending_min=0 pending_max=0 pending_consumed=0 pending_require_equals=0
-  local pending_allow_hyphen=0 pending_allow_negative=0 pending_single_raw=0 pending_raw_count=0
-  local positional_handled=1 positional_index=0 positional_remaining=0 consume_as_positional=0 positional_allow_hyphen=0 positional_allow_negative=0 positional_repeatable=0 pending_action=""
-  COMPREPLY=()
-  for ((index = 0; index < last; index++)); do
-    word="${words[index]}"
-    if [[ "$scan_state" == option-values ]]; then
-      {{NAME}}_pending_transition "$word"
-      case "$pending_action" in
-        take-terminator)
-          scan_state=command
-          continue
-          ;;
-        take-value)
-          {{NAME}}_value_count "$word" "$pending_delimiter"
-          ((pending_consumed += REPLY, pending_raw_count++))
-          if (( (pending_max >= 0 && pending_consumed >= pending_max) || (pending_single_raw && pending_raw_count >= 1) )); then
-            scan_state=command
-          fi
-          continue
-          ;;
-        resume-command)
-          scan_state=command
-          ;;
-      esac
-    fi
-    if (( {{HAS_DEFAULT_SUBCOMMANDS}} )) && [[ "$scan_state" == command ]]; then
-      routed_context="$({{NAME}}_default_context "$context" "$positional_index" "$word")"
-      if [[ "$routed_context" != "$context" ]]; then context="$routed_context"; positional_index=0; positional_remaining=0; fi
-    fi
-    if [[ "$scan_state" == command ]] && {{NAME}}_literal_positional "$context" "$positional_index"; then scan_state=literal; fi
-    end_options=0
-    if [[ "$scan_state" == command && "$word" == "--" ]]; then
-      scan_state=literal
-      end_options=1
-    fi
-    consume_as_positional=0
-    if [[ "$scan_state" == command && "$word" == -?* && "$word" != -- ]]; then
-      if positional_spec="$({{NAME}}_positional_spec "$context" "$positional_index")"; then
-        IFS=$'\t' read -r maximum positional_delimiter_hex positional_allow_hyphen positional_allow_negative positional_repeatable positional_terminator_hex positional_trailing <<< "$positional_spec"
-        if ! {{NAME}}_declared_option "$context" "$word"; then
-          if (( positional_allow_hyphen )) || { (( positional_allow_negative )) && [[ "$word" =~ ^-([0-9]|\.[0-9]) ]]; }; then consume_as_positional=1; fi
-        fi
-      fi
-    fi
-    if [[ "$scan_state" == command && "$word" == --*=* ]] && (( consume_as_positional == 0 )); then
-      option="${word%%=*}"
-      if spec="$({{NAME}}_option_spec "$context" "$option")"; then
-        IFS=$'\t' read -r pending_min pending_max pending_require_equals pending_delimiter_hex pending_allow_hyphen pending_allow_negative pending_single_raw pending_terminator_hex <<< "$spec"
-        {{NAME}}_decode_hex "$pending_delimiter_hex"; pending_delimiter="$REPLY"
-        {{NAME}}_decode_hex "$pending_terminator_hex"; pending_terminator="$REPLY"
-        [[ -z "$pending_delimiter" ]] && pending_delimiter="__NONE__"
-        {{NAME}}_value_count "${word#*=}" "$pending_delimiter"
-        pending_consumed="$REPLY"
-        pending_raw_count=1
-        if (( pending_max < 0 || pending_consumed < pending_max )) && (( !pending_single_raw )); then
-          pending_option="$option"
-          scan_state=option-values
-        fi
-      fi
-      continue
-    fi
-    if [[ "$scan_state" == command ]] && (( consume_as_positional == 0 )) && spec="$({{NAME}}_option_spec "$context" "$word")"; then
-      IFS=$'\t' read -r pending_min pending_max pending_require_equals pending_delimiter_hex pending_allow_hyphen pending_allow_negative pending_single_raw pending_terminator_hex <<< "$spec"
-      {{NAME}}_decode_hex "$pending_delimiter_hex"; pending_delimiter="$REPLY"
-      {{NAME}}_decode_hex "$pending_terminator_hex"; pending_terminator="$REPLY"
-      [[ -z "$pending_delimiter" ]] && pending_delimiter="__NONE__"
-      if (( pending_require_equals == 0 && pending_max != 0 )); then
-        pending_option="$word"
-        scan_state=option-values
-        pending_consumed=0
-        pending_raw_count=0
-      fi
-      continue
-    fi
-    if [[ "$scan_state" == command && "$word" == -?* && "$word" != --* ]] && (( consume_as_positional == 0 )); then
-      cluster="${word:1}"
-      for ((short_index = 0; short_index < ${#cluster}; short_index++)); do
-        short="-${cluster:short_index:1}"
-        if spec="$({{NAME}}_option_spec "$context" "$short")"; then
-          IFS=$'\t' read -r pending_min pending_max pending_require_equals pending_delimiter_hex pending_allow_hyphen pending_allow_negative pending_single_raw pending_terminator_hex <<< "$spec"
-          {{NAME}}_decode_hex "$pending_delimiter_hex"; pending_delimiter="$REPLY"
-          {{NAME}}_decode_hex "$pending_terminator_hex"; pending_terminator="$REPLY"
-          [[ -z "$pending_delimiter" ]] && pending_delimiter="__NONE__"
-          attached="${cluster:short_index+1}"
-          attached_present=0
-          if [[ -n "$attached" ]]; then
-            attached_present=1
-            [[ "$attached" == =* ]] && attached="${attached:1}"
-          fi
-          pending_consumed=0
-          pending_raw_count=0
-          if (( attached_present )); then
-            {{NAME}}_value_count "$attached" "$pending_delimiter"
-            pending_consumed="$REPLY"
-            pending_raw_count=1
-          fi
-          if (( attached_present || pending_require_equals == 0 )) && (( (pending_max < 0 || pending_consumed < pending_max) && !(pending_single_raw && pending_raw_count >= 1) )); then
-            pending_option="$short"
-            scan_state=option-values
-          fi
-          break
-        elif {{NAME}}_bound_option "$context" "$short"; then
-          continue
-        else
-          break
-        fi
-      done
-      continue
-    fi
-    if [[ "$scan_state" == command ]] && (( consume_as_positional == 0 )); then
-      child="$({{NAME}}_subcommand "$context" "$word")" && { context="$child"; positional_index=0; positional_remaining=0; continue; }
-    fi
-    [[ "$scan_state" == command && "$word" == -* && "$word" != - ]] && (( consume_as_positional == 0 )) && continue
-    if (( positional_remaining == 0 )); then
-      positional_spec="$({{NAME}}_positional_spec "$context" "$positional_index")" || continue
-      IFS=$'\t' read -r maximum positional_delimiter_hex positional_allow_hyphen positional_allow_negative positional_repeatable positional_terminator_hex positional_trailing <<< "$positional_spec"
-      {{NAME}}_decode_hex "$positional_delimiter_hex"; positional_delimiter="$REPLY"
-      [[ -z "$positional_delimiter" ]] && positional_delimiter="__NONE__"
-      {{NAME}}_decode_hex "$positional_terminator_hex"; positional_terminator="$REPLY"
-      positional_remaining="$maximum"
-    fi
-    if [[ -n "$positional_terminator" && "$word" == "$positional_terminator" ]]; then ((positional_index++)); positional_remaining=0; continue; fi
-    if (( end_options )); then continue; fi
-    if (( positional_trailing )); then scan_state=literal; fi
-    {{NAME}}_value_count "$word" "$positional_delimiter"
-    if (( positional_remaining > 0 )); then
-      ((positional_remaining -= REPLY))
-      if (( positional_remaining <= 0 )); then
-        (( positional_repeatable == 0 )) && ((positional_index++))
-        positional_remaining=0
-      fi
-    fi
-  done
-  current="${words[last]}"
-  if [[ "$scan_state" == option-values ]]; then
-    {{NAME}}_pending_transition "$current"
-    case "$pending_action" in
-      take-value)
-        {{NAME}}_complete_value "$context" "$pending_option" "$current" || while IFS= read -r candidate; do COMPREPLY+=("$candidate"); done < <(compgen -f -- "$current")
-        return 0
-        ;;
-      take-terminator|resume-command)
-        scan_state=command
-        ;;
-    esac
-  fi
-  candidate_context="$context"
-  if [[ "$scan_state" == command && "$current" != -- ]] && ! {{NAME}}_literal_positional "$context" "$positional_index"; then
-    if [[ "$current" != -* ]]; then offer_subcommands=1; fi
-    if (( {{HAS_DEFAULT_SUBCOMMANDS}} )); then
-      routed_context="$({{NAME}}_default_context "$context" "$positional_index" "$current")"
-      if [[ "$routed_context" != "$context" ]]; then context="$routed_context"; positional_index=0; fi
-    fi
-  fi
-  if [[ "$scan_state" == command ]] && {{NAME}}_literal_positional "$context" "$positional_index"; then scan_state=literal; fi
-  consume_as_positional=0
-  if [[ "$scan_state" == literal || "$current" != -* ]]; then
-    consume_as_positional=1
-  elif [[ "$current" != -- && "$current" != - ]]; then
-    if positional_spec="$({{NAME}}_positional_spec "$context" "$positional_index")"; then
-      IFS=$'\t' read -r maximum positional_delimiter_hex positional_allow_hyphen positional_allow_negative positional_repeatable positional_terminator_hex positional_trailing <<< "$positional_spec"
-      if ! {{NAME}}_declared_option "$context" "$current"; then
-        if (( positional_allow_hyphen )) || { (( positional_allow_negative )) && [[ "$current" =~ ^-([0-9]|\.[0-9]) ]]; }; then consume_as_positional=1; fi
-      fi
-    fi
-  fi
-{{CURRENT_OPTION}}
-  if (( consume_as_positional )); then
-    positional_key="@positional:$positional_index"
-    {{NAME}}_complete_value "$context" "$positional_key" "$current"
-    positional_handled=$?
-  fi
-  if (( offer_subcommands )) || { [[ "$scan_state" == command ]] && (( consume_as_positional == 0 )); }; then
-    while IFS= read -r candidate; do
-      [[ -z "$current" && "$candidate" == -* && $positional_handled == 0 && "$context" == "$candidate_context" ]] && continue
-      [[ "$candidate" == "$current"* ]] && COMPREPLY+=("$candidate")
-    done < <({{NAME}}_candidates "$candidate_context")
-  fi
-  if (( positional_handled != 0 && consume_as_positional )) && {{NAME}}_allows_files "$context:$positional_index"; then
-    while IFS= read -r candidate; do COMPREPLY+=("$candidate"); done < <(compgen -f -- "$current")
-  fi
+{{NAME}}_files() {
+  local candidate
+  while IFS= read -r candidate; do COMPREPLY+=("$candidate"); done < <(compgen -f -- "$1")
 }
+
 {{NAME}}() {
 {{BASH_WORDS}}
-  {{NAME}}_complete
+  COMPREPLY=()
+  {{NAME}}_complete 0 "$last" "${words[last]}"
   if [[ -n "$prefix" ]]; then COMPREPLY=("${COMPREPLY[@]#"$prefix"}"); fi
 }
 complete -F {{NAME}} {{EXECUTABLE_QUOTED}}

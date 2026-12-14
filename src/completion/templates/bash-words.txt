@@ -19,4 +19,9 @@
   done
   if (( $# >= 2 && last >= 0 )) && [[ "${words[last]}" == *"$2" ]]; then
     prefix="${words[last]%"$2"}"
+    # Inside open quotes Readline omits the opening quote from its replacement span.
+    if [[ "$prefix" == *\" || "$prefix" == *\' ]]; then
+      prefix="${prefix%?}"
+      words[last]="$prefix$2"
+    fi
   fi

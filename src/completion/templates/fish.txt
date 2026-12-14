@@ -107,6 +107,35 @@ function {{NAME}}_pending_transition --argument-names pending_word --no-scope-sh
     set pending_action take-value
 end
 
+function {{NAME}}_take_value --argument-names raw_value --no-scope-shadowing
+    set -l value_count 1
+    if test -n "$pending_delimiter"
+        set value_count (count (string split -- "$pending_delimiter" "$raw_value"))
+    end
+    set pending_consumed (math $pending_consumed + $value_count)
+    if test $pending_single_raw -eq 1; or begin; test $pending_max -ge 0; and test $pending_consumed -ge $pending_max; end
+        set scan_state command
+    end
+end
+
+function {{NAME}}_bind_option --argument-names option_word --no-scope-shadowing
+    switch "$context:$option_word"
+{{OPTION_SPEC_CASES}}
+    end
+end
+
+function {{NAME}}_load_positional --no-scope-shadowing
+    set positional_allow_hyphen 0
+    set positional_allow_negative 0
+    set positional_trailing 0
+    set positional_terminator_hex -
+    switch "$context:$positional_index"
+{{POSITIONAL_SPEC_CASES}}
+    end
+    set positional_delimiter ({{NAME}}_decode "$positional_delimiter_hex")
+    set positional_terminator ({{NAME}}_decode "$positional_terminator_hex")
+end
+
 function {{NAME}}_value --argument-names target key word fragment delimiter
     if not contains -- "$target" prefix directory file
         echo "value:$key"
@@ -138,7 +167,7 @@ function {{NAME}} --argument-names target delimiter_hex
     set -l pending_min 0
     set -l pending_max 0
     set -l pending_consumed 0
-    set -l pending_raw_count 0
+    set -l pending_require_equals 0
     set -l pending_delimiter
     set -l pending_delimiter_hex
     set -l pending_allow_hyphen 0
@@ -180,15 +209,7 @@ function {{NAME}} --argument-names target delimiter_hex
                         {{NAME}}_value "$target" "$context:$pending_option" "$word" "$word" "$pending_delimiter"
                         return
                     end
-                    set -l value_count 1
-                    if test -n "$pending_delimiter"
-                        set value_count (count (string split -- "$pending_delimiter" "$word"))
-                    end
-                    set pending_consumed (math $pending_consumed + $value_count)
-                    set pending_raw_count (math $pending_raw_count + 1)
-                    if test $pending_max -ge 0; and test $pending_consumed -ge $pending_max; or test $pending_single_raw -eq 1; and test $pending_raw_count -ge 1
-                        set scan_state command
-                    end
+                    {{NAME}}_take_value "$word"
                     continue
                 case resume-command
                     set scan_state command
@@ -219,13 +240,7 @@ function {{NAME}} --argument-names target delimiter_hex
         set -l consume_as_positional 0
         if test "$scan_state" = command; and string match -qr '^-.+' -- "$word"
             if test $positional_remaining -eq 0
-                set positional_allow_hyphen 0
-                set positional_allow_negative 0
-                switch "$context:$positional_index"
-{{POSITIONAL_SPEC_CASES}}
-                end
-                set positional_delimiter ({{NAME}}_decode "$positional_delimiter_hex")
-                set positional_terminator ({{NAME}}_decode "$positional_terminator_hex")
+                {{NAME}}_load_positional
             end
             set -l declared_option 0
             switch "$context:$word"
@@ -272,9 +287,7 @@ function {{NAME}} --argument-names target delimiter_hex
                         string match -qr '^=' -- "$attached"; and set attached (string sub -s 2 -- "$attached")
                     end
                     set known_cluster_option 0
-                    switch "$context:$option_word"
-{{OPTION_SPEC_CASES}}
-                    end
+                    {{NAME}}_bind_option "$option_word"
                     switch "$context:$option_word"
 {{KNOWN_OPTION_CASES}}
                     end
@@ -282,9 +295,7 @@ function {{NAME}} --argument-names target delimiter_hex
                     test -n "$new_option"; and break
                 end
             else
-                switch "$context:$option_word"
-{{OPTION_SPEC_CASES}}
-                end
+                {{NAME}}_bind_option "$option_word"
             end
             if test -n "$new_option"
                 set pending_option "$new_option"
@@ -299,25 +310,13 @@ function {{NAME}} --argument-names target delimiter_hex
                 end
                 set pending_terminator ({{NAME}}_decode "$pending_terminator_hex")
                 set pending_consumed 0
-                set pending_raw_count 0
-                if test $attached_present -eq 1
-                    set -l value_count 1
-                    if test -n "$pending_delimiter"
-                        set value_count (count (string split -- "$pending_delimiter" "$attached"))
-                    end
-                    set pending_consumed $value_count
-                    set pending_raw_count 1
-                end
-                if test $pending_require_equals -eq 1; and test $attached_present -eq 0
-                    continue
-                end
-                if test $pending_max -ge 0; and test $pending_consumed -ge $pending_max
-                    continue
-                end
-                if test $pending_single_raw -eq 1; and test $pending_raw_count -ge 1
+                if test $pending_max -eq 0; or begin; test $pending_require_equals -eq 1; and test $attached_present -eq 0; end
                     continue
                 end
                 set scan_state option-values
+                if test $attached_present -eq 1
+                    {{NAME}}_take_value "$attached"
+                end
                 continue
             end
         end
@@ -335,13 +334,7 @@ function {{NAME}} --argument-names target delimiter_hex
         end
         string match -qr '^-' -- "$word"; and test "$scan_state" = command; and test $consume_as_positional -eq 0; and continue
         if test $positional_remaining -eq 0
-            set positional_trailing 0
-            set positional_terminator_hex -
-            switch "$context:$positional_index"
-{{POSITIONAL_SPEC_CASES}}
-            end
-            set positional_delimiter ({{NAME}}_decode "$positional_delimiter_hex")
-            set positional_terminator ({{NAME}}_decode "$positional_terminator_hex")
+            {{NAME}}_load_positional
         end
         if test -n "$positional_terminator"; and test "$word" = "$positional_terminator"
             set positional_index (math $positional_index + 1)
