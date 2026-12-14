@@ -33,6 +33,7 @@ test('compares saved snapshots with live commands and reports removals at the de
   const saved: CommandMetadata = JSON.parse(JSON.stringify(describeCommand(previous)));
   const changes = diffCommands(saved, current);
   expect(changes).toEqual(diffCommands(previous, describeCommand(current)));
+  expect(changes.every(({ severity }) => severity === 'breaking')).toBe(true);
   expect(changes.map(({ kind, commandPath, argumentName }) => [kind, commandPath, argumentName])).toEqual([
     ['argument-removed', ['tool'], 'profile'],
     ['alias-removed', ['tool', 'repo', 'clone'], undefined],
@@ -75,11 +76,11 @@ test('checks accepted spellings, global scope and requiredness, including direct
     '--color',
     '--no-color',
   ]);
-  expect(changes).toContainEqual(expect.objectContaining({ kind: 'global-removed', argumentName: 'port' }));
+  expect(changes).toContainEqual(expect.objectContaining({ kind: 'global-removed', argumentName: 'port', severity: 'breaking' }));
   expect(changes.filter(({ kind }) => kind === 'argument-required')).toMatchObject([
-    { argumentName: 'port', presence: 'without-subcommand' },
-    { argumentName: 'token', presence: 'required' },
-    { argumentName: 'path', presence: 'required' },
+    { argumentName: 'port', presence: 'without-subcommand', severity: 'breaking' },
+    { argumentName: 'token', presence: 'required', severity: 'breaking' },
+    { argumentName: 'path', presence: 'required', severity: 'breaking' },
   ]);
   expect(changes.some(({ kind }) => kind === 'command-removed')).toBe(false);
   expect(diffCommands(current, previous).some(({ kind }) => kind === 'argument-required')).toBe(false);
@@ -95,12 +96,65 @@ test('compares arity and repeatability independently of requiredness', () => {
     {
       kind: 'arity-changed',
       argumentName: 'pair',
+      severity: 'compatible',
       previous: { min: 2, max: 2, repeatable: false },
       current: { min: 1, max: null, repeatable: false },
     },
-    { kind: 'arity-changed', argumentName: 'tag', current: { repeatable: true } },
+    { kind: 'arity-changed', argumentName: 'tag', severity: 'compatible', current: { repeatable: true } },
   ]);
+  expect(diffCommands(current, previous).map(({ severity }) => severity)).toEqual(['breaking', 'breaking']);
   expect(changes[0]?.kind === 'arity-changed' && Object.isFrozen(changes[0].previous)).toBe(true);
+});
+
+test('classifies arity by containment, with any restriction taking precedence over widening', () => {
+  const previous = command('app', {
+    args: [
+      option('min', parsers.string, { numArgs: { min: 2 } }),
+      option('max', parsers.string, { numArgs: { min: 1, max: 2 } }),
+      option('limit', parsers.string, { numArgs: { min: 1 } }),
+      option('shift', parsers.string, { numArgs: { min: 1, max: 3 } }),
+      option('repeat', parsers.string, { repeatable: true }),
+    ],
+  });
+  const current = command('app', {
+    args: [
+      option('min', parsers.string, { numArgs: { min: 1 } }),
+      option('max', parsers.string, { numArgs: { min: 1, max: 4 } }),
+      option('limit', parsers.string, { numArgs: { min: 1, max: 4 } }),
+      option('shift', parsers.string, { numArgs: { min: 2 } }),
+      option('repeat', parsers.string, { numArgs: { min: 1, max: 2 } }),
+    ],
+  });
+  expect(diffCommands(previous, current).map(({ argumentName, severity }) => [argumentName, severity])).toEqual([
+    ['min', 'compatible'],
+    ['max', 'compatible'],
+    ['limit', 'breaking'],
+    ['shift', 'breaking'],
+    ['repeat', 'breaking'],
+  ]);
+  expect(diffCommands(current, previous).map(({ severity }) => severity)).toEqual([
+    'breaking',
+    'breaking',
+    'compatible',
+    'breaking',
+    'breaking',
+  ]);
+});
+
+test('lets CI select breaking findings from a mixed release without changing their order', () => {
+  const previous = command('app', {
+    args: [option('mode', parsers.string, { default: 'dev' }), option('tag'), flag('quiet')],
+  });
+  const current = command('app', {
+    args: [option('mode', parsers.string, { default: 'prod' }), option('tag', parsers.string, { repeatable: true })],
+  });
+  const saved: CommandMetadata = JSON.parse(JSON.stringify(describeCommand(previous)));
+  const changes = diffCommands(saved, current);
+  expect(changes.map(({ severity }) => severity)).toEqual(['behavioral', 'compatible', 'breaking']);
+  expect(changes.filter(({ severity }) => severity === 'breaking')).toMatchObject([
+    { kind: 'argument-removed', argumentName: 'quiet' },
+  ]);
+  expect(changes).toEqual(diffCommands(previous, current));
 });
 
 test('compares nested choices, aliases, field defaults and requirements by accepted spelling', () => {
@@ -129,12 +183,12 @@ test('compares nested choices, aliases, field defaults and requirements by accep
   expect(changes).toMatchObject([
     { kind: 'alias-removed', alias: 's', parserPath: ['fields', 'settings'] },
     { kind: 'alias-removed', alias: 'local', parserPath: ['fields', 'settings', 'key'] },
-    { kind: 'choice-removed', choice: 'prod', parserPath: ['fields', 'settings', 'key'] },
+    { kind: 'choice-removed', choice: 'prod', severity: 'breaking', parserPath: ['fields', 'settings', 'key'] },
     { kind: 'alias-removed', alias: 'local', parserPath: ['fields', 'settings', 'value', 'item', 'items', 0] },
-    { kind: 'default-changed', parserPath: ['fields', 'port'] },
-    { kind: 'field-removed', parserPath: ['fields', 'legacy'] },
-    { kind: 'field-required', parserPath: ['fields', 'token'] },
-    { kind: 'field-required', parserPath: ['fields', 'extra'] },
+    { kind: 'default-changed', severity: 'behavioral', parserPath: ['fields', 'port'] },
+    { kind: 'field-removed', severity: 'breaking', parserPath: ['fields', 'legacy'] },
+    { kind: 'field-required', severity: 'breaking', parserPath: ['fields', 'token'] },
+    { kind: 'field-required', severity: 'breaking', parserPath: ['fields', 'extra'] },
   ]);
   expect(Object.isFrozen(changes[0]?.parserPath)).toBe(true);
   expect(JSON.stringify(changes)).not.toContain('secret');
@@ -161,6 +215,7 @@ test('detects ordered collection, scalar, missing, removed and conditional defau
     defaultIf: [{ source: 'mode', equals: 'dev', target: 'format', value: changed ? 'csv' : 'json' }],
   });
   const changes = diffCommands(app(false), app(true));
+  expect(changes.every(({ severity }) => severity === 'behavioral')).toBe(true);
   expect(changes).toMatchObject([
     { kind: 'default-changed', argumentName: 'mode', defaultKind: 'value' },
     { kind: 'default-changed', argumentName: 'tag', defaultKind: 'value' },
@@ -211,7 +266,10 @@ test('compares conditional requirements, group dependencies and command-level ru
     argsConflictWithSubcommands: true,
   });
   const changes = diffCommands(previous, current);
-  expect(changes[0]).toMatchObject({ kind: 'conflict-added', arguments: [] });
+  expect(changes[0]).toMatchObject({ kind: 'conflict-added', arguments: [], severity: 'breaking' });
+  expect(changes.filter(({ severity }) => severity !== 'breaking')).toMatchObject([
+    { kind: 'requirement-added', rule: 'defaultToHelp', severity: 'behavioral' },
+  ]);
   expect(changes.filter((change) => change.kind === 'requirement-added').map(({ rule }) => rule)).toEqual([
     'requires',
     'requiresIf',

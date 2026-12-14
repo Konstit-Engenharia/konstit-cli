@@ -49,7 +49,9 @@ assert.deepEqual({ ...server.parse('host=web,w=4') }, { host: 'web', workers: 4 
 const deploy = cli.command('deploy', { args: [cli.option('server', server), cli.option('limits', limits)] });
 const deployMetadata = cli.describeCommand(deploy);
 const previousDeploy = cli.command('deploy', { args: [cli.flag('legacy')] });
-assert.deepEqual(cli.diffCommands(previousDeploy, deployMetadata).map(({ kind }) => kind), ['argument-removed']);
+assert.deepEqual(cli.diffCommands(previousDeploy, deployMetadata).map(({ kind, severity }) => [kind, severity]), [
+  ['argument-removed', 'breaking'],
+]);
 const workerField = deployMetadata.arguments[0]?.parser?.fields?.[1];
 assert.deepEqual(workerField, {
   name: 'workers',

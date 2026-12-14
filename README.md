@@ -2064,14 +2064,39 @@ const current = command('export', {
 });
 
 const changes = diffCommands(previous, current);
-changes.map(({ kind }) => kind); // ['alias-removed', 'choice-removed', 'argument-required']
+const breaking = changes.filter(({ severity }) => severity === 'breaking');
+breaking.map(({ kind }) => kind); // ['alias-removed', 'choice-removed', 'argument-required']
 ```
+
+### Change severity
+
+Each finding has a `kind` (`CommandChangeKind`) describing what changed and a `severity`
+(`CommandChangeSeverity`) describing its effect on existing CLI invocations.
+
+- **`breaking`** means a previously valid invocation may fail. This includes removals, loss of
+  global scope, newly required arguments or fields, stricter arity, new conflicts and new
+  dependencies.
+- **`behavioral`** means the same input can produce a different result. This covers changes to
+  defaults, including conditional, missing-value and field defaults. It also covers enabling
+  `defaultToHelp`, which redirects an empty invocation to help.
+- **`compatible`** means an argument accepts more input while retaining its previous counts and
+  occurrences. This includes lowering the minimum, raising or removing the maximum, and allowing
+  repeated occurrences.
+
+For `arity-changed`, any new restriction takes precedence. For example, changing from one to three
+values to a minimum of two is breaking because one value is no longer valid. The classification
+concerns declared CLI inputs. Widening an argument can still affect how it consumes adjacent tokens
+or the type a handler receives.
+
+Severity applies to each finding independently. Adding an optional argument or a subcommand alone
+still produces no finding.
 
 ### Comparing releases in CI
 
 Save the public interface of the released command with `await Bun.write('cli.json',
 JSON.stringify(describeCommand(cli), null, 2))`. Keep that snapshot under version control. Compare
-it with the current command before updating the baseline.
+it with the current command before updating the baseline. This example prints every finding and
+fails CI only for breaking changes.
 
 ```ts
 import {
@@ -2084,16 +2109,22 @@ const previous: CommandMetadata = await Bun.file('cli.json').json();
 const changes = diffCommands(previous, cli);
 for (const change of changes) {
   const path = [...change.commandPath, change.argumentName, ...(change.parserPath ?? [])];
-  console.error(path.filter((part) => part !== undefined).join(' '), change.kind, change.message);
+  console.error(
+    change.severity,
+    path.filter((part) => part !== undefined).join(' '),
+    change.kind,
+    change.message,
+  );
 }
-if (changes.length > 0) {
+if (changes.some(({ severity }) => severity === 'breaking')) {
   process.exitCode = 1;
 }
 ```
 
+### Finding details
+
 The result is a frozen, JSON-serializable `readonly CommandChange[]`. An empty array means no
-tracked change was found. Use `kind` (`CommandChangeKind`) to select which findings should fail CI.
-For example, a wider arity or a new default may warrant review even if old inputs still parse.
+tracked change was found.
 
 | Kind                                 | Details                                                                                          |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------ |

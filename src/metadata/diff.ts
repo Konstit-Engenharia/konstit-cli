@@ -1,6 +1,7 @@
 import type { CommandType } from '../command/types.js';
 import {
   aliasesRemoved,
+  changeSeverity,
   defaultsChanged,
   type CommandChange,
   type Report,
@@ -15,7 +16,7 @@ import type {
 } from './types.js';
 
 /**
- * Reports potential incompatibilities from the previous release to the current one.
+ * Reports changes from the previous release to the current one, classified by CLI compatibility.
  * Pass live commands or saved describeCommand() snapshots in either position.
  * Options apply only when describing live commands. Snapshots retain their original visibility.
  */
@@ -32,7 +33,7 @@ export function diffCommands(
 
 function compareCommand(previous: CommandMetadata, current: CommandMetadata | undefined, changes: CommandChange[]): void {
   const commandPath = Object.freeze([...previous.path]);
-  const report: Report = (finding) => changes.push(Object.freeze({ commandPath, ...finding }));
+  const report: Report = (finding) => changes.push(Object.freeze({ commandPath, severity: changeSeverity(finding), ...finding }));
   const accepted = new Set(current?.aliases.map(({ name }) => name));
   if (current === undefined || (current.name !== previous.name && !accepted.has(previous.name))) {
     report({ kind: 'command-removed', message: `Removed command '${commandPath.join(' ')}'` });

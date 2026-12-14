@@ -20,6 +20,7 @@ import {
   writeBatches,
   type CommandChange,
   type CommandChangeKind,
+  type CommandChangeSeverity,
   type CommandConfig,
   type CommandConfigSchema,
   type CommandExample,
@@ -321,7 +322,11 @@ function _checkConsumerMetadataTypes() {
   const _metadata: CommandMetadata = describeCommand(app);
   const changes: readonly CommandChange[] = diffCommands(_metadata, app, { includeHidden: true });
   const _changeKind: CommandChangeKind | undefined = changes[0]?.kind;
+  type _Severities = Expect<Equal<CommandChangeSeverity, 'breaking' | 'behavioral' | 'compatible'>>;
   for (const change of changes) {
+    const _severity: CommandChangeSeverity = change.severity;
+    // @ts-expect-error classification is immutable
+    change.severity = 'compatible';
     if (change.kind === 'arity-changed') {
       const _max: number | null = change.current.max;
     }

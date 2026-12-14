@@ -38,13 +38,47 @@ export type Finding = Detail & {
   readonly message: string;
 };
 
-/** One potential CLI incompatibility, located in the previous release's command tree. */
-export type CommandChange = Finding & { readonly commandPath: readonly string[]; };
+/** How a finding affects existing command-line invocations. */
+export type CommandChangeSeverity = 'breaking' | 'behavioral' | 'compatible';
+
+/** One classified change, located in the previous release's command tree. */
+export type CommandChange = Finding & {
+  readonly commandPath: readonly string[];
+  /** Whether the change restricts input, changes behavior or only expands accepted input. */
+  readonly severity: CommandChangeSeverity;
+};
 
 /** Stable categories returned by diffCommands(). */
 export type CommandChangeKind = CommandChange['kind'];
 
 export type Report = (finding: Finding) => void;
+
+export function changeSeverity(finding: Finding): CommandChangeSeverity {
+  switch (finding.kind) {
+    case 'arity-changed': {
+      const { previous, current } = finding;
+      // Any lost count or occurrence takes precedence over a simultaneous widening.
+      const narrows = current.min > previous.min
+        || (current.max ?? Infinity) < (previous.max ?? Infinity)
+        || (previous.repeatable && !current.repeatable);
+      return narrows ? 'breaking' : 'compatible';
+    }
+    case 'default-changed':
+      return 'behavioral';
+    case 'requirement-added':
+      return finding.rule === 'defaultToHelp' ? 'behavioral' : 'breaking';
+    case 'command-removed':
+    case 'argument-removed':
+    case 'global-removed':
+    case 'alias-removed':
+    case 'choice-removed':
+    case 'field-removed':
+    case 'field-required':
+    case 'argument-required':
+    case 'conflict-added':
+      return 'breaking';
+  }
+}
 
 export function aliasesRemoved(
   previous: readonly string[],
