@@ -37,13 +37,15 @@ export type InvokeOptions = Pick<
   | 'parseErrorExitCode'
   | 'prompt'
   | 'interactive'
+  | 'repair'
 >;
 
 /** Runs a command in process with the supplied options and captures its output. */
 export async function invoke(
   cli: HandledCommand,
   argv: readonly string[],
-  { argumentFiles, config, env, stdin, signal, diagnostics, formatParseError, parseErrorExitCode, prompt, interactive }: InvokeOptions = {},
+  { argumentFiles, config, env, stdin, signal, diagnostics, formatParseError, parseErrorExitCode, prompt, interactive, repair }:
+    InvokeOptions = {},
 ): Promise<InvokeResult> {
   const chunks: Record<OutputChannel, string[]> = { stdout: [], stderr: [] };
   const writes: InvokeWrite[] = [];
@@ -64,6 +66,7 @@ export async function invoke(
     ...(formatParseError === undefined ? {} : { formatParseError }),
     ...(parseErrorExitCode === undefined ? {} : { parseErrorExitCode }),
     ...(prompt === undefined ? {} : { prompt }),
+    ...(repair === undefined ? {} : { repair }),
     ...(interactive === undefined ? {} : { interactive }),
     stdout,
     stderr,

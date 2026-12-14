@@ -10,6 +10,8 @@ import {
   namedCandidates,
   subcommandCandidates,
 } from './candidates.js';
+import { conflictInfo } from './conflicts.js';
+import { repairCompletion } from './repair.js';
 import {
   createScanState,
   currentPositional,
@@ -61,6 +63,31 @@ export async function resolveCompletion(
   scanWords(state);
   const plan = planCompletion(state, currentWord);
   finalizeRelations(state);
+  if (options.repair && plan.kind === 'value' && plan.target.argument.kind === 'option') {
+    const argument = plan.target.argument;
+    const { reason } = conflictInfo(state, argument);
+    if (reason) {
+      return freezeResult({
+        argument,
+        commandPath: state.active.commandPath,
+        current: plan.target.current,
+        candidates: [],
+        conflicts: Object.freeze([Object.freeze({ value: '--' + argument.long, reason })]),
+      });
+    }
+  }
+  const result = await completePlan(plan, state, input, cursor, filter, currentWord);
+  return options.repair ? repairCompletion(state, result, currentWord, filter, plan.kind === 'value' ? plan.target : undefined) : result;
+}
+
+async function completePlan(
+  plan: CompletionPlan,
+  state: ScanState,
+  input: readonly string[],
+  cursor: number,
+  filter: boolean,
+  currentWord: string,
+): Promise<DynamicCompletionResult> {
   switch (plan.kind) {
     case 'value':
       return completeArgument(state, plan.target, input, cursor, filter);

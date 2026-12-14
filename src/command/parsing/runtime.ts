@@ -93,11 +93,13 @@ export function parseConfigured<Value>(
   defaultColor: boolean,
   options: ParseOptions = {},
   promptValues?: Readonly<Record<string, string>>,
+  templateInputs?: ReadonlyMap<number, string>,
 ): ParseOutcome<Value> {
   validateConfigShape(options.config);
   const expanded = options.argumentFiles === true ? expandArgumentFiles(definition, argv) : undefined;
   const session: CollectingParseSession = {
     defaultColor,
+    ...(templateInputs ? { templateInputs } : {}),
     env: options.env ?? Bun.env,
     ...(promptValues === undefined ? {} : { promptValues }),
     warnings: [],
@@ -181,9 +183,10 @@ export function tryParseConfigured<Value>(
   defaultColor: boolean,
   options: ParseOptions = {},
   promptValues?: Readonly<Record<string, string>>,
+  templateInputs?: ReadonlyMap<number, string>,
 ): ParseResult<Value> {
   try {
-    return parseConfigured<Value>(definition, argv, defaultColor, options, promptValues);
+    return parseConfigured<Value>(definition, argv, defaultColor, options, promptValues, templateInputs);
   } catch (error) {
     if (error instanceof CliError) {
       const result = { ok: false, type: 'error', error } as const;
@@ -256,7 +259,7 @@ function parseDefinition(
   }
 
   function resolveExternal(token: string): CommandDefinition | undefined {
-    const external = definition.externalSubcommand?.(token, cursor.remaining());
+    const external = session.templateInputs ? undefined : definition.externalSubcommand?.(token, cursor.remaining());
     if (external === undefined) {
       return undefined;
     }
@@ -409,7 +412,7 @@ function parseDefinition(
   }
   setValueSources(result, sources);
   const validate = definition.validate;
-  if (validate !== undefined) {
+  if (validate !== undefined && !session.templateInputs) {
     // Ancestor configuration can update inherited value sources after a child is parsed.
     deferValidator(session, () => {
       const issue = validate(result as never);

@@ -3,6 +3,7 @@ export { resolveDynamicCompletion } from './dynamic/resolve.js';
 export type {
   DynamicCompletionCandidate,
   DynamicCompletionCandidateInput,
+  DynamicCompletionConflict,
   DynamicCompletionContext,
   DynamicCompletionIterable,
   DynamicCompletionOptions,

@@ -27,6 +27,10 @@ import type {
 import type { OutputWriter } from '../terminal/output.js';
 import type { Style } from '../terminal/style.js';
 import type {
+  CommandRepair,
+  RepairTemplate,
+} from './repair.js';
+import type {
   CommandExampleInput,
   GroupOptions,
 } from './schema.js';
@@ -308,6 +312,10 @@ export interface HandledCommand<
   parse(argv: readonly string[], options?: ParseOptions): ParseOutcome<Infer<this>>;
   /** Parses argv without exceptions for expected CLI outcomes. */
   tryParse(argv: readonly string[], options?: ParseOptions): ParseResult<Infer<this>>;
+  /** Finds parser-verified corrections without running handlers. */
+  repair(argv: readonly string[], options?: ParseOptions): readonly CommandRepair[];
+  /** Finds editable suggestions that still require user input. */
+  repairTemplates(argv: readonly string[], options?: ParseOptions): readonly RepairTemplate<Infer<this>>[];
   /** Parses argv and returns the exit code after handling the result. */
   run(argv?: readonly string[]): Promise<number>;
   /** Parses configured argv, handles the result using the supplied options, and returns the exit code. */
@@ -844,6 +852,8 @@ export interface RunParsedOptions extends ConsoleOptions {
 
 /** Options for parsing argv and handling the result in one call. */
 export interface RunOptions extends RunParsedOptions, ParseOptions {
+  /** Show corrections, ask on a terminal, or return a zero-based choice from a callback. */
+  readonly repair?: 'suggest' | 'interactive' | ((choices: readonly CommandRepair[]) => number | undefined | Promise<number | undefined>);
   /** Arguments to parse. Defaults to `Bun.argv.slice(2)`. */
   readonly argv?: readonly string[];
   /** Controls ANSI styling and the automatic color-flag value. */

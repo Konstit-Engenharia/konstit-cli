@@ -234,6 +234,8 @@ describe('command coverage', () => {
       'parse',
       'renderHelp',
       'renderUsage',
+      'repair',
+      'repairTemplates',
       'run',
       'runParsed',
       'tryParse',

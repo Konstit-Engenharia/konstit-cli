@@ -18,6 +18,8 @@ export interface DynamicCompletionRequestOptions {
   readonly argv?: readonly string[];
   /** Index of the incomplete word. Defaults to the final argv item. */
   readonly cursor?: number;
+  /** Prioritize dependency repairs and offer spelling corrections. */
+  readonly repair?: boolean;
   readonly argumentFiles?: boolean;
   readonly env?: Environment;
   /** Configuration values used below CLI and environment values. */
@@ -36,6 +38,7 @@ export async function runDynamicCompletionRequest(
       configuredCommand,
       options.argv ?? Bun.argv.slice(2),
       {
+        repair: options.repair === true,
         ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
         ...(options.argumentFiles === undefined ? {} : { argumentFiles: options.argumentFiles }),
         ...(options.config === undefined ? {} : { config: options.config }),

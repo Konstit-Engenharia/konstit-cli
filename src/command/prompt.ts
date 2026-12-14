@@ -16,6 +16,106 @@ import type {
   RunOptions,
 } from './types.js';
 
+import {
+  describeRepairs,
+  findRepairs,
+  type CommandRepair,
+  type RepairTemplate,
+} from './repair.js';
+
+export async function selectRepair<Value>(
+  definition: CommandDefinition,
+  defaultColor: boolean,
+  options: RunOptions,
+  choices: readonly CommandRepair[],
+  templates: readonly RepairTemplate<Value>[],
+  error: CliError,
+): Promise<number | ParseResult<Value> | undefined> {
+  if (typeof options.repair === 'function') {
+    return choices.length ? options.repair(choices) : undefined;
+  }
+  if (
+    options.repair !== 'interactive' || options.diagnostics === 'json'
+    || (!options.prompt && (!process.stdin.isTTY || !process.stderr.isTTY))
+  ) {
+    return undefined;
+  }
+  const ask = promptHandler(options);
+  const answer = await ask({
+    argumentName: 'repair',
+    commandPath: error.commandPath,
+    sensitive: false,
+    message: 'Suggested corrections:\n' + describeRepairs([...choices, ...templates])
+      + '\nEnter a number to run, or press Enter to cancel:',
+  });
+  const index = Number(answer) - 1;
+  const template = templates[index - choices.length];
+  if (!template) {
+    return index;
+  }
+  const answers: string[] = [];
+  let position = 0;
+  let problem = '';
+  while (true) {
+    const input = template.inputs[position]!;
+    const last = answers.length === template.inputs.length || position === template.inputs.length - 1;
+    const value = await ask({
+      argumentName: input.argumentName,
+      commandPath: error.commandPath,
+      sensitive: false,
+      message: problem + 'Enter ' + input.argumentName + (last ? ' to run' : ' to continue') + ', or press Enter to cancel:',
+    });
+    if (!value || options.signal?.aborted) {
+      return undefined;
+    }
+    answers[position] = value;
+    if (answers.length < template.inputs.length) {
+      try {
+        input.parse(value);
+      } catch {
+        problem = 'Invalid value for ' + input.argumentName + '. ';
+        continue;
+      }
+      problem = '';
+      position++;
+      continue;
+    }
+    const parsed = template.validate(answers);
+    // A real answer can activate a conditional requirement that was unknown in the preview.
+    // Confirm the additional edits separately, keeping every answer already supplied.
+    if (
+      parsed.type === 'error'
+      && (parsed.error.kind === ErrorKind.MissingDependency || parsed.error.kind === ErrorKind.MissingRequiredArgument)
+    ) {
+      const next = findRepairs<Value>(definition, template.fill(answers), parsed, defaultColor, options);
+      if (!next.verified.length && !next.templates.length) {
+        return parsed;
+      }
+      const selected = await selectRepair(
+        definition,
+        defaultColor,
+        options,
+        next.verified.map((c) => c.repair),
+        next.templates,
+        parsed.error,
+      );
+      return typeof selected === 'number' ? next.verified[selected]?.result : selected;
+    }
+    if (parsed.type !== 'error' || parsed.error.kind !== ErrorKind.InvalidValue) {
+      return parsed;
+    }
+    const failure = parsed.error;
+    position = template.inputs.findIndex((slot) => slot.index === failure.tokenIndex);
+    if (position < 0) {
+      position = template.inputs.findIndex((slot) => slot.argumentName === failure.argumentName);
+    }
+    if (position < 0 || (!options.prompt && process.stdin.readableEnded)) {
+      return parsed;
+    }
+    problem = failure.message + '\n';
+  }
+}
+
 interface PromptTarget {
   readonly argument: ArgumentDefinition;
   readonly commandPath: readonly string[];

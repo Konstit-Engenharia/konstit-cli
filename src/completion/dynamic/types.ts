@@ -71,6 +71,8 @@ export interface DynamicCompletionOptions {
    * a new empty word. The default is the final argv word, or zero for [].
    */
   readonly cursor?: number;
+  /** Prioritize dependency repairs and offer spelling corrections. */
+  readonly repair?: boolean;
   /** Expands @path tokens before the incomplete word. Defaults to false. */
   readonly argumentFiles?: boolean;
   /** Applies prefix filtering to provider and static values. The default is true. */
@@ -81,8 +83,16 @@ export interface DynamicCompletionOptions {
   readonly config?: CommandConfig;
 }
 
+/** An otherwise matching spelling excluded by the active argument constraints. */
+export interface DynamicCompletionConflict {
+  readonly value: string;
+  readonly reason: string;
+}
+
 /** The candidates and context resolved for one completion request. */
 export interface DynamicCompletionResult {
+  /** Omitted when no suggestions were excluded. No argument values are included. */
+  readonly conflicts?: readonly DynamicCompletionConflict[];
   /** The suggestions to offer for the current word. */
   readonly candidates: readonly DynamicCompletionCandidate[];
   /** Canonical command names from the root to the active command. */

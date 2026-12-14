@@ -35,6 +35,11 @@ import {
   jsonOutputModes,
   outputColorModes,
 } from './parse.js';
+import {
+  describeRepairs,
+  type CommandRepair,
+  type RepairTemplate,
+} from './repair.js';
 import type { CommandDefinition } from './schema.js';
 import type {
   HandlerContext,
@@ -117,7 +122,12 @@ function writeMessage(channel: OutputChannel, text: string, options: RunOptions)
   return writeOutput(channel, writer === undefined ? `${text.trimEnd()}\n` : text, writer);
 }
 
-async function writeParseFailure(error: CliError, options: RunOptions): Promise<number> {
+async function writeParseFailure(
+  error: CliError,
+  options: RunOptions,
+  repairs: readonly CommandRepair[],
+  templates: readonly RepairTemplate[],
+): Promise<number> {
   const exitCode = options.parseErrorExitCode ?? error.exitCode;
   if (options.diagnostics === 'json') {
     await writeJsonDiagnostic({
@@ -131,6 +141,8 @@ async function writeParseFailure(error: CliError, options: RunOptions): Promise<
       ...(error.occurrence === undefined ? {} : { occurrence: error.occurrence }),
       ...(error.valuePath === undefined ? {} : { valuePath: error.valuePath }),
       ...(error.argumentFile === undefined ? {} : { argumentFile: error.argumentFile }),
+      ...(repairs.length ? { repairs: repairs.map(({ edits, cost }) => ({ edits, cost })) } : {}),
+      ...(templates.length ? { repairTemplates: templates.map(({ edits, input, inputs }) => ({ edits, input, inputs })) } : {}),
       suggestions: error.suggestions,
       relatedArguments: error.relatedArguments,
     }, options);
@@ -143,9 +155,8 @@ async function writeParseFailure(error: CliError, options: RunOptions): Promise<
   const decision = resolveOutputColor('stderr', outputColorModes.get(error), options.color, options.stderr, options.env);
   await writeMessage(
     'stderr',
-    decision.enabled
-      ? styleParseFailure(error.output, decision.format)
-      : error.output,
+    (decision.enabled ? styleParseFailure(error.output, decision.format) : error.output)
+      + (repairs.length || templates.length ? '\nSuggested corrections:\n' + describeRepairs([...repairs, ...templates]) + '\n' : ''),
     options,
   );
   return exitCode;
@@ -279,6 +290,8 @@ export async function runConfiguredHandler<Args extends object>(
   definition: CommandDefinition,
   result: ParseResult<Args>,
   options: RunOptions,
+  repairs: readonly CommandRepair[] = [],
+  templates: readonly RepairTemplate[] = [],
 ): Promise<number> {
   const lsColors = options.lsColors ?? readEnv(options.env ?? Bun.env, 'LS_COLORS') ?? DEFAULT_LS_COLORS;
   if (
@@ -291,7 +304,7 @@ export async function runConfiguredHandler<Args extends object>(
   }
   if (result.type === 'error') {
     await writeWarnings(result, options);
-    return writeParseFailure(result.error, options);
+    return writeParseFailure(result.error, options, repairs, templates);
   }
   if (result.type === 'display') {
     return writeDisplay(result, options);

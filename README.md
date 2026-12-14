@@ -170,6 +170,97 @@ if (outcome.type === 'value') {
 `tryParse(argv)` returns `{ ok: false, type: 'error', error }` for expected CLI failures. Unexpected
 programming errors still throw.
 
+### Repairing invalid commands
+
+`repair(argv, options?)` returns up to five corrections in increasing edit count. Each candidate has
+passed the normal parser with the supplied parse options. A valid invocation, help or version
+request, or failure with no verified correction returns an empty array.
+
+```ts
+import {
+  command,
+  flag,
+} from '@konstit/cli';
+
+const report = command('report', {
+  args: [flag('mapped'), flag('json'), flag('headers')],
+  requires: [['mapped', 'json'], ['mapped', 'headers']],
+  handler: (args) => console.log(args),
+});
+
+const [choice,] = report.repair(['--mapped']);
+// choice?.argv is ['--mapped', '--json', '--headers']
+// choice?.cost is 2
+
+process.exitCode = await report.run({ repair: 'suggest' });
+```
+
+Repair is opt-in. Choose how `run()` handles a failed parse:
+
+- `repair: 'suggest'` appends numbered edits to the default text diagnostic and retains the failure
+  exit code. A custom `formatParseError` controls its own output.
+- `repair: 'interactive'` asks for a one-based choice on a terminal or through the supplied `prompt`
+  callback. Choosing an `[edit]` entry prompts for each missing value in order. An invalid answer
+  can be corrected without losing the others. Blank input cancels. JSON diagnostics and non-terminal
+  runs without a callback fall back to suggestions.
+- `repair: async choices => ...` lets an embedding return a **zero-based** index to run a candidate
+  or `undefined` to cancel. Treat the callback's selection as authorization to run.
+
+The search uses visible enum choices, literals, booleans, static parser completions and active
+`requiresValue` rules. For example, if `--mapped` requires `--format=json`, the search can add the
+option or correct an existing `--format text`. It skips sensitive inputs and dynamic providers.
+
+Use `repairTemplates()` for missing inputs without known values. Each template describes one way to
+complete the command. For example, a group that requires either a destination file or a bucket can
+produce two templates. The `argv` preview keeps each placeholder in its final position. Supply
+answers in `inputs` order, which can differ from token order around `--`.
+
+```ts
+import {
+  command,
+  option,
+  parsers,
+} from '@konstit/cli';
+
+const save = command('save', {
+  args: [
+    option('output', parsers.string, { required: true, valueName: 'PATH' }),
+    option('limit', parsers.integer, { required: true }),
+  ],
+});
+const [template,] = save.repairTemplates([]);
+// template?.argv is ['--output=<PATH>', '--limit=<LIMIT>']
+if (template) {
+  const answers = ['report 2026.csv', '100'];
+  const argv = template.fill(answers);
+  const result = template.validate(answers);
+  if (result.type === 'value') {
+    const limit: number = result.value.limit;
+    console.log(argv, limit);
+  }
+}
+```
+
+`fill()` creates a fresh argv array. `validate()` returns the same typed result as `tryParse()` with
+the original parsing options, including command-level validation. Both expect exactly one string per
+input. For one input, `template.input` and `template.fill('value')` remain available. Each input
+exposes `parse(raw)` for checking one answer. A value-dependent rule may introduce another
+requirement once the real values are known. Interactive repair asks for confirmation of the
+additional edits and keeps the answers already supplied.
+
+JSON diagnostics include `repairs` with `cost` and `edits`, and `repairTemplates` with `input`,
+`inputs` and `edits` when available. Apply edits in order using zero-based indices. A `replace` edit
+preserves the original inline `=value` suffix. A `set` edit replaces the entire token. Programmatic
+`argv` arrays include original values and may contain secrets.
+
+The search follows successive parse errors, correcting visible spellings, adding missing flags or
+counters, and removing standalone conflicting long flags. It explores at most 64 new invocations to
+a depth of six edits. Fixed-arity options and positionals can resume after partially supplied
+values. The search skips argument-file expansion mode, literal tails and delimited inputs. Review
+the proposed changes, since a valid command may have different effects. Parsers, validators and
+external command resolvers can run multiple times. Keep them free of side effects. Search never
+calls handlers or lifecycle hooks.
+
 ### Argument files
 
 Pass `argumentFiles: true` to `parse()`, `tryParse()`, `run()`, or `invoke()` to expand `@path`
@@ -1823,6 +1914,24 @@ The generated scripts include visible options, aliases, built-ins, nested subcom
 parser values. When a command is registered under several parents, completions inherit globals from
 the selected path. Hidden arguments and commands are omitted from suggestions. Plain `cli.run()`
 detects and serves dynamic completion requests.
+
+Enable repair-aware completion with `cli.run({ repair: 'suggest' })` or any other repair mode. For
+direct calls, pass `{ repair: true }` to `resolveDynamicCompletion()`. With `--mapped` already
+supplied, the next word can prioritize `--format=json`. Completing `--format=` narrows the choices
+to the required value. If no candidate matches a prefix, the resolver can suggest a corrected option
+or subcommand spelling.
+
+Repair-aware completion filters conflicting options, group members, exclusive arguments,
+non-repeatable options already supplied and subcommands blocked by local arguments. Shell
+descriptions include requirement and conflict hints alongside existing help. The resolver's optional
+`conflicts` array explains excluded spellings, for example `{ value: '--yaml', reason: 'Conflicts
+with --json' }`. Hidden or sensitive blockers are described generically. No input values are
+included in conflict reasons.
+
+The resolver uses the scanned arguments before the cursor, including environment and configuration
+fallbacks. It suggests one word at a time, leaves custom providers in control of their values and
+never inserts template placeholders. Tab completion does not run the repair search, command
+validators, interactive prompts or handlers.
 
 Use parser metadata for static values and path completion:
 

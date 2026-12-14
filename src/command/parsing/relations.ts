@@ -23,6 +23,38 @@ import {
   type ArgumentValues,
 } from './argument-state.js';
 
+// A group requirement reports the source as argumentName. Keep the alternatives
+// and exact conflict locations available without parsing human-readable messages.
+export const requiredValues = new WeakMap<Error, { expected: unknown; index: number | undefined; }>();
+export const groupAlternatives = new WeakSet<Error>();
+export const conflictLocations = new WeakMap<Error, ReadonlyMap<string, number>>();
+
+// Requiredness and arity checks can fire before the value relation itself.
+export function missingInputError(state: RelationState, ...args: Parameters<typeof commandError>) {
+  const error = commandError(...args);
+  const definition = args[2];
+  const rule = definition.requiresValue.find(({ source, target }) =>
+    target === error.argumentName && suppliedArgument(state, source) !== undefined
+  );
+  if (rule) {
+    requiredValues.set(error, { expected: rule.expected, index: undefined });
+  }
+  return error;
+}
+
+function conflictError(state: RelationState, ...args: Parameters<typeof commandError>) {
+  const error = commandError(...args);
+  const locations = new Map<string, number>();
+  for (const name of error.relatedArguments.concat(error.argumentName ?? [])) {
+    const index = suppliedArgument(state, name)?.tokenIndex;
+    if (index !== undefined) {
+      locations.set(name, index);
+    }
+  }
+  conflictLocations.set(error, locations);
+  return error;
+}
+
 export interface RelationState extends ArgumentValues {
   readonly session?: {
     readonly defaultColor?: boolean;
@@ -165,7 +197,8 @@ export function validateRelations(
   const isSupplied = (name: string): boolean => suppliedArgument(state, name) !== undefined;
   for (const { source, target } of definition.requirements) {
     if (isSupplied(source) && !isSupplied(target)) {
-      throw commandError(
+      throw missingInputError(
+        state,
         ErrorKind.MissingDependency,
         `argument '${displayName(definition, source)}' requires '${displayName(definition, target)}'`,
         definition,
@@ -184,7 +217,7 @@ export function validateRelations(
       continue;
     }
     const members = group.members.map((name) => displayName(definition, name)).join(', ');
-    throw commandError(
+    const error = commandError(
       ErrorKind.MissingDependency,
       `argument '${displayName(definition, source)}' requires one of ${members} from group '${groupName}'`,
       definition,
@@ -192,13 +225,15 @@ export function validateRelations(
       inheritedArguments,
       { argumentName: source, relatedArguments: group.members },
     );
+    groupAlternatives.add(error);
+    throw error;
   }
   for (const { source, target, expected } of definition.requiresValue) {
     if (
       isSupplied(source)
       && (!isSupplied(target) || !matchesRelationValue(state.values[target], expected))
     ) {
-      throw commandError(
+      const error = commandError(
         ErrorKind.MissingDependency,
         `argument '${displayName(definition, source)}' requires '${displayName(definition, target)}' with value '${
           displayRelationValue(definition, target, expected)
@@ -208,6 +243,8 @@ export function validateRelations(
         inheritedArguments,
         { argumentName: target, relatedArguments: [source] },
       );
+      requiredValues.set(error, { expected, index: suppliedArgument(state, target)?.tokenIndex });
+      throw error;
     }
   }
   const conditionInput = definition.requirementConditionInput;
@@ -313,7 +350,8 @@ export function validateRelations(
     }
     const others = [...suppliedArgumentNames(state)].filter((name) => name !== exclusive);
     if (others.length > 0) {
-      throw commandError(
+      throw conflictError(
+        state,
         ErrorKind.ArgumentConflict,
         `argument '${displayName(definition, exclusive)}' cannot be used with ${
           others.map((name) => `'${displayName(definition, name)}'`).join(' and ')
@@ -329,7 +367,8 @@ export function validateRelations(
     const present = conflict.filter(isSupplied);
     const first = present[0];
     if (present.length > 1 && first !== undefined) {
-      throw commandError(
+      throw conflictError(
+        state,
         ErrorKind.ArgumentConflict,
         `arguments ${present.map((name) => `'${displayName(definition, name)}'`).join(' and ')} cannot be used together`,
         definition,
@@ -359,7 +398,8 @@ export function validateRelations(
       );
     }
     if (!group.multiple && present.length > 1 && first !== undefined) {
-      throw commandError(
+      throw conflictError(
+        state,
         ErrorKind.ArgumentConflict,
         `arguments in group '${group.name}' cannot be used together: ${present.map((name) => displayName(definition, name)).join(', ')}`,
         definition,
@@ -387,7 +427,8 @@ export function validateRelations(
       }
       const conflict = group.conflicts.find(isSupplied);
       if (conflict !== undefined) {
-        throw commandError(
+        throw conflictError(
+          state,
           ErrorKind.ArgumentConflict,
           `argument group '${group.name}' conflicts with '${displayName(definition, conflict)}'`,
           definition,

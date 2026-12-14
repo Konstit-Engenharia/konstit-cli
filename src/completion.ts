@@ -2,6 +2,7 @@ export {
   resolveDynamicCompletion,
   type DynamicCompletionCandidate,
   type DynamicCompletionCandidateInput,
+  type DynamicCompletionConflict,
   type DynamicCompletionContext,
   type DynamicCompletionIterable,
   type DynamicCompletionOptions,

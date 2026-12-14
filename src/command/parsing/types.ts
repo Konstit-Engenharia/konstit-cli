@@ -13,6 +13,8 @@ export class DisplayRequest {
 export type ColorMode = 'auto' | 'always' | 'never';
 
 export interface ParseSessionData {
+  /** Only template discovery can supply unresolved token locations. */
+  readonly templateInputs?: ReadonlyMap<number, string>;
   readonly defaultColor: boolean;
   readonly env: Environment;
   readonly warnings: DeprecationWarning[];

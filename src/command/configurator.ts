@@ -17,7 +17,15 @@ import {
   parseConfigured,
   tryParseConfigured,
 } from './parse.js';
-import { promptConfiguredResult } from './prompt.js';
+import {
+  promptConfiguredResult,
+  selectRepair,
+} from './prompt.js';
+import {
+  findRepairs,
+  type CommandRepair,
+  type RepairTemplate,
+} from './repair.js';
 import { runConfiguredHandler } from './runner.js';
 import type {
   CommandDefinition,
@@ -653,6 +661,16 @@ export class Command<
     );
   }
 
+  repair(argv: readonly string[], options: ParseOptions = {}): readonly CommandRepair[] {
+    return findRepairs(getCommandDefinition(this), argv, this.tryParse(argv, options), handlerColorEnabled(options), options).verified.map(
+      (candidate) => candidate.repair,
+    );
+  }
+
+  repairTemplates(argv: readonly string[], options: ParseOptions = {}): readonly RepairTemplate<Infer<this>>[] {
+    return findRepairs(getCommandDefinition(this), argv, this.tryParse(argv, options), handlerColorEnabled(options), options).templates;
+  }
+
   /** Parses argv and runs the deepest configured handler. */
   run(argv?: readonly string[]): Promise<number>;
   run(options?: RunOptions): Promise<number>;
@@ -668,6 +686,7 @@ export class Command<
           runDynamicCompletionRequest(this, {
             argv,
             env,
+            repair: options.repair !== undefined,
             ...(options.argumentFiles === undefined ? {} : { argumentFiles: options.argumentFiles }),
             ...(options.config === undefined ? {} : { config: options.config }),
             ...(options.stdout === undefined ? {} : { stdout: options.stdout }),
@@ -682,6 +701,26 @@ export class Command<
       defaultColor,
       options,
     );
+    if (parsed.type === 'error' && options.repair !== undefined) {
+      const { verified: candidates, templates } = findRepairs<Infer<this>>(definition, argv, parsed, defaultColor, options);
+      if (
+        candidates.length > 0 || (templates.length > 0 && (options.repair === 'interactive' || (!options.prompt && !options.interactive)))
+      ) {
+        const choices = candidates.map((candidate) => candidate.repair);
+        return selectRepair(definition, defaultColor, options, choices, templates, parsed.error).then((selection) => {
+          if (selection !== undefined && !options.signal?.aborted) {
+            if (typeof selection !== 'number') {
+              return runConfiguredHandler(definition, selection, options);
+            }
+            const selected = candidates[selection];
+            if (selected) {
+              return runConfiguredHandler(definition, selected.result, options);
+            }
+          }
+          return runConfiguredHandler(definition, parsed, options, choices, templates);
+        });
+      }
+    }
     if (options.prompt === undefined && options.interactive !== true) {
       return runConfiguredHandler(definition, parsed, options);
     }

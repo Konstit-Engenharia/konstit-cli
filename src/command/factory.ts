@@ -10,6 +10,10 @@ import type {
 import { Command } from './configurator.js';
 import { prepareCommandExamples } from './examples.js';
 import { validateHandlerArgumentNames } from './handler-args.js';
+import type {
+  CommandRepair,
+  RepairTemplate,
+} from './repair.js';
 import {
   copyCommand,
   getCommandDefinition,
@@ -355,6 +359,10 @@ export function command(
 interface InternalTerminalCommand {
   parse(argv: readonly string[], options?: ParseOptions): ParseOutcome<unknown>;
   tryParse(argv: readonly string[], options?: ParseOptions): ParseResult<unknown>;
+  /** Finds parser-verified corrections without running handlers. */
+  repair(argv: readonly string[], options?: ParseOptions): readonly CommandRepair[];
+  /** Finds editable suggestions that still require user input. */
+  repairTemplates(argv: readonly string[], options?: ParseOptions): readonly RepairTemplate[];
   run(argv?: readonly string[]): Promise<number>;
   run(options?: RunOptions): Promise<number>;
   runParsed(result: ParseResult<unknown>, options?: RunParsedOptions): Promise<number>;
@@ -365,6 +373,8 @@ interface InternalTerminalCommand {
 function terminalCommand(configured: InternalTerminalCommand): HandledCommand {
   const terminal = Object.freeze({
     parse: (argv: readonly string[], options?: ParseOptions) => configured.parse(argv, options),
+    repair: (argv: readonly string[], options?: ParseOptions) => configured.repair(argv, options),
+    repairTemplates: (argv: readonly string[], options?: ParseOptions) => configured.repairTemplates(argv, options),
     tryParse: (argv: readonly string[], options?: ParseOptions) => configured.tryParse(argv, options),
     run: (argvOrOptions?: readonly string[] | RunOptions) =>
       Array.isArray(argvOrOptions)

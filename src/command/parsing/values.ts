@@ -26,7 +26,10 @@ import {
   type InputSource,
 } from './argument-state.js';
 import { splitArgumentValue } from './recognition.js';
-import { validateRelations } from './relations.js';
+import {
+  missingInputError,
+  validateRelations,
+} from './relations.js';
 import {
   DisplayRequest,
   type ParseState,
@@ -256,6 +259,9 @@ export function storeSwitch(
 // Keep long lists out of diagnostics, especially when maxItems stopped parsing early.
 const maxDisplayedValueLength = 256;
 
+// Distinguish a rejected raw token from an application-level validation failure.
+export const rejectedTokens = new WeakSet<Error>();
+
 export function parseWith(
   argument: ArgumentDefinition,
   raw: string,
@@ -268,6 +274,10 @@ export function parseWith(
   inheritedArguments: readonly ArgumentDefinition[] = [],
   state?: ParseState,
 ): unknown {
+  // Presence and arity are known, but no user parser should see a placeholder.
+  if (tokenIndex !== undefined && state?.session.templateInputs?.get(tokenIndex) === argument.name) {
+    return Symbol();
+  }
   if (overrideParser === undefined) {
     throw new Error(`Argument '${argument.name}' has no value parser`);
   }
@@ -300,7 +310,7 @@ export function parseWith(
     if (raw.length <= maxDisplayedValueLength) {
       message = `invalid value '${raw}' for ${label}`;
     }
-    throw commandError(
+    const error = commandError(
       ErrorKind.InvalidValue,
       `${message}: ${detail}${suffix}`,
       definition,
@@ -312,6 +322,8 @@ export function parseWith(
         ...(valuePath === undefined || valuePath.length === 0 ? {} : { valuePath }),
       },
     );
+    rejectedTokens.add(error);
+    throw error;
   }
 }
 
@@ -371,7 +383,8 @@ export function validateParsedValues(
   const firstMissing = missingArguments[0];
   if (firstMissing !== undefined) {
     const missing = missingArguments.map(displayArgument);
-    throw commandError(
+    throw missingInputError(
+      state,
       ErrorKind.MissingRequiredArgument,
       `the following required arguments were not provided: ${missing.join(', ')}`,
       definition,
@@ -470,7 +483,7 @@ export function validateParsedValues(
     );
   }
   for (const argument of definition.arguments) {
-    if (argument.unique !== true) {
+    if (argument.unique !== true || state.session.templateInputs) {
       continue;
     }
     const values = state.values[argument.name];

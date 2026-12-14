@@ -146,6 +146,8 @@ test('hides runtime definitions and type carriers from factory values', () => {
   expect(Reflect.ownKeys(argument)).toEqual([]);
   expect(Reflect.ownKeys(cli)).toEqual([
     'parse',
+    'repair',
+    'repairTemplates',
     'tryParse',
     'run',
     'runParsed',

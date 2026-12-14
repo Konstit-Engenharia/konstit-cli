@@ -13,6 +13,7 @@ export {
   type ValueCountRange,
 } from './argument/index.js';
 export { command } from './command/index.js';
+export type { CommandRepair, RepairEdit, RepairInput, RepairTemplate } from './command/repair.js';
 export type { CommandExample, CommandExampleInput } from './command/schema.js';
 export type {
   CommandGroupOptions,

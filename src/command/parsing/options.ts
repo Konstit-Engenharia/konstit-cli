@@ -12,6 +12,7 @@ import {
   parseLongOptionToken,
   recognizeShortOptions,
 } from './recognition.js';
+import { missingInputError } from './relations.js';
 import {
   availableArgumentBindings,
   deprecatedAliasMessage,
@@ -215,7 +216,8 @@ function parseOptionOccurrence(
   const prompted = promptValue(state, path, argument);
   const missingAttachment = argument.requireEquals && inline === undefined;
   if (missingAttachment && prompted === undefined && !argument.hasDefaultMissingValue) {
-    throw commandError(
+    throw missingInputError(
+      state,
       ErrorKind.NoEquals,
       display.startsWith('--')
         ? `an equals sign is required for '${display}=<VALUE>'`
@@ -228,7 +230,7 @@ function parseOptionOccurrence(
   }
   const { values, valueIndices } = missingAttachment
     ? { values: [], valueIndices: [] }
-    : consumeOptionValues(argument, cursor, index, inline, definition, path, display, inherited, prompted);
+    : consumeOptionValues(state, argument, cursor, index, inline, definition, path, display, inherited, prompted);
   if (values.length === 0 && prompted !== undefined) {
     storeRawValues(argument, [prompted], display, definition, path, state, 'prompt', undefined, undefined, inherited, overrideSelf);
   } else if (values.length === 0 && argument.hasDefaultMissingValue) {
@@ -243,7 +245,10 @@ interface ConsumedOptionValues {
   readonly valueIndices: readonly number[];
 }
 
+export const nextValueIndex = new WeakMap<Error, number>();
+
 function consumeOptionValues(
+  state: ParseState,
   argument: ArgumentDefinition,
   cursor: ArgvCursor,
   optionIndex: number,
@@ -292,7 +297,8 @@ function consumeOptionValues(
   cursor.readOption(argument, inlineValue, isSubcommand, append);
 
   if (values.length < argument.minValues && prompted === undefined) {
-    throw commandError(
+    const error = missingInputError(
+      state,
       ErrorKind.TooFewValues,
       `argument '${display}' requires at least ${argument.minValues} value(s)`,
       definition,
@@ -303,6 +309,8 @@ function consumeOptionValues(
         tokenIndex: optionIndex,
       },
     );
+    nextValueIndex.set(error, (valueIndices.at(-1) ?? optionIndex) + 1);
+    throw error;
   }
   return { values, valueIndices };
 }
