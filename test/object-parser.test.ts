@@ -2,7 +2,10 @@ import {
   expect,
   test,
 } from 'bun:test';
-import { resolveDynamicCompletion } from '../src/completion.js';
+import {
+  dynamicCompletionEnvironment,
+  resolveDynamicCompletion,
+} from '../src/completion.js';
 import {
   command,
   ErrorKind,
@@ -48,6 +51,8 @@ function _objectTypes() {
   parsers.object({ host: { parser: parsers.string, require: false } });
   // @ts-expect-error aliases must be strings
   parsers.object({ host: { parser: parsers.string, aliases: [1] } });
+  // @ts-expect-error descriptions must be strings
+  parsers.object({ host: { parser: parsers.string, describe: false } });
   // @ts-expect-error field names must be strings
   parsers.object({ [Symbol()]: parsers.string });
   // @ts-expect-error a parsed object is readonly
@@ -143,7 +148,7 @@ test('rejects invalid shapes, descriptors and ambiguous settings at construction
 test('resolves aliases to declared names across argv, environment, config and diagnostics', () => {
   const parser = parsers.object(
     {
-      host: { parser: parsers.string, aliases: ['h', 'address'] },
+      host: { parser: parsers.string, aliases: ['h', 'address'], describe: 'Server address' },
       port: { parser: parsers.integer, aliases: ['p'], default: 80 },
       label: { parser: parsers.string, aliases: ['l'], required: false },
     },
@@ -168,6 +173,7 @@ test('rejects invalid field metadata and ambiguous aliases under the configured 
   for (const aliases of [null, 'h', [1], [''], ['a,b'], ['a=b'], ['bad\nname'], Array(1)]) {
     expect(() => parsers.object({ host: { parser: parsers.string, aliases: aliases as never } })).toThrow(TypeError);
   }
+  expect(() => parsers.object({ port: { parser: parsers.integer, describe: 1 as never } })).toThrow('description must be a string');
   const field = (...aliases: string[]) => ({ parser: parsers.string, aliases });
   for (const shape of [
     { host: field('host') },
@@ -183,19 +189,21 @@ test('rejects invalid field metadata and ambiguous aliases under the configured 
   expect(() => parsers.object({ host: field('x=>y') }, { keyValueSeparator: '=>' })).toThrow('Invalid object field');
 });
 
-test('completes canonical fields once and preserves aliases through nested values', async () => {
+test('completes canonical fields once and preserves aliases and descriptions through nested values', async () => {
   const aliases = ['m'];
   const mode = {
     parser: parsers.enum([{ value: 'prod', describe: 'Production' }, 'dev']),
     aliases,
+    describe: 'Run mode',
   };
   const settings = parsers.object({ mode, enabled: parsers.boolean }, { ignoreCase: true, separator: ';', keyValueSeparator: '=>' });
-  const parser = parsers.object({ settings: { parser: settings, aliases: ['cfg'] } });
+  const parser = parsers.object({ settings: { parser: settings, aliases: ['cfg'], describe: 'Settings' } });
   aliases[0] = 'changed';
+  mode.describe = 'Changed';
   const app = command('app', { args: [option('input', parser), option('secret', parser, { sensitive: true })] });
   const complete = async (input: string) => (await resolveDynamicCompletion(app, ['--input=' + input])).candidates;
-  expect(await complete('')).toEqual([{ value: '--input=settings=' }]);
-  expect(await complete('cfg=enabled=>true;M')).toEqual([{ value: '--input=cfg=enabled=>true;mode=>' }]);
+  expect(await complete('')).toEqual([{ value: '--input=settings=', description: 'Settings' }]);
+  expect(await complete('cfg=enabled=>true;M')).toEqual([{ value: '--input=cfg=enabled=>true;mode=>', description: 'Run mode' }]);
   expect(await complete('cfg=M=>p')).toEqual([{ value: '--input=cfg=M=>prod', description: 'Production' }]);
   expect(await complete('cfg=m=>prod;')).toEqual([{ value: '--input=cfg=m=>prod;enabled=>' }]);
   expect(await complete('cfg=mode=>prod;m=>')).toEqual([]);
@@ -204,6 +212,9 @@ test('completes canonical fields once and preserves aliases through nested value
   expect(parser.parse('cfg=m=>prod;enabled=>true')).toEqual({ settings: { mode: 'prod', enabled: true } });
   expect(app.tryParse(['--input=cfg=M=>bad;enabled=>true'])).toMatchObject({ error: { valuePath: ['settings', 'mode'] } });
   expect((await resolveDynamicCompletion(app, ['--secret=cfg='])).candidates).toEqual([]);
+  const result = await invoke(app, ['--input=cfg=mo'], { env: { [dynamicCompletionEnvironment]: '1' } });
+  const hex = (text: string) => Buffer.from(text).toString('hex');
+  expect(result.stdout).toBe(`${hex('--input=cfg=mode=>')}\t${hex('Run mode')}\n`);
 });
 
 test('reports field names, structural positions and repeatable occurrences', () => {

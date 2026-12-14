@@ -1329,9 +1329,9 @@ contains the fields in any order. For a variable set of keys sharing one value p
 
 ```ts
 const server = parsers.object({
-  host: { parser: parsers.string, aliases: ['h', 'address'] },
+  host: { parser: parsers.string, aliases: ['h', 'address'], describe: 'Server address' },
   port: { parser: parsers.range(1, 65535, { integer: true }), default: 8080 },
-  secure: { parser: parsers.boolean, aliases: ['tls'], default: false },
+  secure: { parser: parsers.boolean, aliases: ['tls'], describe: 'Use TLS', default: false },
   name: { parser: parsers.string, required: false },
 });
 
@@ -1355,8 +1355,9 @@ false` to omit an absent property or `default` to supply a value. TypeScript che
 against the parser's output type. The parser uses that value directly without converting it again. A
 default cannot be `undefined` or combined with `required: true`.
 
-Use `aliases` for alternative input names. An alias satisfies the same required field as its
-declared name. Parsed objects, inferred types and diagnostic paths use the declared name. For
+Use `aliases` for alternative input names and `describe` for a short description in
+[dynamic completions](#completing-compound-values). An alias satisfies the same required field as
+its declared name. Parsed objects, inferred types and diagnostic paths use the declared name. For
 example, `host=api,h=web` fails with a duplicate field at `['host']`. Aliases also work in
 environment and configuration values.
 
@@ -1857,8 +1858,9 @@ Records suggest unused keys and complete the current value after the key-value s
 `--limits=web=4,api=a` suggests `--limits=web=4,api=auto`. Key suggestions account for declared enum
 aliases and case matching. Custom key transformations run only during parsing.
 
-Objects suggest each unused field once, using its declared name and the key-value separator. In the
-[server example](#objects), `--server=h=api,s` suggests `--server=h=api,secure=`. Completing
+Objects suggest each unused field once, using its declared name and the key-value separator. Shells
+that support descriptions display the field's `describe` text. In the [server example](#objects),
+`--server=h=api,s` suggests `--server=h=api,secure=` with the description “Use TLS”. Completing
 `--server=h=api,tls=t` preserves both aliases and suggests `--server=h=api,tls=true`. After the
 key-value separator, the active value parser supplies its own descriptions, visibility and file or
 directory hints.

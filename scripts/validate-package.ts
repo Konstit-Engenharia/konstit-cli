@@ -42,13 +42,13 @@ assert.deepEqual(Object.entries(limits.parse('web=4,api=auto')), [['web', 4], ['
 assert.throws(() => limits.parse('web=4,web=auto'), /duplicate record key/);
 const server = cli.parsers.object({
   host: cli.parsers.string,
-  workers: { parser: workers, aliases: ['w'], default: 2 },
+  workers: { parser: workers, aliases: ['w'], describe: 'Worker count', default: 2 },
 });
 assert.deepEqual({ ...server.parse('host=web') }, { host: 'web', workers: 2 });
 assert.deepEqual({ ...server.parse('host=web,w=4') }, { host: 'web', workers: 4 });
 const deploy = cli.command('deploy', { args: [cli.option('server', server)] });
 assert.deepEqual((await completion.resolveDynamicCompletion(deploy, ['--server=host=web,'])).candidates, [
-  { value: '--server=host=web,workers=' },
+  { value: '--server=host=web,workers=', description: 'Worker count' },
 ]);
 assert.deepEqual((await completion.resolveDynamicCompletion(deploy, ['--server=host=web,workers=a'])).candidates, [
   { value: '--server=host=web,workers=auto' },

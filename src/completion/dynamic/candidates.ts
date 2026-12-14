@@ -65,11 +65,14 @@ function suggestObject(schema: ObjectSchema, input: string, filter: boolean): Pa
     const prefix = input.slice(0, input.length - current.length);
     const available = schema.fields
       .filter((member) => !supplied.has(member))
-      .map(({ name }) => ({ value: name + keyValueSeparator }));
+      .map(({ name, describe }) => ({
+        value: name + keyValueSeparator,
+        ...(describe === undefined ? {} : { description: describe }),
+      }));
     return {
       current,
       candidates: filterAndDedupe(available, current, filter, schema.ignoreCase)
-        .map(({ value }) => ({ value: prefix + value })),
+        .map((candidate) => ({ ...candidate, value: prefix + candidate.value })),
     };
   }
   const member = objectMember(schema, current.slice(0, split));

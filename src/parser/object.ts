@@ -25,6 +25,8 @@ export type ObjectField<Value> =
     readonly parser: ValueParser<Value>;
     /** Alternative input names for the same field. */
     readonly aliases?: readonly string[];
+    /** Description shown alongside the field name in dynamic completions. */
+    readonly describe?: string;
   }
   & (
     | { readonly required?: boolean; readonly default?: never; }
@@ -54,6 +56,7 @@ type ParsedObject<S extends Shape> = { [K in keyof ParsedFields<S>]: ParsedField
 interface Member {
   readonly name: string;
   readonly aliases: readonly string[];
+  readonly describe: string | undefined;
   readonly parser: ValueParser<unknown>;
   readonly required: boolean;
   readonly fallback: unknown;
@@ -68,16 +71,19 @@ export interface ObjectSchema extends Required<ObjectParserOptions> {
 function memberFor(name: string, field: Field): Member {
   if (field === null || typeof field !== 'object' || !('parser' in field)) {
     validateValueParser(field);
-    return { name, aliases: [], parser: field, required: true, fallback: undefined };
+    return { name, aliases: [], describe: undefined, parser: field, required: true, fallback: undefined };
   }
-  const unsupported = Object.keys(field).find((key) => !['parser', 'required', 'default', 'aliases'].includes(key));
+  const unsupported = Object.keys(field).find((key) => !['parser', 'required', 'default', 'aliases', 'describe'].includes(key));
   if (unsupported !== undefined) {
     throw new TypeError(`Unknown option '${unsupported}' for object field '${name}'`);
   }
-  const { parser, required, aliases = [] } = field;
+  const { parser, required, aliases = [], describe } = field;
   validateValueParser(parser);
   if (!Array.isArray(aliases)) {
     throw new TypeError(`Object field '${name}' aliases must be an array of strings`);
+  }
+  if (describe !== undefined && typeof describe !== 'string') {
+    throw new TypeError(`Object field '${name}' description must be a string`);
   }
   if (required !== undefined && typeof required !== 'boolean') {
     throw new TypeError(`Object field '${name}' requires a boolean 'required' option`);
@@ -89,6 +95,7 @@ function memberFor(name: string, field: Field): Member {
   return {
     name,
     aliases: [...aliases],
+    describe,
     parser,
     required: required ?? !hasDefault,
     fallback: hasDefault ? field.default : undefined,
