@@ -154,6 +154,24 @@ test('renders structured values with CLI spellings, arity, and shell quoting', (
   );
 });
 
+test('reserves minimum arity for the final occurrence before joining example values', () => {
+  const cli = command('pack', {
+    args: [
+      option('ranges', parsers.integer, { repeatable: true, numArgs: { min: 2, max: 3 }, valueDelimiter: ',' }),
+      flag('verbose'),
+      positional('target'),
+    ],
+    examples: [
+      { args: { ranges: [1, 2, 3, 4], target: 'out' } },
+      { args: { ranges: [1, 2, 3, 4, 5, 6, 7], target: '-out', verbose: true } },
+    ],
+  });
+  expect(describeCommand(cli).examples?.map(({ command }) => command)).toEqual([
+    'pack out --ranges 1,2 --ranges 3,4',
+    'pack --ranges 1,2,3 --ranges 4,5 --ranges 6,7 --verbose -- -out',
+  ]);
+});
+
 test('allows documentation values without running custom parsers or validators', () => {
   const cli = command('tool', {
     args: [

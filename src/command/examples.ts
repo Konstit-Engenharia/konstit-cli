@@ -68,6 +68,27 @@ function exampleValues(definition: CommandDefinition, argument: ArgumentDefiniti
   });
 }
 
+/** Fill earlier occurrences first, reserving the minimum arity for every later one. */
+function* optionOccurrences(
+  definition: CommandDefinition,
+  argument: ArgumentDefinition,
+  values: readonly ExampleValue[],
+): Generator<readonly ExampleValue[]> {
+  const maximum = argument.maxValues ?? values.length;
+  const count = argument.repeatable && maximum > 0 ? Math.max(1, Math.ceil(values.length / maximum)) : 1;
+  if (values.length < count * argument.minValues && !argument.hasDefaultMissingValue) {
+    throw exampleError(definition, `'${argument.name}' requires at least ${argument.minValues} values per occurrence`);
+  }
+  let start = 0;
+  for (let remaining = count - 1; remaining > 0; remaining -= 1) {
+    const end = Math.min(start + maximum, values.length - remaining * argument.minValues);
+    yield values.slice(start, end);
+    start = end;
+  }
+  // A zero-value occurrence still emits the option itself.
+  yield values.slice(start);
+}
+
 function namedExampleTokens(
   definition: CommandDefinition,
   argument: ArgumentDefinition,
@@ -91,23 +112,10 @@ function namedExampleTokens(
     return Array.from({ length: input }, () => option);
   }
 
-  const rawValues = values.map(({ token }) => token);
-  const maximum = argument.maxValues ?? rawValues.length;
-  const occurrences = argument.repeatable && maximum > 0 ? Math.max(1, Math.ceil(rawValues.length / maximum)) : 1;
-  if (rawValues.length < occurrences * argument.minValues && !argument.hasDefaultMissingValue) {
-    throw exampleError(definition, `'${argument.name}' requires at least ${argument.minValues} values per occurrence`);
-  }
   const tokens: string[] = [];
-  let offset = 0;
-  for (let remaining = occurrences - 1; remaining >= 0; remaining -= 1) {
-    const size = remaining === 0
-      ? rawValues.length - offset
-      : Math.min(maximum, rawValues.length - offset - remaining * argument.minValues);
-    const valuesInOccurrence = rawValues.slice(offset, offset + size);
-    const group = argument.valueDelimiter !== undefined && size > 0
-      ? [valuesInOccurrence.join(argument.valueDelimiter)]
-      : valuesInOccurrence;
-    offset += size;
+  for (const occurrence of optionOccurrences(definition, argument, values)) {
+    const raw = occurrence.map(({ token }) => token);
+    const group = argument.valueDelimiter !== undefined && raw.length > 0 ? [raw.join(argument.valueDelimiter)] : raw;
     const first = group[0];
     if (
       first !== undefined
@@ -119,7 +127,7 @@ function namedExampleTokens(
       tokens.push(option, ...group);
     }
     if (
-      argument.valueTerminator !== undefined && (argument.maxValues === null || size < argument.maxValues)
+      argument.valueTerminator !== undefined && (argument.maxValues === null || occurrence.length < argument.maxValues)
       && !(first === undefined && argument.requireEquals && argument.hasDefaultMissingValue)
     ) {
       tokens.push(argument.valueTerminator);
@@ -128,80 +136,108 @@ function namedExampleTokens(
   return tokens;
 }
 
-function compileExampleArgs(definition: CommandDefinition, args: Readonly<Record<string, unknown>>): string {
+interface ExampleBinding {
+  readonly argument: ArgumentDefinition;
+  readonly values: readonly ExampleValue[];
+  readonly tokens: readonly string[];
+}
+
+function bindExample(definition: CommandDefinition, args: Readonly<Record<string, unknown>>): ExampleBinding[] {
   for (const name of Object.keys(args)) {
     if (!definition.arguments.some((argument) => argument.name === name)) {
       throw exampleError(definition, `unknown argument '${name}'`);
     }
   }
+  return definition.arguments.map((argument) => {
+    const input = Object.hasOwn(args, argument.name) ? args[argument.name] : undefined;
+    if (input === undefined) {
+      return { argument, values: [], tokens: [] };
+    }
+    const values = argument.parser === undefined ? [] : exampleValues(definition, argument, input);
+    const tokens = argument.kind === 'positional'
+      ? values.map(({ token }) => token)
+      : namedExampleTokens(definition, argument, input, values);
+    return { argument, values, tokens };
+  });
+}
+
+type ExampleLayout =
+  | { kind: 'interleaved'; }
+  | { kind: 'escaped'; }
+  | { kind: 'terminated'; boundary: number; }
+  | { kind: 'literal-tail'; };
+
+function layoutExample(definition: CommandDefinition, bindings: readonly ExampleBinding[]): string[] {
   const options: string[] = [];
   const positionals: string[] = [];
   const trailing: string[] = [];
-  const supplied = new Set<string>();
-  const valueChecks: Array<() => boolean> = [];
-  const lastPositional = definition.arguments.findLastIndex(({ kind, name }) =>
-    kind === 'positional' && Object.hasOwn(args, name)
-    && args[name] !== undefined && !(Array.isArray(args[name]) && args[name].length === 0)
-  );
-  const hasLiteralTail = definition.arguments.some(({ literal }) => literal === true);
-  const canEscapePositionals = definition.arguments.find(({ kind }) => kind === 'positional')?.valueTerminator !== '--';
-  let endOptionsIndex: number | undefined;
-  let literalPositionals = false;
-  const argumentsForValidation = definition.arguments.map((argument, index) => {
-    const input = Object.hasOwn(args, argument.name) ? args[argument.name] : undefined;
-    const parser = argument.parser;
-    const values = input !== undefined && parser !== undefined ? exampleValues(definition, argument, input) : [];
-    if (argument.kind === 'positional') {
-      const tokens = values.map(({ token }) => token);
-      const destination = argument.trailingVarArg ? trailing : positionals;
-      if (tokens.length > 0) {
-        supplied.add(argument.name);
-        literalPositionals ||= canEscapePositionals && endOptionsIndex === undefined && argument.literal !== true
-          && tokens.some((token) => token.startsWith('-') || token === 'help' || matchSubcommand(definition, token).kind !== 'none');
-        destination.push(...tokens);
-      }
-      if (
-        index < lastPositional && argument.valueTerminator !== undefined
-        && (argument.maxValues === null || tokens.length < argument.maxValues)
-      ) {
-        if (argument.valueTerminator === '--') {
-          endOptionsIndex ??= positionals.length;
-        }
-        destination.push(argument.valueTerminator);
-      }
-    } else if (input !== undefined) {
-      const tokens = namedExampleTokens(definition, argument, input, values);
-      if (tokens.length > 0) {
-        supplied.add(argument.name);
-        options.push(...tokens);
-      }
+  const last = bindings.findLastIndex(({ argument, tokens }) => argument.kind === 'positional' && tokens.length > 0);
+  const canEscape = definition.arguments.find(({ kind }) => kind === 'positional')?.valueTerminator !== '--';
+  let layout: ExampleLayout = { kind: 'interleaved' };
+  for (const [index, { argument, tokens },] of bindings.entries()) {
+    if (argument.kind !== 'positional') {
+      options.push(...tokens);
+      continue;
     }
+    // A leading escape would consume the first positional if it owns the double dash.
+    if (
+      layout.kind === 'interleaved' && canEscape && argument.literal !== true
+      && tokens.some((token) => token.startsWith('-') || token === 'help' || matchSubcommand(definition, token).kind !== 'none')
+    ) {
+      layout = { kind: 'escaped' };
+    }
+    const destination = argument.trailingVarArg ? trailing : positionals;
+    destination.push(...tokens);
+    if (
+      index < last && argument.valueTerminator !== undefined
+      && (argument.maxValues === null || tokens.length < argument.maxValues)
+    ) {
+      if (argument.valueTerminator === '--' && layout.kind === 'interleaved') {
+        layout = { kind: 'terminated', boundary: positionals.length };
+      }
+      destination.push(argument.valueTerminator);
+    }
+  }
+  if (layout.kind !== 'escaped' && definition.arguments.some(({ literal }) => literal === true)) {
+    layout = { kind: 'literal-tail' };
+  }
 
+  switch (layout.kind) {
+    case 'escaped':
+      return [...options, '--', ...positionals, ...trailing];
+    case 'literal-tail':
+      return [...options, ...positionals, ...trailing];
+    case 'terminated':
+      return [...positionals.slice(0, layout.boundary), ...options, ...positionals.slice(layout.boundary), ...trailing];
+    case 'interleaved':
+      return [...positionals, ...options, ...(trailing.length === 0 ? [] : ['--', ...trailing])];
+  }
+}
+
+/** Replay through the real command grammar without invoking application parsers on documentation values. */
+function validateExample(definition: CommandDefinition, bindings: readonly ExampleBinding[], argv: readonly string[]): void {
+  const remaining: ArrayIterator<ExampleValue>[] = [];
+  const argumentsForValidation = bindings.map(({ argument, values }) => {
+    const parser = argument.parser;
     if (parser === undefined) {
       return argument;
     }
-    let nextValue = 0;
-    valueChecks.push(() => nextValue === values.length);
+    const expected = values.values();
+    remaining.push(expected);
     return {
       ...argument,
       parser: {
         label: parser.label,
         parse(token: string) {
-          const expected = values[nextValue++];
-          if (expected === undefined || expected.token !== token) {
+          const next = expected.next();
+          if (next.done || next.value.token !== token) {
             throw new TypeError('value cannot be assigned to this argument');
           }
-          return contextFreeParsers.has(parser) || isAuthoritativeEnumParser(parser) ? parser.parse(token) : expected.value;
+          return contextFreeParsers.has(parser) || isAuthoritativeEnumParser(parser) ? parser.parse(token) : next.value.value;
         },
       },
     };
   });
-
-  const argv = hasLiteralTail || literalPositionals
-    ? [...options, ...(literalPositionals ? ['--'] : []), ...positionals, ...trailing]
-    : endOptionsIndex !== undefined
-    ? [...positionals.slice(0, endOptionsIndex), ...options, ...positionals.slice(endOptionsIndex), ...trailing]
-    : [...positionals, ...options, ...(trailing.length === 0 ? [] : ['--', ...trailing])];
   const subcommands = definition.subcommands.map(({ validate: _validate, ...child }) => ({ ...child, arguments: [], subcommands: [] }));
   const result = tryParseConfigured<Record<string, unknown>>(
     { ...definition, arguments: argumentsForValidation, subcommands },
@@ -215,11 +251,17 @@ function compileExampleArgs(definition: CommandDefinition, args: Readonly<Record
   const assigned = result.type === 'display'
     ? argv.length === 0
     : (subcommands.length === 0 || result.value.subcommand === undefined)
-      && [...supplied].every((name) => getValueSource(result.value, name) === 'cli')
-      && valueChecks.every((check) => check());
+      && bindings.every(({ argument, tokens }) => tokens.length === 0 || getValueSource(result.value, argument.name) === 'cli')
+      && remaining.every((values) => values.next().done);
   if (!assigned) {
     throw exampleError(definition, 'the provided arguments cannot be represented in this command line');
   }
+}
+
+function compileExampleArgs(definition: CommandDefinition, args: Readonly<Record<string, unknown>>): string {
+  const bindings = bindExample(definition, args);
+  const argv = layoutExample(definition, bindings);
+  validateExample(definition, bindings, argv);
   return argv.map((token) => /^[a-zA-Z0-9_./:@%+=,-]+$/.test(token) ? token : shellQuote(token)).join(' ');
 }
 
