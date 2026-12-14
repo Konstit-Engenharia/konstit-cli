@@ -230,6 +230,17 @@ export function validateConfiguredValueOptions(
   if (options.unique === true && options.repeatable !== true) {
     throw new TypeError('unique requires a repeatable option');
   }
+  if (options.uniqueBy !== undefined) {
+    if (typeof options.uniqueBy !== 'function') {
+      throw new TypeError('uniqueBy must be a function');
+    }
+    if (options.repeatable !== true) {
+      throw new TypeError('uniqueBy requires a repeatable option');
+    }
+    if (options.unique === true) {
+      throw new TypeError('Cannot combine unique and uniqueBy');
+    }
+  }
   if (options.literal === true && options.trailingVarArg !== true) {
     throw new TypeError('literal requires a trailing positional');
   }
@@ -379,7 +390,7 @@ export function validateArgumentOptionKeys(
         'allowNegativeNumbers',
       ]
       : []),
-    ...(kind === 'option' ? ['defaultMissing', 'requireEquals', 'unique', 'prompt'] : []),
+    ...(kind === 'option' ? ['defaultMissing', 'requireEquals', 'unique', 'uniqueBy', 'prompt'] : []),
     ...(kind === 'positional' ? ['trailingVarArg', 'literal', 'joinWith', 'output'] : []),
     ...(kind === 'flag' ? ['negated'] : []),
   ];
@@ -588,7 +599,8 @@ export function applyValueArgumentOptions(
     configured = copyDefinition(configured, {
       action: ArgumentAction.Append,
       repeatable: true,
-      ...(options.unique === true ? { unique: true } : {}),
+      ...(options.unique === true || options.uniqueBy !== undefined ? { unique: true } : {}),
+      ...(options.uniqueBy === undefined ? {} : { uniqueBy: options.uniqueBy }),
       defaultValue: undefined,
     });
   }

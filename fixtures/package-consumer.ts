@@ -283,6 +283,7 @@ function _checkConsumerMetadataTypes() {
     handler: ({ port: _port }) => {},
   });
   const config: CommandConfig = { $schema: './serve.schema.json', values: { port: '8080' } };
+  option('header', parsers.keyValue, { repeatable: true, uniqueBy: ({ key }) => key.toLowerCase() });
   const result = app.tryParse([], { config });
   const _warnings: readonly DeprecationWarning[] = getWarnings(result);
   if (result.type === 'value') {

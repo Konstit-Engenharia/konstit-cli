@@ -82,6 +82,8 @@ export interface ValueMetadataOptions<Value> extends ArgumentOptions {
   readonly allowNegativeNumbers?: boolean;
 }
 
+export type UniqueSelector<Value> = (value: Value) => string | number | boolean | bigint | symbol | null | undefined;
+
 /** Settings accepted by option(). */
 export type OptionOptions<Value> =
   & NamedArgumentOptions
@@ -95,6 +97,8 @@ export type OptionOptions<Value> =
     readonly requireEquals?: boolean;
     /** Rejects duplicate parsed values when repeatable is enabled. */
     readonly unique?: boolean;
+    /** Rejects repeated keys selected from individual parsed values. */
+    readonly uniqueBy?: UniqueSelector<NoInfer<Value>>;
   };
 
 /** Settings accepted by positional(). */
@@ -218,12 +222,16 @@ type HasDuplicateStringValues<Values, Seen extends string = never> = Values exte
     : HasDuplicateStringValues<Rest, Seen | StringLiteral<First>>
   : false;
 
-type CheckedUniqueOptions<Options> = Options extends { readonly unique: true; }
-  ? true extends Field<Options, 'repeatable'>
-    ? HasDuplicateStringValues<ConfiguredField<Options, 'defaultValues'>> extends true
-      ? ConfigurationError<'Argument defaultValues cannot contain duplicate values when unique is enabled'>
-    : unknown
-  : ConfigurationError<'unique requires a repeatable option'>
+type CheckedUniqueOptions<Options> = Options extends { readonly uniqueBy: unknown; }
+  ? Options extends { readonly unique: true; } ? ConfigurationError<'Cannot combine unique and uniqueBy'>
+  : true extends Field<Options, 'repeatable'> ? unknown
+  : ConfigurationError<'uniqueBy requires a repeatable option'>
+  : Options extends { readonly unique: true; }
+    ? true extends Field<Options, 'repeatable'>
+      ? HasDuplicateStringValues<ConfiguredField<Options, 'defaultValues'>> extends true
+        ? ConfigurationError<'Argument defaultValues cannot contain duplicate values when unique is enabled'>
+      : unknown
+    : ConfigurationError<'unique requires a repeatable option'>
   : unknown;
 
 type CheckedPromptOptions<Options> = Options extends { readonly prompt: true | string; }
@@ -343,6 +351,7 @@ export interface RuntimeValueOptions<Value> extends ValueMetadataOptions<Value> 
   readonly defaultMissing?: Value;
   readonly requireEquals?: boolean;
   readonly unique?: boolean;
+  readonly uniqueBy?: UniqueSelector<Value>;
   readonly trailingVarArg?: boolean;
   readonly literal?: boolean;
   readonly joinWith?: string;

@@ -10,6 +10,7 @@ import {
   option,
   parsers,
   positional,
+  validateConfig,
   type Infer,
 } from '../src/index.js';
 
@@ -29,6 +30,14 @@ type Expect<Value extends true> = Value;
 type _UniqueModeIsReadonlyArray = Expect<Equal<Infer<typeof cli>['mode'], readonly ('fast' | 'safe')[]>>;
 
 function _checkUniqueOptionTypes(first: 'fast' | 'safe', second: 'fast' | 'safe') {
+  // @ts-expect-error uniqueBy needs a repeatable option
+  option('mode', modeParser, { uniqueBy: (mode) => mode });
+  // @ts-expect-error select one uniqueness policy
+  option('mode', modeParser, { repeatable: true, unique: true, uniqueBy: (mode) => mode });
+  // @ts-expect-error selector sees a parsed value, not a raw token
+  option('header', parsers.keyValue, { repeatable: true, uniqueBy: (raw: string) => raw });
+  // @ts-expect-error asynchronous keys cannot be compared
+  option('mode', modeParser, { repeatable: true, uniqueBy: async (mode) => mode });
   // @ts-expect-error unique options must be repeatable
   option('mode', modeParser, { unique: true });
   // @ts-expect-error unique is an option setting
@@ -38,6 +47,58 @@ function _checkUniqueOptionTypes(first: 'fast' | 'safe', second: 'fast' | 'safe'
   option('mode', modeParser, { repeatable: true, unique: true, defaultValues: ['safe', 'fast'] });
   option('mode', modeParser, { repeatable: true, unique: true, defaultValues: [first, second] });
 }
+
+test('compares selected keys across resolved values without modifying the parsed output', () => {
+  const headers = command('fetch', {
+    args: [option('header', parsers.keyValue, {
+      repeatable: true,
+      valueDelimiter: ',',
+      env: 'HEADERS',
+      global: true,
+      uniqueBy: ({ key }) => key.toLowerCase(),
+      defaultValues: [{ key: 'a', value: '1' }, { key: 'A', value: '2' }],
+    })],
+    subcommands: [command('child')],
+  });
+  const config = { values: { header: ['A=1', 'a=2'] } };
+  type _Headers = Expect<Equal<Infer<typeof headers>['header'], readonly { readonly key: string; readonly value: string; }[]>>;
+  const failure = {
+    error: {
+      kind: ErrorKind.InvalidValue,
+      argumentName: 'header',
+      message: 'invalid value for \'--header\': values must have unique keys',
+    },
+  };
+  expect(headers.tryParse([], { env: {} })).toMatchObject(failure);
+  expect(headers.tryParse([], { env: { HEADERS: 'A=1,a=2' } })).toMatchObject(failure);
+  expect(headers.tryParse([], { config, env: {} })).toMatchObject(failure);
+  expect(headers.tryParse(['--header=A=1', 'child', '--header=a=2'])).toMatchObject(failure);
+  expect(validateConfig(headers, config).issues).toMatchObject([{ kind: 'invalid-value', argumentName: 'header' }]);
+  expect(headers.parse(['--header=A=1,b=2'], { config })).toMatchObject({
+    value: { header: [{ key: 'A', value: '1' }, { key: 'b', value: '2' }] },
+  });
+  const metadata = describeCommand(headers).arguments[0];
+  expect(metadata?.unique).toBe(true);
+  expect(metadata).not.toHaveProperty('uniqueBy');
+});
+
+test('validates uniqueBy declarations and redacts selector failures', () => {
+  const uniqueBy = (value: string) => value;
+  expect(() => option('x', parsers.string, { uniqueBy } as never)).toThrow('requires a repeatable option');
+  expect(() => option('x', parsers.string, { repeatable: true, uniqueBy: true } as never)).toThrow('must be a function');
+  expect(() => option('x', parsers.string, { repeatable: true, unique: true, uniqueBy } as never)).toThrow('Cannot combine');
+  expect(() => positional('x', parsers.string, { uniqueBy } as never)).toThrow('cannot configure uniqueBy');
+  for (const selector of [() => ({}), () => {
+    throw new Error('private');
+  }, () => null]) {
+    const app = command('tool', {
+      args: [option('secret', parsers.string, { repeatable: true, sensitive: true, uniqueBy: selector } as never)],
+    });
+    expect(app.tryParse(['--secret=a', '--secret=b'])).toMatchObject({
+      error: { kind: ErrorKind.InvalidValue, message: 'invalid value for \'--secret\'' },
+    });
+  }
+});
 
 test('returns unique canonical values in input order as a frozen array', () => {
   const parsed = cli.parse(['--mode', 'SAFE', '-m', 'F'], { env: {} });

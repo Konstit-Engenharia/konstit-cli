@@ -1,4 +1,5 @@
 import type { ArgumentDefinition } from '../argument/index.js';
+import { uniquenessIssue } from '../argument/uniqueness.js';
 import type { CommandDefinition } from '../command/schema.js';
 import { getCommandDefinition } from '../command/store.js';
 import type { CommandType } from '../command/types.js';
@@ -109,6 +110,7 @@ function validateArgumentValue(
     return undefined;
   }
   const values = prepared.values;
+  const checkedValues: unknown[] | undefined = argument.unique && values.length > 1 ? [] : undefined;
   const parser = argument.parser as NonNullable<ArgumentDefinition['parser']>;
   for (const raw of values) {
     try {
@@ -116,6 +118,7 @@ function validateArgumentValue(
       if (parsed === undefined) {
         throw new TypeError('a value parser returned undefined');
       }
+      checkedValues?.push(parsed);
     } catch {
       // A parser may echo all or part of the configuration value in its error.
       return createIssue(
@@ -126,6 +129,15 @@ function validateArgumentValue(
         argument.name,
       );
     }
+  }
+  if (checkedValues && uniquenessIssue(argument, checkedValues) !== undefined) {
+    return createIssue(
+      'invalid-value',
+      path,
+      commandPath,
+      `Config argument '${argument.name}' failed uniqueness validation`,
+      argument.name,
+    );
   }
   if (values.length < argument.minValues) {
     return createIssue(

@@ -9,6 +9,7 @@ import type {
   ArgumentPresence,
   ConfiguredValueOutput,
   NamedArgumentKind,
+  UniqueSelector,
 } from './options.js';
 import type { ArgumentAction } from './runtime.js';
 
@@ -58,6 +59,8 @@ export interface ArgumentDefinition {
   readonly repeatable: boolean;
   /** Whether duplicate parsed values are rejected. */
   readonly unique?: true;
+  /** Selects the key compared by the uniqueness check. */
+  readonly uniqueBy?: UniqueSelector<unknown>;
   /** The minimum number of values accepted per occurrence. */
   readonly minValues: number;
   /** The maximum number of values accepted per occurrence, or null if unbounded. */

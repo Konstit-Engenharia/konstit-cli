@@ -918,9 +918,9 @@ Value options and positionals accept:
 | `allowHyphenValues`    | Accept values that begin with `-`.                              |
 | `allowNegativeNumbers` | Accept negative numeric values while preserving option parsing. |
 
-Options also accept `defaultMissing`, `requireEquals`, and `unique`. Positionals also accept
-`trailingVarArg`, `literal`, `joinWith`, and `output`. Flags accept `negated`. Counters use their
-occurrence count as the output value. `colorFlag()` provides the paired color policy.
+Options also accept `defaultMissing`, `requireEquals`, `unique`, and `uniqueBy`. Positionals also
+accept `trailingVarArg`, `literal`, `joinWith`, and `output`. Flags accept `negated`. Counters use
+their occurrence count as the output value. `colorFlag()` provides the paired color policy.
 
 ```ts
 const port = option('port', parsers.integer, {
@@ -970,6 +970,23 @@ const mode = option('mode', parsers.enum(['fast', 'safe']), {
   defaultValues: ['safe'],
 }); // readonly ('fast' | 'safe')[]
 ```
+
+Use `uniqueBy` to compare a selected key while preserving the original parsed values and their
+order. For example, reject repeated header names regardless of case or value.
+
+```ts
+const header = option('header', parsers.keyValue, {
+  repeatable: true,
+  uniqueBy: ({ key }) => key.toLowerCase(),
+});
+// --header Accept=json --header accept=xml fails validation.
+```
+
+The selector receives one parsed value at a time and must return a primitive key synchronously. Keys
+use JavaScript `Set` equality. The check runs on the resolved collection, including defaults, and on
+supplied values in `validateConfig()`. A duplicate key or selector failure produces an invalid-value
+diagnostic without exposing the key. Use either `unique: true` or `uniqueBy` on a repeatable option.
+Command metadata reports `unique: true` for both and omits the selector.
 
 Use `defaultValues` for repeatable arguments or arguments that collect multiple values. The values
 must match the parser output and configured arity. `default` continues to mean one parsed value,
@@ -1150,7 +1167,8 @@ preserved. Use a distinct non-empty literal `separator` at each nested level, e.
 Compound parsers do not suggest individual components as complete argument values.
 
 With `repeatable: true`, `--ids 2,0 --ids 1` yields `[[2, 0], [1]]`. `unique: true` compares arrays
-and pairs by reference. Use `refine` or `map` to enforce uniqueness by content.
+and pairs by reference. Use `uniqueBy: (ids) => ids.join(',')` to compare whole integer lists by
+content, or refine the list parser to reject duplicate items within each list.
 
 Try [the executable example](examples/structured-values.ts):
 

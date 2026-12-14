@@ -3,6 +3,7 @@ import {
   collectsArgumentValues,
   type ArgumentDefinition,
 } from '../../argument/index.js';
+import { uniquenessIssue } from '../../argument/uniqueness.js';
 import { commandError } from '../../help/diagnostics.js';
 import { createHelpDisplay } from '../../help/render.js';
 import { displayArgument } from '../../help/usage.js';
@@ -473,9 +474,10 @@ export function validateParsedValues(
       continue;
     }
     const values = state.values[argument.name];
-    if (Array.isArray(values) && values.length > 1 && new Set(values).size !== values.length) {
+    const message = Array.isArray(values) && values.length > 1 ? uniquenessIssue(argument, values) : undefined;
+    if (message !== undefined) {
       reportValidationIssue(
-        { argumentName: argument.name, message: 'values must be unique' },
+        { argumentName: argument.name, message },
         definition,
         path,
         state,
