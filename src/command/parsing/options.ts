@@ -10,7 +10,7 @@ import type { CommandDefinition } from '../schema.js';
 import {
   argumentLongNames,
   parseLongOptionToken,
-  parseShortOptionCluster,
+  recognizeShortOptions,
 } from './recognition.js';
 import {
   availableArgumentBindings,
@@ -134,12 +134,10 @@ export function parseShortOptions(
   state: ParseState,
   inheritedGlobals: readonly GlobalBinding[],
 ): void {
-  const cluster = parseShortOptionCluster(token);
-  for (const [clusterIndex, short,] of cluster.entries()) {
-    const binding = availableArgumentBindings(definition, state, inheritedGlobals).find(
-      ({ argument }) => argument.short === short,
-    );
-    if (binding === undefined || binding.argument.kind === 'positional') {
+  const bindings = availableArgumentBindings(definition, state, inheritedGlobals);
+  for (const transition of recognizeShortOptions(token, bindings)) {
+    if (transition.kind === 'unknown') {
+      const short = transition.short;
       const suggestions = suggestTokenCandidates(
         `-${short}`,
         definition,
@@ -163,6 +161,7 @@ export function parseShortOptions(
         },
       );
     }
+    const binding = transition.resolved;
     const { argument, definition: argumentDefinition } = binding;
     collectDeprecation(
       state.session.warnings,
@@ -172,10 +171,10 @@ export function parseShortOptions(
       path,
       argument.name,
     );
-    if (argument.kind === 'flag' || argument.kind === 'count') {
+    if (transition.kind === 'switch') {
       storeSwitch(
         argument,
-        `-${short}`,
+        `-${transition.short}`,
         definition,
         path,
         binding.state,
@@ -186,12 +185,16 @@ export function parseShortOptions(
       );
       continue;
     }
-    const attachedSource = cluster.slice(clusterIndex + 1).join('');
-    const hasAttachedValue = attachedSource !== '';
-    const attached = attachedSource.startsWith('=')
-      ? attachedSource.slice(1)
-      : attachedSource;
-    parseOptionOccurrence(binding, definition, cursor, index, path, inheritedGlobals, `-${short}`, hasAttachedValue ? attached : undefined);
+    parseOptionOccurrence(
+      binding,
+      definition,
+      cursor,
+      index,
+      path,
+      inheritedGlobals,
+      `-${transition.short}`,
+      transition.value,
+    );
     return;
   }
 }

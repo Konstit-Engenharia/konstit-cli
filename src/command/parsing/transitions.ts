@@ -11,6 +11,7 @@ import {
   optionStateAfter,
   parseLongOptionToken,
   recognizeOptionValue,
+  recognizeShortOptions,
   recognizeWord,
   splitArgumentValue,
   type ArgvState,
@@ -74,8 +75,7 @@ export function acceptsOptionLookingPositional(scope: WordScope, argument: Argum
     const { name } = parseLongOptionToken(word);
     return !scope.args.some((arg) => argumentLongNames(arg).includes(name));
   }
-  const short = Array.from(word)[1];
-  return !scope.args.some((arg) => arg.short === short);
+  return recognizeShortOptions(word, scope.args).next().value?.kind === 'unknown';
 }
 
 /** An explicit child consumes its name. A default child must read the same word again. */

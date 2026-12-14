@@ -917,6 +917,10 @@ For value arguments and counters, `env` parses the variable content. For flags, 
 the variable exists. An empty value counts as present. Named arguments also accept `global`,
 `short`, `long`, `aliases`, and `deprecatedAliases`.
 
+Short flags and counters can share a token. The first option that accepts a value takes the rest of
+the token, with an optional leading `=`. For example, `-vvpsrc` and `-vvp=src` both increment the
+`-v` counter twice and pass `src` to `-p`.
+
 Terminal help lists an option's active long aliases. Aliases listed in `deprecatedAliases` are
 omitted from help and emit a warning when used.
 

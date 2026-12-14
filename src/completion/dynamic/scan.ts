@@ -23,7 +23,7 @@ import {
   argumentLongNames,
   matchSubcommand,
   parseLongOptionToken,
-  parseShortOptionCluster,
+  recognizeShortOptions,
   splitArgumentValue,
 } from '../../command/parsing/recognition.js';
 import {
@@ -327,15 +327,6 @@ function activeNamedArgument(
   );
 }
 
-function activeShortArgument(
-  state: ScanState,
-  short: string,
-): ArgumentDefinition | undefined {
-  return activeArguments(state).find(
-    (argument) => argument.kind !== 'positional' && argument.short === short,
-  );
-}
-
 function scanLongOption(state: ScanState, word: string): void {
   const { name, inlineValue } = parseLongOptionToken(word);
   const argument = activeNamedArgument(state, name);
@@ -351,19 +342,16 @@ function scanLongOption(state: ScanState, word: string): void {
 }
 
 function scanShortOptions(state: ScanState, word: string): void {
-  const cluster = parseShortOptionCluster(word);
-  for (const [index, short,] of cluster.entries()) {
-    const argument = activeShortArgument(state, short);
-    if (argument === undefined) {
+  for (const transition of recognizeShortOptions(word, activeArguments(state))) {
+    if (transition.kind === 'unknown') {
       return;
     }
-    if (argument.kind === 'flag' || argument.kind === 'count') {
+    const argument = transition.resolved;
+    if (transition.kind === 'switch') {
       storeSwitch(argument, state);
       continue;
     }
-
-    const source = cluster.slice(index + 1).join('');
-    startOption(state, argument, source === '' ? undefined : source.startsWith('=') ? source.slice(1) : source);
+    startOption(state, argument, transition.value);
     return;
   }
 }
@@ -549,21 +537,12 @@ export function findValueTarget(
   }
 
   if (currentWord.startsWith('-') && currentWord !== '-') {
-    const cluster = currentWord.slice(1);
-    for (let index = 0; index < cluster.length; index += 1) {
-      const short = cluster.charAt(index);
-      const argument = activeShortArgument(state, short);
-      if (argument === undefined) {
-        break;
+    for (const transition of recognizeShortOptions(currentWord, activeArguments(state))) {
+      if (transition.kind === 'value') {
+        const outputPrefix = currentWord.slice(0, transition.prefixEnd);
+        return valueTarget(transition.resolved, transition.value ?? '', outputPrefix);
       }
-      if (argument.kind !== 'option') {
-        continue;
-      }
-      const prefixEnd = cluster[index + 1] === '=' ? index + 3 : index + 2;
-      const outputPrefix = currentWord.slice(0, prefixEnd);
-      return valueTarget(argument, currentWord.slice(prefixEnd), outputPrefix);
     }
-    return undefined;
   }
 
   return undefined;

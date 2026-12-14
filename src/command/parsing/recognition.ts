@@ -83,8 +83,49 @@ export function parseLongOptionToken(token: string): LongOptionToken {
     : { name: token.slice(2, equalsIndex), inlineValue: token.slice(equalsIndex + 1) };
 }
 
-export function parseShortOptionCluster(token: string): readonly string[] {
-  return Array.from(token.slice(1));
+type ShortOptionBinding = ArgumentDefinition | { readonly argument: ArgumentDefinition; };
+
+function boundArgument(binding: ShortOptionBinding): ArgumentDefinition {
+  return 'argument' in binding ? binding.argument : binding;
+}
+
+type ShortOptionTransition<Resolved> =
+  | { readonly kind: 'unknown'; readonly short: string; }
+  | { readonly kind: 'switch'; readonly short: string; readonly resolved: Resolved; }
+  | {
+    readonly kind: 'value';
+    readonly short: string;
+    readonly resolved: Resolved;
+    readonly value: string | undefined;
+    readonly prefixEnd: number;
+  };
+
+/** Stop at the first unknown spelling or value option. Only the parser needs the owning scope of each binding. */
+export function* recognizeShortOptions<Resolved extends ShortOptionBinding>(
+  token: string,
+  bindings: readonly Resolved[],
+): Generator<ShortOptionTransition<Resolved>> {
+  let offset = 1;
+  for (const short of token.slice(1)) {
+    offset += short.length;
+    const resolved = bindings.find((binding) => boundArgument(binding).short === short);
+    if (resolved === undefined || boundArgument(resolved).kind === 'positional') {
+      yield { kind: 'unknown', short };
+      return;
+    }
+    if (boundArgument(resolved).kind === 'option') {
+      const prefixEnd = token[offset] === '=' ? offset + 1 : offset;
+      yield {
+        kind: 'value',
+        short,
+        resolved,
+        value: offset === token.length ? undefined : token.slice(prefixEnd),
+        prefixEnd,
+      };
+      return;
+    }
+    yield { kind: 'switch', short, resolved };
+  }
 }
 
 /** Checks whether a whole option token belongs to a command scope. */
@@ -97,13 +138,9 @@ export function hasOptionBinding(
     const { name } = parseLongOptionToken(token);
     return args.some((argument) => argumentLongNames(argument).includes(name));
   }
-  for (const short of parseShortOptionCluster(token)) {
-    const argument = args.find((candidate) => candidate.short === short);
-    if (argument === undefined) {
+  for (const transition of recognizeShortOptions(token, args)) {
+    if (transition.kind === 'unknown') {
       return false;
-    }
-    if (argument.kind === 'option') {
-      return true;
     }
   }
   return true;

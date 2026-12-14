@@ -215,6 +215,25 @@ const scannerRules: readonly ScannerRule[] = [
 ];
 
 describe('parser and completion scanner contract', () => {
+  test('[shared rule] a clustered option owns the suffix even when it starts with another short flag', async () => {
+    const cli = command('tool', {
+      args: [
+        count('verbose', { short: 'v' }),
+        option('mode', parsers.enum(['verbose', 'visual']), { short: 'm', requireEquals: true }),
+        positional('tail', parsers.string, { allowHyphenValues: true }),
+      ],
+    });
+    for (const prefix of ['-vvm', '-vvm=']) {
+      const result = await resolveDynamicCompletion(cli, [`${prefix}vi`]);
+      expect(result.candidates).toEqual([{ value: `${prefix}visual` }]);
+      expect(cli.parse([`${prefix}visual`])).toMatchObject({ value: { verbose: 2, mode: 'visual' } });
+    }
+    expect(cli.tryParse(['-vvm'])).toMatchObject({ error: { kind: ErrorKind.NoEquals } });
+    expect(cli.tryParse(['-vvm='])).toMatchObject({ error: { kind: ErrorKind.InvalidValue } });
+    expect(cli.tryParse(['-vz'])).toMatchObject({ error: { kind: ErrorKind.UnknownArgument } });
+    expect(cli.parse(['-zv'])).toMatchObject({ value: { tail: '-zv', verbose: 0 } });
+  });
+
   test('[intentional difference] completion keeps help as positional input when the parser displays help', async () => {
     const cli = command('tool', {
       args: [positional('files', parsers.string, { repeatable: true, complete: ({ rawValues }) => rawValues['files'] ?? [] })],
