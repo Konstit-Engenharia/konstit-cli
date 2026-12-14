@@ -46,6 +46,8 @@ function _objectTypes() {
   parsers.object({ secure: { parser: parsers.boolean, default: true, required: true } });
   // @ts-expect-error unknown descriptor keys are rejected
   parsers.object({ host: { parser: parsers.string, require: false } });
+  // @ts-expect-error aliases must be strings
+  parsers.object({ host: { parser: parsers.string, aliases: [1] } });
   // @ts-expect-error field names must be strings
   parsers.object({ [Symbol()]: parsers.string });
   // @ts-expect-error a parsed object is readonly
@@ -136,6 +138,72 @@ test('rejects invalid shapes, descriptors and ambiguous settings at construction
     expect(() => parsers.object({ id: parsers.integer }, options as never)).toThrow(TypeError);
   }
   expect(() => parsers.object({ x: parsers.string, X: parsers.integer }, { ignoreCase: true })).toThrow('Ambiguous object field');
+});
+
+test('resolves aliases to declared names across argv, environment, config and diagnostics', () => {
+  const parser = parsers.object(
+    {
+      host: { parser: parsers.string, aliases: ['h', 'address'] },
+      port: { parser: parsers.integer, aliases: ['p'], default: 80 },
+      label: { parser: parsers.string, aliases: ['l'], required: false },
+    },
+    { ignoreCase: true },
+  );
+  type _Fields = Expect<Equal<typeof parser, ValueParser<{ readonly host: string; readonly port: number; readonly label?: string; }>>>;
+  expect(parser.parse('H=web,L=public')).toEqual({ host: 'web', port: 80, label: 'public' });
+  const app = command('app', { args: [option('server', parser, { env: 'SERVER' })] });
+  expect(app.parse(['--server=ADDRESS=web,p=0'])).toMatchObject({ value: { server: { host: 'web', port: 0 } } });
+  expect(app.parse([], { env: { SERVER: 'h=api' } })).toMatchObject({ value: { server: { host: 'api', port: 80 } } });
+  const config = { values: { server: 'address=api,P=443' } };
+  expect(validateConfig(app, config).valid).toBe(true);
+  expect(app.parse([], { config, env: {} })).toMatchObject({ value: { server: { host: 'api', port: 443 } } });
+  for (const raw of ['host=x,h=y', 'H=x,HOST=y', 'address=x,h=y']) {
+    expect(() => parser.parse(raw)).toThrow('duplicate object field (host)');
+    expect(validateConfig(app, { values: { server: raw } }).valid).toBe(false);
+  }
+  expect(app.tryParse(['--server=h=x,P=bad'])).toMatchObject({ error: { valuePath: ['port'] } });
+});
+
+test('rejects invalid field metadata and ambiguous aliases under the configured matching policy', () => {
+  for (const aliases of [null, 'h', [1], [''], ['a,b'], ['a=b'], ['bad\nname'], Array(1)]) {
+    expect(() => parsers.object({ host: { parser: parsers.string, aliases: aliases as never } })).toThrow(TypeError);
+  }
+  const field = (...aliases: string[]) => ({ parser: parsers.string, aliases });
+  for (const shape of [
+    { host: field('host') },
+    { host: field('h', 'h') },
+    { host: field('port'), port: parsers.integer },
+    { host: parsers.string, port: field('host') },
+    { host: field('x'), port: field('X') },
+  ]) {
+    expect(() => parsers.object(shape, { ignoreCase: true })).toThrow('Ambiguous object field');
+  }
+  const parser = parsers.object({ host: field('x'), port: field('X') });
+  expect(parser.parse('x=web,X=80')).toEqual({ host: 'web', port: '80' });
+  expect(() => parsers.object({ host: field('x=>y') }, { keyValueSeparator: '=>' })).toThrow('Invalid object field');
+});
+
+test('completes canonical fields once and preserves aliases through nested values', async () => {
+  const aliases = ['m'];
+  const mode = {
+    parser: parsers.enum([{ value: 'prod', describe: 'Production' }, 'dev']),
+    aliases,
+  };
+  const settings = parsers.object({ mode, enabled: parsers.boolean }, { ignoreCase: true, separator: ';', keyValueSeparator: '=>' });
+  const parser = parsers.object({ settings: { parser: settings, aliases: ['cfg'] } });
+  aliases[0] = 'changed';
+  const app = command('app', { args: [option('input', parser), option('secret', parser, { sensitive: true })] });
+  const complete = async (input: string) => (await resolveDynamicCompletion(app, ['--input=' + input])).candidates;
+  expect(await complete('')).toEqual([{ value: '--input=settings=' }]);
+  expect(await complete('cfg=enabled=>true;M')).toEqual([{ value: '--input=cfg=enabled=>true;mode=>' }]);
+  expect(await complete('cfg=M=>p')).toEqual([{ value: '--input=cfg=M=>prod', description: 'Production' }]);
+  expect(await complete('cfg=m=>prod;')).toEqual([{ value: '--input=cfg=m=>prod;enabled=>' }]);
+  expect(await complete('cfg=mode=>prod;m=>')).toEqual([]);
+  expect(await complete('cfg=changed=>')).toEqual([]);
+  expect(await complete('cfg=m=>prod;enabled=>true,')).toEqual([]);
+  expect(parser.parse('cfg=m=>prod;enabled=>true')).toEqual({ settings: { mode: 'prod', enabled: true } });
+  expect(app.tryParse(['--input=cfg=M=>bad;enabled=>true'])).toMatchObject({ error: { valuePath: ['settings', 'mode'] } });
+  expect((await resolveDynamicCompletion(app, ['--secret=cfg='])).candidates).toEqual([]);
 });
 
 test('reports field names, structural positions and repeatable occurrences', () => {

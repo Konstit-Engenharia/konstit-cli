@@ -63,7 +63,7 @@ function suggestObject(schema: ObjectSchema, input: string, filter: boolean): Pa
   const split = current.indexOf(keyValueSeparator);
   if (split === -1) {
     const prefix = input.slice(0, input.length - current.length);
-    const available = [...schema.fields.values()]
+    const available = schema.fields
       .filter((member) => !supplied.has(member))
       .map(({ name }) => ({ value: name + keyValueSeparator }));
     return {

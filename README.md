@@ -1329,14 +1329,14 @@ contains the fields in any order. For a variable set of keys sharing one value p
 
 ```ts
 const server = parsers.object({
-  host: parsers.string,
+  host: { parser: parsers.string, aliases: ['h', 'address'] },
   port: { parser: parsers.range(1, 65535, { integer: true }), default: 8080 },
-  secure: { parser: parsers.boolean, default: false },
+  secure: { parser: parsers.boolean, aliases: ['tls'], default: false },
   name: { parser: parsers.string, required: false },
 });
 
 server.parse('host=api'); // { host: 'api', port: 8080, secure: false }
-server.parse('secure=yes,port=443,host=web'); // { host: 'web', port: 443, secure: true }
+server.parse('tls=yes,port=443,h=web'); // { host: 'web', port: 443, secure: true }
 
 const deploy = command('deploy', {
   args: [option('server', server, { repeatable: true, uniqueBy: (item) => item.host })],
@@ -1355,14 +1355,19 @@ false` to omit an absent property or `default` to supply a value. TypeScript che
 against the parser's output type. The parser uses that value directly without converting it again. A
 default cannot be `undefined` or combined with `required: true`.
 
+Use `aliases` for alternative input names. An alias satisfies the same required field as its
+declared name. Parsed objects, inferred types and diagnostic paths use the declared name. For
+example, `host=api,h=web` fails with a duplicate field at `['host']`. Aliases also work in
+environment and configuration values.
+
 An empty token supplies no fields, so it succeeds when every field is optional or defaulted. An
 explicit `name=` passes an empty string to that field's parser. Spaces and additional equals signs
 in a value are preserved. Unknown fields, duplicate names and empty entries are errors.
 
 `ObjectParserOptions` supports `separator` (default `,`), `keyValueSeparator` (default `=`) and
-`ignoreCase` (default `false`). Case-insensitive matching applies to names only and preserves each
-declared spelling in the result. Declare at least one field. Names must be non-empty, unique under
-the matching policy and free of control characters and both separators.
+`ignoreCase` (default `false`). Case-insensitive matching applies to field names and aliases. Each
+value parser controls its own case matching. Declare at least one field. All names and aliases must
+be non-empty, unique under the matching policy and free of control characters and both separators.
 
 Choose distinct, non-empty separators for nested values. The outer parser splits its fields first.
 
@@ -1852,10 +1857,11 @@ Records suggest unused keys and complete the current value after the key-value s
 `--limits=web=4,api=a` suggests `--limits=web=4,api=auto`. Key suggestions account for declared enum
 aliases and case matching. Custom key transformations run only during parsing.
 
-Objects suggest unused names with the key-value separator attached. In the
-[server example](#objects), `--server=host=api,s` suggests `--server=host=api,secure=`. After
-`secure=`, the boolean parser suggests `true` and `false`. Nested values use the active field's own
-parser, including descriptions, visibility and file or directory hints.
+Objects suggest each unused field once, using its declared name and the key-value separator. In the
+[server example](#objects), `--server=h=api,s` suggests `--server=h=api,secure=`. Completing
+`--server=h=api,tls=t` preserves both aliases and suggests `--server=h=api,tls=true`. After the
+key-value separator, the active value parser supplies its own descriptions, visibility and file or
+directory hints.
 
 `map` and `refine` preserve component completion unless you supply explicit whole-value
 `completions`. An argument's `complete` callback takes precedence and receives the full value after

@@ -15,13 +15,17 @@ export interface ObjectParserOptions {
   readonly separator?: string;
   /** Literal separator between each name and its value. Defaults to "=". */
   readonly keyValueSeparator?: string;
-  /** Match field names case-insensitively while preserving their declared spelling. */
+  /** Match field names and aliases case-insensitively while preserving the declared field names. */
   readonly ignoreCase?: boolean;
 }
 
 /** A field descriptor. Defaults are already parsed values. */
 export type ObjectField<Value> =
-  & { readonly parser: ValueParser<Value>; }
+  & {
+    readonly parser: ValueParser<Value>;
+    /** Alternative input names for the same field. */
+    readonly aliases?: readonly string[];
+  }
   & (
     | { readonly required?: boolean; readonly default?: never; }
     | { readonly required?: false; readonly default: Exclude<Value, undefined>; }
@@ -49,6 +53,7 @@ type ParsedObject<S extends Shape> = { [K in keyof ParsedFields<S>]: ParsedField
 
 interface Member {
   readonly name: string;
+  readonly aliases: readonly string[];
   readonly parser: ValueParser<unknown>;
   readonly required: boolean;
   readonly fallback: unknown;
@@ -56,20 +61,24 @@ interface Member {
 
 export interface ObjectSchema extends Required<ObjectParserOptions> {
   readonly kind: 'object';
-  readonly fields: ReadonlyMap<string, Member>;
+  readonly fields: readonly Member[];
+  readonly lookup: ReadonlyMap<string, Member>;
 }
 
 function memberFor(name: string, field: Field): Member {
   if (field === null || typeof field !== 'object' || !('parser' in field)) {
     validateValueParser(field);
-    return { name, parser: field, required: true, fallback: undefined };
+    return { name, aliases: [], parser: field, required: true, fallback: undefined };
   }
-  const unsupported = Object.keys(field).find((key) => !['parser', 'required', 'default'].includes(key));
+  const unsupported = Object.keys(field).find((key) => !['parser', 'required', 'default', 'aliases'].includes(key));
   if (unsupported !== undefined) {
     throw new TypeError(`Unknown option '${unsupported}' for object field '${name}'`);
   }
-  const { parser, required } = field;
+  const { parser, required, aliases = [] } = field;
   validateValueParser(parser);
+  if (!Array.isArray(aliases)) {
+    throw new TypeError(`Object field '${name}' aliases must be an array of strings`);
+  }
   if (required !== undefined && typeof required !== 'boolean') {
     throw new TypeError(`Object field '${name}' requires a boolean 'required' option`);
   }
@@ -77,18 +86,24 @@ function memberFor(name: string, field: Field): Member {
   if (hasDefault && (required === true || field.default === undefined)) {
     throw new TypeError(`Object field '${name}' cannot have an undefined default or combine a default with required: true`);
   }
-  return { name, parser, required: required ?? !hasDefault, fallback: hasDefault ? field.default : undefined };
+  return {
+    name,
+    aliases: [...aliases],
+    parser,
+    required: required ?? !hasDefault,
+    fallback: hasDefault ? field.default : undefined,
+  };
 }
 
 export function objectMember(schema: ObjectSchema, name: string): Member | undefined {
-  return schema.fields.get(schema.ignoreCase ? name.toLowerCase() : name);
+  return schema.lookup.get(schema.ignoreCase ? name.toLowerCase() : name);
 }
 
 // Completion validates the finished field names without running any value parsers.
 export function scanObject(schema: ObjectSchema, input: string, partial: boolean) {
   const { fields, separator, keyValueSeparator } = schema;
   // An extra entry must be unknown or duplicated, so splitting can stop there.
-  const entries = input === '' ? [] : input.split(separator, fields.size + 1);
+  const entries = input === '' ? [] : input.split(separator, fields.length + 1);
   const current = partial ? entries.pop() ?? '' : '';
   const supplied = new Map<Member, string>();
   for (const entry of entries) {
@@ -127,24 +142,28 @@ export function objectParser<const S extends Shape>(
   ) {
     throw new TypeError('An object parser requires a non-empty shape with string field names');
   }
-  const fields = new Map<string, Member>();
-  for (const [name, field,] of Object.entries(shape)) {
-    if (!name || /\p{Cc}/u.test(name) || name.includes(separator) || name.includes(keyValueSeparator)) {
-      throw new TypeError(`Invalid object field name ${JSON.stringify(name)}`);
+  const fields = Object.entries(shape).map(([name, field,]) => memberFor(name, field));
+  // Every spelling shares one member for duplicate detection and completion.
+  const lookup = new Map<string, Member>();
+  for (const member of fields) {
+    for (const name of [member.name, ...member.aliases]) {
+      if (typeof name !== 'string' || !name || /\p{Cc}/u.test(name) || name.includes(separator) || name.includes(keyValueSeparator)) {
+        throw new TypeError(`Invalid object field name or alias for ${JSON.stringify(member.name)}`);
+      }
+      const key = ignoreCase ? name.toLowerCase() : name;
+      if (lookup.has(key)) {
+        throw new TypeError(`Ambiguous object field name or alias '${name}'`);
+      }
+      lookup.set(key, member);
     }
-    const key = ignoreCase ? name.toLowerCase() : name;
-    if (fields.has(key)) {
-      throw new TypeError(`Ambiguous object field '${name}'`);
-    }
-    fields.set(key, memberFor(name, field));
   }
-  const schema: ObjectSchema = { kind: 'object', separator, keyValueSeparator, ignoreCase, fields };
+  const schema: ObjectSchema = { kind: 'object', separator, keyValueSeparator, ignoreCase, fields, lookup };
   return createValueParser(
     'object',
     (input) => {
       const { supplied } = scanObject(schema, input, false);
       const output: Record<string, unknown> = Object.create(null);
-      for (const member of fields.values()) {
+      for (const member of fields) {
         const raw = supplied.get(member);
         if (raw !== undefined) {
           output[member.name] = parsePart(member.parser, raw, member.name);
