@@ -1,4 +1,4 @@
-export { type DynamicCompletionRequestOptions, runDynamicCompletionRequest } from './dynamic/request.js';
+export { runDynamicCompletionRequest, type DynamicCompletionRequestOptions } from './dynamic/request.js';
 export { resolveDynamicCompletion } from './dynamic/resolve.js';
 export type {
   DynamicCompletionCandidate,

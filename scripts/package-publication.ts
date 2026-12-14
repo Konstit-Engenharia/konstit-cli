@@ -118,12 +118,11 @@ if (import.meta.main) {
   if (typeof name !== 'string' || typeof version !== 'string' || tag.replace(/^v/, '') !== version) {
     throw new Error('Release tag and package manifest must identify the same version');
   }
-  const { asset, registry } = await inspectPublication(tag, {
-    name,
-    version,
-    filename: basename(tarball),
-    bytes: new Uint8Array(await Bun.file(tarball).arrayBuffer()),
-  }, { github, fetch });
+  const { asset, registry } = await inspectPublication(
+    tag,
+    { name, version, filename: basename(tarball), bytes: new Uint8Array(await Bun.file(tarball).arrayBuffer()) },
+    { github, fetch },
+  );
   await appendFile(output, `asset=${asset}\nregistry=${registry}\n`);
   console.log(`GitHub release asset ${asset}. npm version ${registry}.`);
 }

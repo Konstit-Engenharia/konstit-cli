@@ -241,17 +241,20 @@ describe('modular command coverage', () => {
 
   test('rejects named trailing arguments created through a widened option proxy', () => {
     let descriptorReads = 0;
-    const widened = new Proxy({ trailingVarArg: true }, {
-      getOwnPropertyDescriptor(target, property) {
-        if (property === 'trailingVarArg') {
-          descriptorReads += 1;
-          if (descriptorReads === 3) {
-            return undefined;
+    const widened = new Proxy(
+      { trailingVarArg: true },
+      {
+        getOwnPropertyDescriptor(target, property) {
+          if (property === 'trailingVarArg') {
+            descriptorReads += 1;
+            if (descriptorReads === 3) {
+              return undefined;
+            }
           }
-        }
-        return Reflect.getOwnPropertyDescriptor(target, property);
+          return Reflect.getOwnPropertyDescriptor(target, property);
+        },
       },
-    });
+    );
     const trailing = option('trailing', parsers.string, widened as never);
     expect(() => command('tool', { args: [trailing] }))
       .toThrow('Named argument \'trailing\' cannot be trailing');

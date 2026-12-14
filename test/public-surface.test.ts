@@ -2,19 +2,6 @@ import {
   expect,
   test,
 } from 'bun:test';
-import {
-  colorFlag,
-  command,
-  count,
-  flag,
-  option,
-  parsers,
-  positional,
-  type CommandGroupOptions,
-  type Infer,
-  type KeyValuePair,
-  type ValueParser,
-} from '../src';
 import type {
   // @ts-expect-error internal shape types are not part of the application API
   AnyArgument,
@@ -36,6 +23,19 @@ import type {
   GroupOptions,
   // @ts-expect-error custom parsers are created through parsers.custom
   valueParser,
+} from '../src';
+import {
+  colorFlag,
+  command,
+  count,
+  flag,
+  option,
+  parsers,
+  positional,
+  type CommandGroupOptions,
+  type Infer,
+  type KeyValuePair,
+  type ValueParser,
 } from '../src';
 import {
   getCommandDefinition,

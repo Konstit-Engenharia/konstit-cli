@@ -2,9 +2,8 @@
 
 A declarative, type-safe command-line parser for Bun.
 
-The command and argument factories infer the successful parse type from one
-static schema. This is an independent TypeScript implementation inspired by
-clap. It is not a source port.
+The command and argument factories infer the successful parse type from one static schema. This is
+an independent TypeScript implementation inspired by clap. It is not a source port.
 
 ## Type safety
 
@@ -88,9 +87,8 @@ type Args = Infer<typeof serve>;
 process.exitCode = await serve.run();
 ```
 
-Tuple order is preserved. A command schema is complete when `command()`
-returns. Add all arguments, subcommands, relations, and the handler in its
-options object.
+Tuple order is preserved. A command schema is complete when `command()` returns. Add all arguments,
+subcommands, relations, and the handler in its options object.
 
 ## Command configuration
 
@@ -146,15 +144,13 @@ options object.
 | `setup`, `cleanup`            | Optional lifecycle hooks for commands on the selected path.             |
 | `enableJsonFlag`              | Add `--json` to serialize a structured handler result.                  |
 
-Each field is optional. Duplicate primary argument and subcommand names are
-checked from literal tuples. Alias collisions, invalid layouts, and widened
-configuration are checked at runtime.
+Each field is optional. Duplicate primary argument and subcommand names are checked from literal
+tuples. Alias collisions, invalid layouts, and widened configuration are checked at runtime.
 
 ## Parsing and running
 
-`parse(argv)` parses an explicit array. It returns a parsed value or a
-successful help/version display request. It throws `CliError` only for an
-expected CLI failure.
+`parse(argv)` parses an explicit array. It returns a parsed value or a successful help/version
+display request. It throws `CliError` only for an expected CLI failure.
 
 ```ts
 const outcome = serve.parse(['--port', '8080', '.']);
@@ -166,33 +162,30 @@ if (outcome.type === 'value') {
 }
 ```
 
-`tryParse(argv)` returns `{ ok: false, type: 'error', error }` for expected CLI
-failures. Unexpected programming errors still throw.
+`tryParse(argv)` returns `{ ok: false, type: 'error', error }` for expected CLI failures. Unexpected
+programming errors still throw.
 
 ### Argument files
 
-Pass `argumentFiles: true` to `parse()`, `tryParse()`, `run()`, or `invoke()` to
-expand `@path` tokens in place. A CLI that calls
-`await cli.run({ argumentFiles: true })` accepts `tool @args.txt`.
-Each line of the UTF-8 file supplies one argument. Spaces, quotes, and empty
-lines are literal. Use `@@` to pass a literal leading `@`.
+Pass `argumentFiles: true` to `parse()`, `tryParse()`, `run()`, or `invoke()` to expand `@path`
+tokens in place. A CLI that calls `await cli.run({ argumentFiles: true })` accepts `tool @args.txt`.
+Each line of the UTF-8 file supplies one argument. Spaces, quotes, and empty lines are literal. Use
+`@@` to pass a literal leading `@`.
 
-Paths on argv are relative to the working directory. Nested references are
-relative to the including file and may be nested up to 32 levels. Expansion
-happens before parsing, including for tokens after `--`. A diagnostic for a
-token from a file identifies its file and line. Its `tokenIndex` points to the
-original `@path` token on argv.
+Paths on argv are relative to the working directory. Nested references are relative to the including
+file and may be nested up to 32 levels. Expansion happens before parsing, including for tokens after
+`--`. A diagnostic for a token from a file identifies its file and line. Its `tokenIndex` points to
+the original `@path` token on argv.
 
-Dynamic shell completion expands file references before the word being
-completed. Pass `argumentFiles: true` to `resolveDynamicCompletion()` for the
-same behavior when calling it directly.
+Dynamic shell completion expands file references before the word being completed. Pass
+`argumentFiles: true` to `resolveDynamicCompletion()` for the same behavior when calling it
+directly.
 
 ### Running commands
 
-`run()` reads `Bun.argv.slice(2)`, writes displays and parse failures, invokes
-the deepest selected handler, and returns an exit code. Pass an explicit array
-to `run(argv)` for tests or embedding. Pass `run({ color: true })` or
-`run({ color: false })` to control styling.
+`run()` reads `Bun.argv.slice(2)`, writes displays and parse failures, invokes the deepest selected
+handler, and returns an exit code. Pass an explicit array to `run(argv)` for tests or embedding.
+Pass `run({ color: true })` or `run({ color: false })` to control styling.
 
 Set `parseErrorExitCode` to choose the status returned for parse failures:
 
@@ -200,18 +193,16 @@ Set `parseErrorExitCode` to choose the status returned for parse failures:
 process.exitCode = await serve.run({ parseErrorExitCode: 1 });
 ```
 
-The option accepts integers from `1` to `255` and defaults to the error's
-`exitCode` (`2`). Handler exit codes, including `2`, pass through unchanged;
-help, version, and completion return `0`. Handler exceptions still propagate.
-The original `CliError` is unchanged.
+The option accepts integers from `1` to `255` and defaults to the error's `exitCode` (`2`). Handler
+exit codes, including `2`, pass through unchanged; help, version, and completion return `0`. Handler
+exceptions still propagate. The original `CliError` is unchanged.
 
-`run()` parses each normal invocation once and handles shell completion
-requests before normal argument validation. Together with
-`argsConflictWithSubcommands: true`, this supports a single command tree for
-root operations and maintenance subcommands.
+`run()` parses each normal invocation once and handles shell completion requests before normal
+argument validation. Together with `argsConflictWithSubcommands: true`, this supports a single
+command tree for root operations and maintenance subcommands.
 
-To inspect a parse result before dispatch, pass the result from the same
-command's `parse()` or `tryParse()` to `runParsed()`:
+To inspect a parse result before dispatch, pass the result from the same command's `parse()` or
+`tryParse()` to `runParsed()`:
 
 ```ts
 const result = serve.tryParse(['--port', '8080', '.']);
@@ -221,19 +212,17 @@ if (result.type === 'value') {
 process.exitCode = await serve.runParsed(result, { parseErrorExitCode: 1 });
 ```
 
-`runParsed()` runs the deepest selected handler or writes the stored help,
-version, or error output. It reuses parsed values and inherited globals without
-parsing or applying environment fallbacks again. Its `RunParsedOptions` accepts
-`stdin`, `stdout`, `stderr`, `output`, `lsColors`, `color`, `signal`,
-`diagnostics`, `onWarning`, `formatParseError`, and `parseErrorExitCode`. The `color` option
-controls output styling while preserving resolved argument values. Use `run()`
-for executable entry points that detect shell completion requests.
+`runParsed()` runs the deepest selected handler or writes the stored help, version, or error output.
+It reuses parsed values and inherited globals without parsing or applying environment fallbacks
+again. Its `RunParsedOptions` accepts `stdin`, `stdout`, `stderr`, `output`, `lsColors`, `color`,
+`signal`, `diagnostics`, `onWarning`, `formatParseError`, and `parseErrorExitCode`. The `color`
+option controls output styling while preserving resolved argument values. Use `run()` for executable
+entry points that detect shell completion requests.
 
-Use `formatParseError` on either method to render a text diagnostic. The
-runner awaits one write to `stderr` with one final newline and returns the
-usual parse status. The callback receives the redacted `CliError` for sensitive
-arguments and environment or configuration values. JSON diagnostics and
-handler failures bypass the callback.
+Use `formatParseError` on either method to render a text diagnostic. The runner awaits one write to
+`stderr` with one final newline and returns the usual parse status. The callback receives the
+redacted `CliError` for sensitive arguments and environment or configuration values. JSON
+diagnostics and handler failures bypass the callback.
 
 ```ts
 process.exitCode = await serve.run({
@@ -242,18 +231,16 @@ process.exitCode = await serve.run({
 });
 ```
 
-Each command path that can be selected by `run()` needs a handler. Set
-`subcommandRequired: true` when only subcommands are runnable.
+Each command path that can be selected by `run()` needs a handler. Set `subcommandRequired: true`
+when only subcommands are runnable.
 
 ### Lifecycle hooks
 
-`setup` hooks run from the root to the selected command, then the selected
-handler runs. Cleanup hooks run in reverse order, including after a handler
-failure. If a setup hook fails, the runner cleans up scopes it already entered.
-Hooks run only when executing a successfully parsed command.
+`setup` hooks run from the root to the selected command, then the selected handler runs. Cleanup
+hooks run in reverse order, including after a handler failure. If a setup hook fails, the runner
+cleans up scopes it already entered. Hooks run only when executing a successfully parsed command.
 
-Use `hookToken<T>()` with `provide()` and `get()` to share typed values within
-one invocation.
+Use `hookToken<T>()` with `provide()` and `get()` to share typed values within one invocation.
 
 ```ts
 import {
@@ -274,12 +261,11 @@ const cli = command('tool', {
 
 ### JSON command results
 
-Set `enableJsonFlag: true` on the command that accepts `--json`. When the flag
-is supplied, the runner suppresses writes made through `context.stdout` and
-the stdout methods of `context.output`, then writes the structured object or
-array returned by the handler as one JSON document. Writes to stderr continue.
-A numeric return value remains an exit code, and a handler that returns no
-value exits successfully with no payload.
+Set `enableJsonFlag: true` on the command that accepts `--json`. When the flag is supplied, the
+runner suppresses writes made through `context.stdout` and the stdout methods of `context.output`,
+then writes the structured object or array returned by the handler as one JSON document. Writes to
+stderr continue. A numeric return value remains an exit code, and a handler that returns no value
+exits successfully with no payload.
 
 ```ts
 const status = command('status', {
@@ -291,17 +277,16 @@ const status = command('status', {
 });
 ```
 
-`status` prints `Ready`, and `status --json` prints `{"ready":true}`. Declare
-the flag on each subcommand that should accept it after the subcommand name.
+`status` prints `Ready`, and `status --json` prints `{"ready":true}`. Declare the flag on each
+subcommand that should accept it after the subcommand name.
 
 ### Interactive option prompts
 
-Declare `prompt: true` or a prompt message on a scalar option. Enable terminal
-prompts with `run({ interactive: true })`. They use terminal input and stderr.
-For tests and embedded invocations, pass a `prompt` callback to `run()` or
-`invoke()`. The callback receives the argument name, command path, message,
-and sensitivity. Supply this callback for sensitive values so the caller can
-use a private input method.
+Declare `prompt: true` or a prompt message on a scalar option. Enable terminal prompts with `run({
+interactive: true })`. They use terminal input and stderr. For tests and embedded invocations, pass
+a `prompt` callback to `run()` or `invoke()`. The callback receives the argument name, command path,
+message, and sensitivity. Supply this callback for sensitive values so the caller can use a private
+input method.
 
 ```ts
 const login = command('login', {
@@ -314,29 +299,27 @@ const login = command('login', {
 await login.run({ interactive: true });
 ```
 
-Prompt answers use the configured parser and validation rules.
-`getValueSource()` returns `'prompt'` for a value supplied by a prompt.
+Prompt answers use the configured parser and validation rules. `getValueSource()` returns `'prompt'`
+for a value supplied by a prompt.
 
 ### Handler input and output
 
-Set `camelCaseArgs: true` on a command to convert snake_case and kebab-case
-argument names in its handler. For example, an argument declared as `max-value`
-or `max_value` is available as `args.maxValue`, with the inferred TypeScript
-type. CLI spellings, config keys, validation, and parse results use their usual
-names. Each subcommand controls the option for its own handler. A command
-definition that maps more than one argument to the same handler key throws.
-`getValueSource()` and `getConfigValueFile()` accept the handler's converted
-keys or the original argument declaration.
+Set `camelCaseArgs: true` on a command to convert snake_case and kebab-case argument names in its
+handler. For example, an argument declared as `max-value` or `max_value` is available as
+`args.maxValue`, with the inferred TypeScript type. CLI spellings, config keys, validation, and
+parse results use their usual names. Each subcommand controls the option for its own handler. A
+command definition that maps more than one argument to the same handler key throws.
+`getValueSource()` and `getConfigValueFile()` accept the handler's converted keys or the original
+argument declaration.
 
-Use `InferHandlerArgs<typeof serve>` for an external handler's argument
-parameter. It follows the selected command's casing and direct invocation
-requirements. Nested values keep their own keys. `Infer<typeof serve>` still
-describes the parse result, including possible subcommand selections.
-If `camelCaseArgs` can be either true or absent, narrow the two possible
-handler shapes with a key check such as `'maxValue' in args`.
+Use `InferHandlerArgs<typeof serve>` for an external handler's argument parameter. It follows the
+selected command's casing and direct invocation requirements. Nested values keep their own keys.
+`Infer<typeof serve>` still describes the parse result, including possible subcommand selections. If
+`camelCaseArgs` can be either true or absent, narrow the two possible handler shapes with a key
+check such as `'maxValue' in args`.
 
-When the function signature refers to the command being initialized, give
-the forwarding callback an explicit return type to avoid circular inference.
+When the function signature refers to the command being initialized, give the forwarding callback an
+explicit return type to avoid circular inference.
 
 ```ts
 const scan = command('scan', {
@@ -350,9 +333,9 @@ function runScan(args: InferHandlerArgs<typeof scan>): void {
 }
 ```
 
-Handlers can read `context.stdin` as a `ReadableStream<Uint8Array>`. It uses
-process stdin by default. Pass a byte stream in `stdin` to either `run()` or
-`runParsed()` to supply input for that invocation.
+Handlers can read `context.stdin` as a `ReadableStream<Uint8Array>`. It uses process stdin by
+default. Pass a byte stream in `stdin` to either `run()` or `runParsed()` to supply input for that
+invocation.
 
 ```ts
 const echo = command('echo', {
@@ -364,12 +347,11 @@ const echo = command('echo', {
 await echo.run({ argv: [], stdin: new Blob(['hello\n']).stream() });
 ```
 
-Handlers receive `context.signal`. Pass an `AbortSignal` to `run()` or
-`runParsed()` to control cancellation for that invocation. A handler can pass
-the signal to APIs such as `fetch()` or check it with `signal.throwIfAborted()`.
-The handler decides how to respond to cancellation, including when the signal
-is already aborted on entry. Without a supplied signal, the handler receives
-a fresh, un-aborted signal.
+Handlers receive `context.signal`. Pass an `AbortSignal` to `run()` or `runParsed()` to control
+cancellation for that invocation. A handler can pass the signal to APIs such as `fetch()` or check
+it with `signal.throwIfAborted()`. The handler decides how to respond to cancellation, including
+when the signal is already aborted on entry. Without a supplied signal, the handler receives a
+fresh, un-aborted signal.
 
 ```ts
 const controller = new AbortController();
@@ -378,25 +360,22 @@ controller.abort();
 const exitCode = await running;
 ```
 
-Handlers can `await context.stdout(chunk)` and `await context.stderr(chunk)`.
-Both methods return `Promise<void>` and write the exact string, including
-trailing whitespace. Supply a newline when writing a line. Pass `stdout` and
-`stderr` callbacks to either runner to capture or redirect those same chunks.
-An `OutputWriter` can return synchronously or return a promise, including a
-promise for a byte count. Await each write before producing the next chunk
-when streaming output.
+Handlers can `await context.stdout(chunk)` and `await context.stderr(chunk)`. Both methods return
+`Promise<void>` and write the exact string, including trailing whitespace. Supply a newline when
+writing a line. Pass `stdout` and `stderr` callbacks to either runner to capture or redirect those
+same chunks. An `OutputWriter` can return synchronously or return a promise, including a promise for
+a byte count. Await each write before producing the next chunk when streaming output.
 
-`run()` and `runParsed()` finish their own writes before returning an exit
-code. Deprecation warnings finish in order before a handler runs or a parse
-error is printed. `run()` also waits for dynamic completion output. A writer
-that throws or rejects propagates its error to the awaiting caller.
+`run()` and `runParsed()` finish their own writes before returning an exit code. Deprecation
+warnings finish in order before a handler runs or a parse error is printed. `run()` also waits for
+dynamic completion output. A writer that throws or rejects propagates its error to the awaiting
+caller.
 
-Throw `CommandFailure` from a handler to report an expected execution failure.
-`run()` and `runParsed()` write its message to the configured `stderr` sink,
-add a newline when needed, and return its exit code. `invoke()` captures the
-message in `stderr` and `writes`. The exit code defaults to `1` and must be an
-integer from `1` to `255`. A third argument such as `{ cause: error }`
-preserves the original failure without including it in text or JSON diagnostics.
+Throw `CommandFailure` from a handler to report an expected execution failure. `run()` and
+`runParsed()` write its message to the configured `stderr` sink, add a newline when needed, and
+return its exit code. `invoke()` captures the message in `stderr` and `writes`. The exit code
+defaults to `1` and must be an integer from `1` to `255`. A third argument such as `{ cause: error
+}` preserves the original failure without including it in text or JSON diagnostics.
 
 ```ts
 import { CommandFailure } from '@konstit/cli';
@@ -421,12 +400,11 @@ const importer = command('import', {
 });
 ```
 
-The `output` methods format their arguments with `node:util`'s `format`, write
-synchronously, return `void`, and append one newline. `log`, `debug`, and `info`
-use stdout. `warn` and `error` use stderr. Defaults write directly to the
-standard stream, completing partial writes before returning. Write failures
-throw during the call. `error` uses red (`#dc2626`) when color is enabled.
-The other methods write plain text.
+The `output` methods format their arguments with `node:util`'s `format`, write synchronously, return
+`void`, and append one newline. `log`, `debug`, and `info` use stdout. `warn` and `error` use
+stderr. Defaults write directly to the standard stream, completing partial writes before returning.
+Write failures throw during the call. `error` uses red (`#dc2626`) when color is enabled. The other
+methods write plain text.
 
 Use the runner's `output` option to configure synchronous output sinks.
 
@@ -441,77 +419,66 @@ await importer.run({
 });
 ```
 
-`SyncOutputWriter` accepts a return value of `void` or `number`. The runner's
-separate awaitable `stdout` and `stderr` callbacks handle help, version, parse
-errors, deprecation warnings, and completion. Await a raw write before a
-subsequent `output` call when their order matters.
+`SyncOutputWriter` accepts a return value of `void` or `number`. The runner's separate awaitable
+`stdout` and `stderr` callbacks handle help, version, parse errors, deprecation warnings, and
+completion. Await a raw write before a subsequent `output` call when their order matters.
 
-`style(text, options)` formats a string without writing it. `StyleOptions`
-accepts CSS `color` and `background`, boolean `bold`, `dim`, `italic`,
-`underline`, and `inverse`, and `stream: 'stdout' | 'stderr'` (default stdout).
-Nested calls restore the enclosing style after inner segments, and styles close
-around line endings. Invalid CSS colors throw even when styling is disabled;
-otherwise disabled styling returns the input verbatim.
+`style(text, options)` formats a string without writing it. `StyleOptions` accepts CSS `color` and
+`background`, boolean `bold`, `dim`, `italic`, `underline`, and `inverse`, and `stream: 'stdout' |
+'stderr'` (default stdout). Nested calls restore the enclosing style after inner segments, and
+styles close around line endings. Invalid CSS colors throw even when styling is disabled; otherwise
+disabled styling returns the input verbatim.
 
-Color precedence is `NO_COLOR`, an explicit parsed color mode, the runner's
-`color` option, then the destination's TTY status and `TERM`. Injected writers
-default to plain output. Raw styling uses the selected awaitable writer's
-policy. `output.error()` detects color against its synchronous stderr sink.
-Forced color uses truecolor; automatic styling uses the destination's color
-depth. `runParsed()` retains explicit color switches from the stored result
-and resolves automatic styling against the execution's destinations.
+Color precedence is `NO_COLOR`, an explicit parsed color mode, the runner's `color` option, then the
+destination's TTY status and `TERM`. Injected writers default to plain output. Raw styling uses the
+selected awaitable writer's policy. `output.error()` detects color against its synchronous stderr
+sink. Forced color uses truecolor; automatic styling uses the destination's color depth.
+`runParsed()` retains explicit color switches from the stored result and resolves automatic styling
+against the execution's destinations.
 
-`style.link(url, options?)` formats an absolute URL as a clickable link in
-terminals that support OSC 8. Pass a URL string or a `URL` object. The visible
-text defaults to the URL. Set `label` to show different text and `stream` to
-use stderr's styling settings. When styling is disabled, `link()` returns
-the visible text directly.
+`style.link(url, options?)` formats an absolute URL as a clickable link in terminals that support
+OSC 8. Pass a URL string or a `URL` object. The visible text defaults to the URL. Set `label` to
+show different text and `stream` to use stderr's styling settings. When styling is disabled,
+`link()` returns the visible text directly.
 
 ```ts
 const docs = style.link('https://example.com/docs', { label: 'Documentation' });
 await stdout(`${docs}\n`);
 ```
 
-`style.file(path, options?)` formats filenames synchronously without filesystem
-access. `style.path(path, options?)` returns a `string` and inspects the path
-with `lstatSync()`, following symlink targets with `statSync()` when needed.
-Both support `stream` and a display `label`. Matching always uses the input
-path's basename.
-`file()` also accepts numeric `FileStat` metadata (`mode`, optional `nlink`),
-including Node `Stats`, through `stats` and `targetStats`. Omitted `stats` uses
-regular-file suffix rules; `stats: null` means a missing path.
-For a symlink, `targetStats: null` means broken and omission means unknown.
+`style.file(path, options?)` formats filenames synchronously without filesystem access.
+`style.path(path, options?)` returns a `string` and inspects the path with `lstatSync()`, following
+symlink targets with `statSync()` when needed. Both support `stream` and a display `label`. Matching
+always uses the input path's basename. `file()` also accepts numeric `FileStat` metadata (`mode`,
+optional `nlink`), including Node `Stats`, through `stats` and `targetStats`. Omitted `stats` uses
+regular-file suffix rules; `stats: null` means a missing path. For a symlink, `targetStats: null`
+means broken and omission means unknown.
 
-Pass `lsColors` to either runner to override `LS_COLORS`, for example
-`lsColors: 'di=01;34:ln=target:*.csv=38;5;114'`. The setting is snapshotted per
-execution and parsed on first use. `false`, empty, or unset settings produce
-plain filenames. Disabled styling or absent active rules avoid filesystem
-access. Missing paths and broken links receive their corresponding styles.
+Pass `lsColors` to either runner to override `LS_COLORS`, for example `lsColors:
+'di=01;34:ln=target:*.csv=38;5;114'`. The setting is snapshotted per execution and parsed on first
+use. `false`, empty, or unset settings produce plain filenames. Disabled styling or absent active
+rules avoid filesystem access. Missing paths and broken links receive their corresponding styles.
 Other filesystem errors throw during `path()`.
 
-Supported rules include common GNU file types, setuid/setgid, executables,
-multiple hard links, sticky/world-writable directories, suffixes, and
-`ln=target`. Permission and type rules take precedence over suffixes; later
-matching suffixes take priority, using GNU's ASCII case matching. Indexed and
-RGB ANSI colors are retained. Escaped delimiters are decoded; malformed and
-unsupported entries are skipped. Custom terminal-control wrappers and
-platform-specific capability lookup are outside this API.
+Supported rules include common GNU file types, setuid/setgid, executables, multiple hard links,
+sticky/world-writable directories, suffixes, and `ln=target`. Permission and type rules take
+precedence over suffixes; later matching suffixes take priority, using GNU's ASCII case matching.
+Indexed and RGB ANSI colors are retained. Escaped delimiters are decoded; malformed and unsupported
+entries are skipped. Custom terminal-control wrappers and platform-specific capability lookup are
+outside this API.
 
-Use `renderHelp()` and `renderUsage()` when output must be generated without
-parsing arguments.
+Use `renderHelp()` and `renderUsage()` when output must be generated without parsing arguments.
 
-Expected failures expose structured details through `CliError`: `kind`,
-`argumentName`, `commandPath`, `tokenIndex`, `occurrence`, `valuePath`, `suggestions`, and
-`relatedArguments`, alongside the existing message, rendered `output`, and
-`exitCode`. `tokenIndex` is zero-based in the original argv array, including
-across nested subcommands. It is absent when no input token caused the error,
-such as a missing required argument or an invalid environment/configuration
-value. The path and suggestion arrays are immutable copies. An invalid
-repeatable option value can include its one-based `occurrence`. A nested
-failure identifies the failing component in `valuePath`, ordered from the
-outermost parser inward. A whole-value failure has no inner path.
-The runner omits raw input longer than 256 UTF-16 code units from the
-diagnostic prefix. Custom parsers control their own error messages.
+Expected failures expose structured details through `CliError`: `kind`, `argumentName`,
+`commandPath`, `tokenIndex`, `occurrence`, `valuePath`, `suggestions`, and `relatedArguments`,
+alongside the existing message, rendered `output`, and `exitCode`. `tokenIndex` is zero-based in the
+original argv array, including across nested subcommands. It is absent when no input token caused
+the error, such as a missing required argument or an invalid environment/configuration value. The
+path and suggestion arrays are immutable copies. An invalid repeatable option value can include its
+one-based `occurrence`. A nested failure identifies the failing component in `valuePath`, ordered
+from the outermost parser inward. A whole-value failure has no inner path. The runner omits raw
+input longer than 256 UTF-16 code units from the diagnostic prefix. Custom parsers control their own
+error messages.
 
 ```ts
 const result = serve.tryParse(['--port', 'invalid', '.']);
@@ -522,20 +489,18 @@ if (result.type === 'error') {
 }
 ```
 
-Set `diagnostics: 'json'` on `run()`, `runParsed()`, or `invoke()` to emit
-one JSON object per line on stderr. The `type` field is `parse-error`,
-`command-failure`, or `warning`. Parse errors include `kind`, `message`,
-`commandPath`, `exitCode`, and any applicable argument and token details.
-Command failures include the message, command path, and exit code.
-Deprecation warnings include their kind, target, name, message, and command
-path. An `onWarning` callback still receives warnings in place of stderr
-output. Help, version, and handler writes keep their usual formats.
+Set `diagnostics: 'json'` on `run()`, `runParsed()`, or `invoke()` to emit one JSON object per line
+on stderr. The `type` field is `parse-error`, `command-failure`, or `warning`. Parse errors include
+`kind`, `message`, `commandPath`, `exitCode`, and any applicable argument and token details. Command
+failures include the message, command path, and exit code. Deprecation warnings include their kind,
+target, name, message, and command path. An `onWarning` callback still receives warnings in place of
+stderr output. Help, version, and handler writes keep their usual formats.
 
 ## Testing commands
 
-`invoke(cli, argv)` from `@konstit/cli/testing` runs a command in process with
-the supplied arguments. It captures both the runner's messages and writes from
-the handler's `output`, `stdout`, and `stderr` APIs.
+`invoke(cli, argv)` from `@konstit/cli/testing` runs a command in process with the supplied
+arguments. It captures both the runner's messages and writes from the handler's `output`, `stdout`,
+and `stderr` APIs.
 
 ```ts
 import { invoke } from '@konstit/cli/testing';
@@ -543,8 +508,7 @@ import { invoke } from '@konstit/cli/testing';
 const { exitCode, stdout, stderr, writes } = await invoke(cli, ['--help']);
 ```
 
-Pass a byte stream in the optional third argument to supply input to
-`context.stdin`.
+Pass a byte stream in the optional third argument to supply input to `context.stdin`.
 
 ```ts
 const result = await invoke(echo, [], {
@@ -552,8 +516,8 @@ const result = await invoke(echo, [], {
 });
 ```
 
-Pass `config` in the same options object to supply a `CommandConfig` for one
-invocation. The runner applies its usual configuration precedence.
+Pass `config` in the same options object to supply a `CommandConfig` for one invocation. The runner
+applies its usual configuration precedence.
 
 ```ts
 const result = await invoke(serve, [], {
@@ -561,27 +525,23 @@ const result = await invoke(serve, [], {
 });
 ```
 
-Pass `env` in the same options object to supply environment variables for the
-invocation. An empty map gives the test an empty environment.
+Pass `env` in the same options object to supply environment variables for the invocation. An empty
+map gives the test an empty environment.
 
-Pass `signal` to test cancellation or `diagnostics: 'json'` to capture
-framework diagnostics as newline-delimited JSON on stderr.
-Pass `formatParseError` and `parseErrorExitCode` to exercise the same text
-formatting and exit status as the command's `run()` method.
+Pass `signal` to test cancellation or `diagnostics: 'json'` to capture framework diagnostics as
+newline-delimited JSON on stderr. Pass `formatParseError` and `parseErrorExitCode` to exercise the
+same text formatting and exit status as the command's `run()` method.
 
-`stdout` and `stderr` contain the concatenated text for each stream. Each item
-in `writes` has a `stream` and a `chunk`, preserving the order and boundaries of
-individual writes across both streams. Unexpected handler exceptions reject
-the invocation.
+`stdout` and `stderr` contain the concatenated text for each stream. Each item in `writes` has a
+`stream` and a `chunk`, preserving the order and boundaries of individual writes across both
+streams. Unexpected handler exceptions reject the invocation.
 
 ## Configuration and value sources
 
-Pass `env` to `parse()`, `tryParse()`, `run()`, or `invoke()` to control the
-environment for that invocation. If omitted, the CLI reads `Bun.env`. A
-supplied map replaces `Bun.env` for the CLI's own reads, including variables
-bound to arguments and `NO_COLOR`, `TERM`, and `LS_COLORS` where applicable.
-Missing keys and `undefined` values are unset. The CLI leaves `Bun.env`
-untouched.
+Pass `env` to `parse()`, `tryParse()`, `run()`, or `invoke()` to control the environment for that
+invocation. If omitted, the CLI reads `Bun.env`. A supplied map replaces `Bun.env` for the CLI's own
+reads, including variables bound to arguments and `NO_COLOR`, `TERM`, and `LS_COLORS` where
+applicable. Missing keys and `undefined` values are unset. The CLI leaves `Bun.env` untouched.
 
 ```ts
 const env = { PORT: '8080' };
@@ -589,8 +549,8 @@ const parsed = cli.parse([], { env });
 const exitCode = await cli.run({ argv: [], env });
 ```
 
-Pass a `CommandConfig` tree as `config` in the same options object to supply
-values below CLI and environment values.
+Pass a `CommandConfig` tree as `config` in the same options object to supply values below CLI and
+environment values.
 
 ```ts
 const result = cli.parse([], {
@@ -603,9 +563,9 @@ const result = cli.parse([], {
 });
 ```
 
-Use `loadConfig(path)` to read a UTF-8 JSON file and pass its config to the
-runner. The helper accepts a path string or file `URL` and reports read,
-JSON syntax, and config structure errors with the file name.
+Use `loadConfig(path)` to read a UTF-8 JSON file and pass its config to the runner. The helper
+accepts a path string or file `URL` and reports read, JSON syntax, and config structure errors with
+the file name.
 
 ```ts
 import {
@@ -620,12 +580,11 @@ const schema = generateConfigSchema(cli);
 await Bun.write('./tool.schema.json', `${JSON.stringify(schema, null, 2)}\n`);
 ```
 
-Use `loadConfigs(paths)` to load an explicit list of JSON config files in
-increasing priority order. Each later file replaces earlier values at the
-same command path and argument key. Arrays are replaced as a whole, child
-command nodes are merged recursively, and the last supplied `$schema` wins.
-For inherited globals, configuration at the deepest selected command still
-wins across command scopes.
+Use `loadConfigs(paths)` to load an explicit list of JSON config files in increasing priority order.
+Each later file replaces earlier values at the same command path and argument key. Arrays are
+replaced as a whole, child command nodes are merged recursively, and the last supplied `$schema`
+wins. For inherited globals, configuration at the deepest selected command still wins across command
+scopes.
 
 ```ts
 import {
@@ -644,26 +603,23 @@ if (result.type === 'value') {
 }
 ```
 
-`getConfigValueFile(parsedValue, argumentName)` reports the path passed to
-`loadConfig()` or `loadConfigs()` for a winning config value. For a file URL it
-returns the URL string. It also accepts an argument declaration, including for
-an inherited global on a nested parsed value. The result is `undefined` for
-sensitive arguments, inline config, and values supplied by other sources.
+`getConfigValueFile(parsedValue, argumentName)` reports the path passed to `loadConfig()` or
+`loadConfigs()` for a winning config value. For a file URL it returns the URL string. It also
+accepts an argument declaration, including for an inherited global on a nested parsed value. The
+result is `undefined` for sensitive arguments, inline config, and values supplied by other sources.
 
-`generateConfigSchema(cli)` returns a draft 2020-12 JSON Schema for the
-command tree. It lists canonical config keys, inherited global arguments, and
-the raw JSON value types each key accepts. It also describes enum spellings
-and arity where JSON Schema can express those constraints. The runner checks
-parsed values, arity, and relations when it uses the config.
+`generateConfigSchema(cli)` returns a draft 2020-12 JSON Schema for the command tree. It lists
+canonical config keys, inherited global arguments, and the raw JSON value types each key accepts. It
+also describes enum spellings and arity where JSON Schema can express those constraints. The runner
+checks parsed values, arity, and relations when it uses the config.
 
-Use `validateConfig(cli, config)` to check every configured branch, including
-subcommands the current invocation would leave inactive. The result contains
-`valid` and a list of issues with a `kind`, `path`, `commandPath`, and
-`message`. It checks keys, supplied values, and arity without requiring
-missing values that can come from argv, the environment, or defaults. Command
-relations and custom command validators run during normal parsing. Malformed
-config structure raises a `TypeError`. Invalid values are reported by key
-and path. Parser messages are omitted because they can contain config data.
+Use `validateConfig(cli, config)` to check every configured branch, including subcommands the
+current invocation would leave inactive. The result contains `valid` and a list of issues with a
+`kind`, `path`, `commandPath`, and `message`. It checks keys, supplied values, and arity without
+requiring missing values that can come from argv, the environment, or defaults. Command relations
+and custom command validators run during normal parsing. Malformed config structure raises a
+`TypeError`. Invalid values are reported by key and path. Parser messages are omitted because they
+can contain config data.
 
 ```ts
 import {
@@ -677,8 +633,8 @@ for (const issue of issues) {
 }
 ```
 
-Add an optional top-level `$schema` string to associate a config file with the
-generated schema. The loader preserves this field as metadata.
+Add an optional top-level `$schema` string to associate a config file with the generated schema. The
+loader preserves this field as metadata.
 
 ```json
 {
@@ -687,66 +643,56 @@ generated schema. The loader preserves this field as metadata.
 }
 ```
 
-Configuration keys use canonical argument and subcommand names. Each
-`config.values` entry must be a string, a readonly string array, a boolean, or
-a nonnegative safe integer. Value options and positionals accept strings or
-string arrays; each raw item goes through the argument parser after delimiter
-splitting and arity checks. Flags accept booleans, and counters accept
-nonnegative integer counts. Parser errors, too many values, and relations use
-the same validation as CLI input. A lower-priority configuration value is
-parsed only when no CLI or environment value wins, so an invalid configuration
-fallback does not hide a valid higher-priority value.
+Configuration keys use canonical argument and subcommand names. Each `config.values` entry must be a
+string, a readonly string array, a boolean, or a nonnegative safe integer. Value options and
+positionals accept strings or string arrays; each raw item goes through the argument parser after
+delimiter splitting and arity checks. Flags accept booleans, and counters accept nonnegative integer
+counts. Parser errors, too many values, and relations use the same validation as CLI input. A
+lower-priority configuration value is parsed only when no CLI or environment value wins, so an
+invalid configuration fallback does not hide a valid higher-priority value.
 
-For a repeatable argument, a string array is one flat sequence of values. A
-fixed `numArgs` must divide that sequence into complete occurrences; for a
-ranged `numArgs`, the sequence must be partitionable into occurrences whose
-counts are within the configured range. For example, eight values satisfy a
-repeatable `{ min: 4, max: 5 }` argument (4 + 4), while six values do not.
+For a repeatable argument, a string array is one flat sequence of values. A fixed `numArgs` must
+divide that sequence into complete occurrences; for a ranged `numArgs`, the sequence must be
+partitionable into occurrences whose counts are within the configured range. For example, eight
+values satisfy a repeatable `{ min: 4, max: 5 }` argument (4 + 4), while six values do not.
 
-Configuration for the selected command tree is applied; values under another
-valid subcommand are retained in the config object but are not parsed for that
-invocation. For an inherited global argument, configuration at the deepest
-selected command wins among configuration entries. CLI and environment values
-still take priority over every configuration entry. Unknown argument or
-subcommand keys produce a structured CLI error. Malformed configuration nodes
-produce a `TypeError`.
+Configuration for the selected command tree is applied; values under another valid subcommand are
+retained in the config object but are not parsed for that invocation. For an inherited global
+argument, configuration at the deepest selected command wins among configuration entries. CLI and
+environment values still take priority over every configuration entry. Unknown argument or
+subcommand keys produce a structured CLI error. Malformed configuration nodes produce a `TypeError`.
 
-Values are resolved in this order: CLI, environment, configuration, then the
-argument default. A higher-priority repeated value replaces lower-priority
-collections. `getValueSource(parsedValue, argumentName)` returns the source of
-the final value (`'cli'`, `'env'`, `'config'`, or `'default'`); you can also
-pass the original argument declaration instead of its name. Absent optional
-arguments return `undefined`.
+Values are resolved in this order: CLI, environment, configuration, then the argument default. A
+higher-priority repeated value replaces lower-priority collections. `getValueSource(parsedValue,
+argumentName)` returns the source of the final value (`'cli'`, `'env'`, `'config'`, or `'default'`);
+you can also pass the original argument declaration instead of its name. Absent optional arguments
+return `undefined`.
 
-`NO_COLOR` is a source exception for `colorFlag()`: when the variable is
-present, the final color value is `false` and its source is reported as `'env'`,
-even when the CLI or configuration supplied the color switch.
+`NO_COLOR` is a source exception for `colorFlag()`: when the variable is present, the final color
+value is `false` and its source is reported as `'env'`, even when the CLI or configuration supplied
+the color switch.
 
-Source metadata is attached to the parsed object identity and is preserved by
-`runParsed()`. For an inherited global, pass its original argument declaration
-to look it up on the root parsed value or on each selected nested
-`subcommand.args` object, even when that object also has local arguments. The
-global value is owned by its declaring command. A spread or clone creates a new
-object without source metadata.
+Source metadata is attached to the parsed object identity and is preserved by `runParsed()`. For an
+inherited global, pass its original argument declaration to look it up on the root parsed value or
+on each selected nested `subcommand.args` object, even when that object also has local arguments.
+The global value is owned by its declaring command. A spread or clone creates a new object without
+source metadata.
 
 ## Subcommands
 
 ### Default and external subcommands
 
-Set `defaultSubcommand` to the canonical name of a declared child. Explicit
-subcommand names, aliases, and inferred subcommand prefixes still select their
-matching child. Parent options work before the implicit child starts.
-`tool --help` still shows the parent's help, which marks the default child.
-Standalone scripts and dynamic completion offer the default child's options
-and values when its name is omitted. Explicit subcommands remain available
-as completion candidates.
+Set `defaultSubcommand` to the canonical name of a declared child. Explicit subcommand names,
+aliases, and inferred subcommand prefixes still select their matching child. Parent options work
+before the implicit child starts. `tool --help` still shows the parent's help, which marks the
+default child. Standalone scripts and dynamic completion offer the default child's options and
+values when its name is omitted. Explicit subcommands remain available as completion candidates.
 
-Set `externalSubcommand` to a synchronous `(name, argv)` resolver that returns
-a command created by `command()`. The resolver receives the unrecognized
-name and the remaining argument tokens. Return `undefined` to report the
-normal unknown-command diagnostic. A resolved command can declare its own
-arguments and handler. TypeScript preserves the returned command's argument
-types when the resolver returns concrete command declarations.
+Set `externalSubcommand` to a synchronous `(name, argv)` resolver that returns a command created by
+`command()`. The resolver receives the unrecognized name and the remaining argument tokens. Return
+`undefined` to report the normal unknown-command diagnostic. A resolved command can declare its own
+arguments and handler. TypeScript preserves the returned command's argument types when the resolver
+returns concrete command declarations.
 
 ```ts
 const clone = command('clone', {
@@ -779,15 +725,14 @@ const cli = command('repo', {
 process.exitCode = await cli.run();
 ```
 
-The `subcommand` result is a union discriminated by its canonical `name`.
-Without `subcommandRequired: true`, it also includes `undefined`. Visible
-aliases appear in help and completion. Hidden aliases affect parsing only.
-`repo help clone` renders nested help.
+The `subcommand` result is a union discriminated by its canonical `name`. Without
+`subcommandRequired: true`, it also includes `undefined`. Visible aliases appear in help and
+completion. Hidden aliases affect parsing only. `repo help clone` renders nested help.
 
 ### Local arguments that conflict with subcommands
 
-Set `argsConflictWithSubcommands: true` when a command's local arguments are
-only meaningful without a subcommand. The setting defaults to `false`.
+Set `argsConflictWithSubcommands: true` when a command's local arguments are only meaningful without
+a subcommand. The setting defaults to `false`.
 
 ```ts
 const cli = command('demo', {
@@ -808,29 +753,26 @@ process.exitCode = await cli.run();
 ```
 
 ```sh
-demo -n          # Runs build with dry-run enabled
-demo clean -n    # Runs clean with dry-run enabled
-demo -n clean    # ArgumentConflict; no handler runs
+demo -n       # Runs build with dry-run enabled
+demo clean -n # Runs clean with dry-run enabled
+demo -n clean # ArgumentConflict; no handler runs
 ```
 
-The constraint rejects explicitly supplied local flags, counts, options, and
-positionals when that command selects a subcommand. An explicit occurrence
-counts even if its value is `false`, empty, equal to its default, omitted for
-an option with optional values, or later cleared by an `overrides` relation.
-Defaults, absent arguments, and environment fallbacks do not cause conflicts.
-Global options remain available before and after subcommands.
+The constraint rejects explicitly supplied local flags, counts, options, and positionals when that
+command selects a subcommand. An explicit occurrence counts even if its value is `false`, empty,
+equal to its default, omitted for an option with optional values, or later cleared by an `overrides`
+relation. Defaults, absent arguments, and environment fallbacks do not cause conflicts. Global
+options remain available before and after subcommands.
 
-The setting applies only to the command that declares it. Enable it on nested
-commands independently. Subcommand aliases and inferred prefixes follow the
-same rule. Tokens consumed as positional values after `--` or by a trailing
-positional do not select subcommands. Help and version requests retain their
-normal display behavior.
+The setting applies only to the command that declares it. Enable it on nested commands
+independently. Subcommand aliases and inferred prefixes follow the same rule. Tokens consumed as
+positional values after `--` or by a trailing positional do not select subcommands. Help and version
+requests retain their normal display behavior.
 
-`parse()` throws a `CliError` with `ErrorKind.ArgumentConflict`; `tryParse()`
-returns that error, and `run()` reports it and returns exit code `2` by default
-without calling a handler. Existing required-argument and relation checks still run.
-Use `required: 'without-subcommand'` for local arguments that are required
-only when their command runs directly.
+`parse()` throws a `CliError` with `ErrorKind.ArgumentConflict`; `tryParse()` returns that error,
+and `run()` reports it and returns exit code `2` by default without calling a handler. Existing
+required-argument and relation checks still run. Use `required: 'without-subcommand'` for local
+arguments that are required only when their command runs directly.
 
 ### Arguments required for direct invocations
 
@@ -856,21 +798,18 @@ const tool = command('tool', {
 });
 ```
 
-`tool --profile dev --input data.csv` runs the parent handler, and
-`tool clean --profile dev` runs the child with the required global.
-When a child is selected, a local argument with this setting can be absent.
-Supplied values and argument relations still apply. This setting is for local
-options and positionals. Use `required: true` on required globals.
+`tool --profile dev --input data.csv` runs the parent handler, and `tool clean --profile dev` runs
+the child with the required global. When a child is selected, a local argument with this setting can
+be absent. Supplied values and argument relations still apply. This setting is for local options and
+positionals. Use `required: true` on required globals.
 
-In a successful parse and in `validate`, checking for
-`subcommand === undefined` narrows `input` to `string`. The subcommand branch
-allows `string | undefined`. The parent handler receives the direct-invocation
-shape.
+In a successful parse and in `validate`, checking for `subcommand === undefined` narrows `input` to
+`string`. The subcommand branch allows `string | undefined`. The parent handler receives the
+direct-invocation shape.
 
 ## Arguments
 
-Argument configuration is always last. Value arguments keep their parser in
-the second position.
+Argument configuration is always last. Value arguments keep their parser in the second position.
 
 ```ts
 const verbose = count('verbose', {
@@ -886,24 +825,21 @@ const color = option(
 );
 ```
 
-All argument kinds accept `describe`, `helpHeading`, `env`, `hide`, `sensitive`,
-and `deprecated`. For value arguments and counters, `env` parses the variable
-content. For flags, `env` tests whether the variable exists. An empty value
-counts as present. Named arguments also accept `global`, `short`, `long`,
-`aliases`, and `deprecatedAliases`.
+All argument kinds accept `describe`, `helpHeading`, `env`, `hide`, `sensitive`, and `deprecated`.
+For value arguments and counters, `env` parses the variable content. For flags, `env` tests whether
+the variable exists. An empty value counts as present. Named arguments also accept `global`,
+`short`, `long`, `aliases`, and `deprecatedAliases`.
 
-Terminal help lists an option's active long aliases. Aliases listed in
-`deprecatedAliases` are omitted from help and emit a warning when used.
+Terminal help lists an option's active long aliases. Aliases listed in `deprecatedAliases` are
+omitted from help and emit a warning when used.
 
-Set `helpHeading` to group arguments under a named heading in terminal help,
-Markdown, and man pages. For example, assign `helpHeading: 'Output'` to format
-and destination options. The argument metadata returned by `describeCommand()`
-includes the configured heading.
+Set `helpHeading` to group arguments under a named heading in terminal help, Markdown, and man
+pages. For example, assign `helpHeading: 'Output'` to format and destination options. The argument
+metadata returned by `describeCommand()` includes the configured heading.
 
-Set `sensitive: true` for values such as tokens or passwords. Parser failures
-identify the argument and hide the raw value and parser error details. Help,
-Markdown, man pages, and `describeCommand()` omit sensitive defaults and
-parser value listings. Handlers receive the parsed values as usual.
+Set `sensitive: true` for values such as tokens or passwords. Parser failures identify the argument
+and hide the raw value and parser error details. Help, Markdown, man pages, and `describeCommand()`
+omit sensitive defaults and parser value listings. Handlers receive the parsed values as usual.
 
 ```ts
 const token = option('token', parsers.string, {
@@ -921,11 +857,10 @@ const color = colorFlag('color');
 // Adds --color and --no-color and returns a resolved boolean.
 ```
 
-`colorFlag()` is global. `NO_COLOR` presence disables color, including when
-`--color` is present. Using both switches is an argument conflict. Without a
-switch, handler and help output use stdout TTY detection, errors use stderr TTY
-detection, and `TERM=dumb` disables color. Explicit switches override terminal
-detection. The handler receives only the resolved boolean.
+`colorFlag()` is global. `NO_COLOR` presence disables color, including when `--color` is present.
+Using both switches is an argument conflict. Without a switch, handler and help output use stdout
+TTY detection, errors use stderr TTY detection, and `TERM=dumb` disables color. Explicit switches
+override terminal detection. The handler receives only the resolved boolean.
 
 Value options and positionals accept:
 
@@ -944,10 +879,9 @@ Value options and positionals accept:
 | `allowHyphenValues`    | Accept values that begin with `-`.                              |
 | `allowNegativeNumbers` | Accept negative numeric values while preserving option parsing. |
 
-Options also accept `defaultMissing`, `requireEquals`, and `unique`. Positionals also
-accept `trailingVarArg`, `literal`, `joinWith`, and `output`. Flags accept `negated`.
-Counters use their occurrence count as the output value. `colorFlag()` provides
-the paired color policy.
+Options also accept `defaultMissing`, `requireEquals`, and `unique`. Positionals also accept
+`trailingVarArg`, `literal`, `joinWith`, and `output`. Flags accept `negated`. Counters use their
+occurrence count as the output value. `colorFlag()` provides the paired color policy.
 
 ```ts
 const port = option('port', parsers.integer, {
@@ -980,17 +914,15 @@ const cache = flag('cache', { negated: true });
 const verbosity = count('verbose', { short: 'v' });
 ```
 
-Defaults belong to the argument, not its parser. A default must match the
-parser output. Use an explicit `parsers.string` when a string option or
-positional needs configuration.
+Defaults belong to the argument, not its parser. A default must match the parser output. Use an
+explicit `parsers.string` when a string option or positional needs configuration.
 
-Set `unique: true` on a repeatable option to reject duplicate parsed values.
-The option still returns a readonly array in input order. Enum aliases and
-case-insensitive spellings that resolve to the same canonical value count as
-duplicates. The check applies to CLI input, environment variables, config,
-and defaults. It uses JavaScript `Set` equality, so objects compare by reference.
-TypeScript also checks repeated string literals in `defaultValues` tuples with
-up to 128 entries, including canonical enum values.
+Set `unique: true` on a repeatable option to reject duplicate parsed values. The option still
+returns a readonly array in input order. Enum aliases and case-insensitive spellings that resolve to
+the same canonical value count as duplicates. The check applies to CLI input, environment variables,
+config, and defaults. It uses JavaScript `Set` equality, so objects compare by reference. TypeScript
+also checks repeated string literals in `defaultValues` tuples with up to 128 entries, including
+canonical enum values.
 
 ```ts
 const mode = option('mode', parsers.enum(['fast', 'safe']), {
@@ -1000,10 +932,9 @@ const mode = option('mode', parsers.enum(['fast', 'safe']), {
 }); // readonly ('fast' | 'safe')[]
 ```
 
-Use `defaultValues` for repeatable arguments or arguments that collect multiple
-values. The values must match the parser output and configured arity. `default`
-continues to mean one parsed value, including when a custom parser returns an
-array. `default` and `defaultValues` cannot be combined.
+Use `defaultValues` for repeatable arguments or arguments that collect multiple values. The values
+must match the parser output and configured arity. `default` continues to mean one parsed value,
+including when a custom parser returns an array. `default` and `defaultValues` cannot be combined.
 
 ```ts
 const serve = command('serve', {
@@ -1024,23 +955,20 @@ const serve = command('serve', {
 });
 ```
 
-Conditional defaults use parsed values. Omit `equals` to match an argument
-explicitly supplied through CLI, environment, or configuration. With `equals`,
-the source may also come from a default; a collection matches if any item is
-equal. The first matching rule for each target wins. Dependencies are resolved
-before their targets, and cyclic rules are rejected when creating the command.
-Precedence is CLI, environment, configuration, conditional default, then
-unconditional default. Both forms of default report the source `'default'`.
-For collection targets, the rule's `value` is the complete collection.
-Defaults do not count as explicit occurrences for required arguments or
-argument relations.
+Conditional defaults use parsed values. Omit `equals` to match an argument explicitly supplied
+through CLI, environment, or configuration. With `equals`, the source may also come from a default;
+a collection matches if any item is equal. The first matching rule for each target wins.
+Dependencies are resolved before their targets, and cyclic rules are rejected when creating the
+command. Precedence is CLI, environment, configuration, conditional default, then unconditional
+default. Both forms of default report the source `'default'`. For collection targets, the rule's
+`value` is the complete collection. Defaults do not count as explicit occurrences for required
+arguments or argument relations.
 
-`argsOverrideSelf: true` makes the last CLI occurrence of a non-repeatable option
-or flag replace its earlier value. A multi-value occurrence replaces the entire
-earlier collection. Repeatable arguments still append and counters still
-increment. Inherited global options use the setting of their declaring command.
-The default setting continues to reject duplicate non-repeatable occurrences.
-Paired `colorFlag()` switches retain their conflict behavior.
+`argsOverrideSelf: true` makes the last CLI occurrence of a non-repeatable option or flag replace
+its earlier value. A multi-value occurrence replaces the entire earlier collection. Repeatable
+arguments still append and counters still increment. Inherited global options use the setting of
+their declaring command. The default setting continues to reject duplicate non-repeatable
+occurrences. Paired `colorFlag()` switches retain their conflict behavior.
 
 ### Advanced value collection
 
@@ -1067,15 +995,14 @@ const run = command('run', {
 - `--features a,b --features c` returns `['a', 'b', 'c']`.
 - `--config=file.json` is accepted. `--config file.json` is rejected.
 - `--color` uses `auto`; `--color=always` uses `always`.
-- A trailing positional captures tokens such as `--inspect` without `--`.
-  It must be the last positional. Named arguments can appear after it in `args`.
-  TypeScript checks literal argument tuples, and runtime validation also checks
-  widened arrays and JavaScript input.
+- A trailing positional captures tokens such as `--inspect` without `--`. It must be the last
+  positional. Named arguments can appear after it in `args`. TypeScript checks literal argument
+  tuples, and runtime validation also checks widened arrays and JavaScript input.
 
-Set `literal: true` with `trailingVarArg: true` to start capture as soon as the
-trailing positional is next. Options, flags, subcommand names, `--`, and value
-terminators then enter the positional as values, including on the first token.
-Use `parsers.string` without a delimiter to keep each token as one string.
+Set `literal: true` with `trailingVarArg: true` to start capture as soon as the trailing positional
+is next. Options, flags, subcommand names, `--`, and value terminators then enter the positional as
+values, including on the first token. Use `parsers.string` without a delimiter to keep each token as
+one string.
 
 ```ts
 const wrap = command('wrap', {
@@ -1087,13 +1014,12 @@ const wrap = command('wrap', {
 });
 ```
 
-`wrap -v node --help -v` sets `verbose` to `true`, `program` to `node`, and
-`args` to `['--help', '-v']`. When the literal tail is the only positional, it
-captures from the first token of that command.
+`wrap -v node --help -v` sets `verbose` to `true`, `program` to `node`, and `args` to `['--help',
+'-v']`. When the literal tail is the only positional, it captures from the first token of that
+command.
 
-Set `valueTerminator: '--'` on a positional to advance to the next positional
-when `--` ends option parsing. This lets a variadic positional leave slots
-unfilled before the delimiter.
+Set `valueTerminator: '--'` on a positional to advance to the next positional when `--` ends option
+parsing. This lets a variadic positional leave slots unfilled before the delimiter.
 
 ```ts
 const diff = command('diff', {
@@ -1112,16 +1038,14 @@ const diff = command('diff', {
 });
 ```
 
-`diff HEAD -- src/` returns `revisions: ['HEAD']` and `paths: ['src/']`.
-Generated usage shows `[--]`, and completion after the delimiter targets
-`paths`.
+`diff HEAD -- src/` returns `revisions: ['HEAD']` and `paths: ['src/']`. Generated usage shows
+`[--]`, and completion after the delimiter targets `paths`.
 
 #### Joined file paths
 
-Use `joinWith: ' '` on a literal trailing positional when the rest of the command
-line represents one value, such as a path with spaces. Joined positionals return
-a readonly array by default. Set `output: 'scalar'` to receive the parsed value
-directly.
+Use `joinWith: ' '` on a literal trailing positional when the rest of the command line represents
+one value, such as a path with spaces. Joined positionals return a readonly array by default. Set
+`output: 'scalar'` to receive the parsed value directly.
 
 ```ts
 const open = command('open-file', {
@@ -1137,24 +1061,21 @@ const open = command('open-file', {
 });
 ```
 
-`open-file My Documents/a.txt` joins the two tokens and passes
-`My Documents/a.txt` to the path parser once. The file must exist, and the parsed
-`path` field is a `string`. Omit `required: true` to make the path optional. Without
-a default, its type is `string | undefined`.
+`open-file My Documents/a.txt` joins the two tokens and passes `My Documents/a.txt` to the path
+parser once. The file must exist, and the parsed `path` field is a `string`. Omit `required: true`
+to make the path optional. Without a default, its type is `string | undefined`.
 
-`joinWith` applies to CLI input and takes precedence over `valueDelimiter` for
-those tokens. Environment and config values use their usual parsing rules. Quote
-the path when the exact whitespace matters.
+`joinWith` applies to CLI input and takes precedence over `valueDelimiter` for those tokens.
+Environment and config values use their usual parsing rules. Quote the path when the exact
+whitespace matters.
 
-In scalar mode, environment and config fallbacks can supply at most one value
-after delimiter splitting. Structured examples use a single value such as
-`{ path: 'My Documents/a.txt' }`.
+In scalar mode, environment and config fallbacks can supply at most one value after delimiter
+splitting. Structured examples use a single value such as `{ path: 'My Documents/a.txt' }`.
 
 ## Parsers
 
-Built-in parsers include `string`, `integer`, `float`, `bigint`, `boolean`,
-`url`, `date`, `duration`, `byteSize`, `keyValue`, `cron`, and `color`. Factory
-parsers include:
+Built-in parsers include `string`, `integer`, `float`, `bigint`, `boolean`, `url`, `date`,
+`duration`, `byteSize`, `keyValue`, `cron`, and `color`. Factory parsers include:
 
 ```ts
 parsers.enum(['dev', 'prod']);
@@ -1168,11 +1089,10 @@ parsers.custom('PORT', parsePort);
 
 ### Lists and pairs
 
-Use `list` for a non-empty sequence inside one token. A following positional
-argument stays separate. `maxItems` is a positive safe integer checked per
-list before parsing the first excess item. `numArgs` controls the option's
-arity independently. Repeatable options collect one result per occurrence
-with the default arity.
+Use `list` for a non-empty sequence inside one token. A following positional argument stays
+separate. `maxItems` is a positive safe integer checked per list before parsing the first excess
+item. `numArgs` controls the option's arity independently. Repeatable options collect one result per
+occurrence with the default arity.
 
 ```ts
 const ids = parsers.list(parsers.integer, { maxItems: 4 });
@@ -1183,18 +1103,15 @@ const labels = parsers.list(parsers.pair(parsers.string, parsers.string));
 labels.parse('a=1,b=x=y,c='); // [{ key: 'a', value: '1' }, { key: 'b', value: 'x=y' }, { key: 'c', value: '' }]
 ```
 
-Lists infer `readonly [T, ...T[]]` and reject empty items. Pairs infer
-`{ readonly key: K; readonly value: V }`. They require a non-empty key and
-split at the first separator, leaving the value parser to decide whether
-empty text is valid. `keyValue` remains available for two strings. Spaces
-are preserved. Use a distinct non-empty literal `separator` at each nested
-level, e.g. `parsers.list(transform, { separator: ';' })`. Shell quotes
-do not escape internal separators. Compound parsers do not suggest individual
-components as complete argument values.
+Lists infer `readonly [T, ...T[]]` and reject empty items. Pairs infer `{ readonly key: K; readonly
+value: V }`. They require a non-empty key and split at the first separator, leaving the value parser
+to decide whether empty text is valid. `keyValue` remains available for two strings. Spaces are
+preserved. Use a distinct non-empty literal `separator` at each nested level, e.g.
+`parsers.list(transform, { separator: ';' })`. Shell quotes do not escape internal separators.
+Compound parsers do not suggest individual components as complete argument values.
 
-With `repeatable: true`, `--ids 2,0 --ids 1` yields `[[2, 0], [1]]`.
-`unique: true` compares arrays and pairs by reference. Use `refine` or
-`map` to enforce uniqueness by content.
+With `repeatable: true`, `--ids 2,0 --ids 1` yields `[[2, 0], [1]]`. `unique: true` compares arrays
+and pairs by reference. Use `refine` or `map` to enforce uniqueness by content.
 
 Try [the executable example](examples/structured-values.ts):
 
@@ -1203,22 +1120,19 @@ bun examples/structured-values.ts --select-columns 2,0 data.csv --transform 1,2=
 bun examples/structured-values.ts data.csv --transform 0=trim --transform 1,2=upper,typo
 ```
 
-The second command exits with status 2. The error identifies occurrence 2,
-the value side and item 2. In `CliError` and JSON diagnostics, `occurrence`
-and numeric entries in `valuePath` are one-based. Here `valuePath` is
-`['value', 2]` and `tokenIndex` is 4, the zero-based index in argv.
+The second command exits with status 2. The error identifies occurrence 2, the value side and
+item 2. In `CliError` and JSON diagnostics, `occurrence` and numeric entries in `valuePath` are
+one-based. Here `valuePath` is `['value', 2]` and `tokenIndex` is 4, the zero-based index in argv.
 
 ### Paths and enums
 
-`parsers.path({ kind, mustExist })` returns the supplied path as a string and
-provides a matching `file` or `directory` shell completion hint. An existing
-path must match `kind`, with symlinks checked against their targets.
-`mustExist` defaults to `false`, so missing paths are accepted for output
-destinations. Set `mustExist: true` on the parser to check that a supplied path
-exists. Set `required: true` on the option or positional when the command needs
-a path from the CLI, environment, or config. For example, an optional `--config`
-can require an existing file whenever it is supplied.
-[Joined scalar path example](#joined-file-paths)
+`parsers.path({ kind, mustExist })` returns the supplied path as a string and provides a matching
+`file` or `directory` shell completion hint. An existing path must match `kind`, with symlinks
+checked against their targets. `mustExist` defaults to `false`, so missing paths are accepted for
+output destinations. Set `mustExist: true` on the parser to check that a supplied path exists. Set
+`required: true` on the option or positional when the command needs a path from the CLI,
+environment, or config. For example, an optional `--config` can require an existing file whenever it
+is supplied. [Joined scalar path example](#joined-file-paths)
 
 Enum entries may include aliases, descriptions, and visibility settings:
 
@@ -1232,24 +1146,21 @@ const mode = parsers.enum([
 mode.parse('PROD'); // 'production'
 ```
 
-Aliases and case variants return the canonical value, preserving the inferred
-literal union. Hidden entries remain accepted but are omitted from help, error
-suggestions, and completion. Duplicate or ambiguous spellings are rejected.
-`EnumValue` and `EnumParserOptions` describe these settings; `ValueParser.choices`
-and `ValueParser.ignoreCase` expose their immutable metadata.
+Aliases and case variants return the canonical value, preserving the inferred literal union. Hidden
+entries remain accepted but are omitted from help, error suggestions, and completion. Duplicate or
+ambiguous spellings are rejected. `EnumValue` and `EnumParserOptions` describe these settings;
+`ValueParser.choices` and `ValueParser.ignoreCase` expose their immutable metadata.
 
-Use `normalizeUnknown` to handle additional spellings. Declared values and
-aliases take precedence. After a miss the parser looks up the callback's
-result once, applying the same case policy. The canonical union and visible
-suggestions stay intact. The generated configuration schema allows strings
-outside the suggestions because the callback can accept other spellings.
+Use `normalizeUnknown` to handle additional spellings. Declared values and aliases take precedence.
+After a miss the parser looks up the callback's result once, applying the same case policy. The
+canonical union and visible suggestions stay intact. The generated configuration schema allows
+strings outside the suggestions because the callback can accept other spellings.
 
-Compose parsers when conversion or an additional validation rule should be
-reused. `map` transforms the typed value and keeps the source parser's label,
-static raw completions, and completion hint unless completion options are
-provided. `refine` keeps values that satisfy its predicate; a type-guard
-predicate narrows the parser output type. Static completions rejected by the
-source parser or predicate are removed when the refined parser is created:
+Compose parsers when conversion or an additional validation rule should be reused. `map` transforms
+the typed value and keeps the source parser's label, static raw completions, and completion hint
+unless completion options are provided. `refine` keeps values that satisfy its predicate; a
+type-guard predicate narrows the parser output type. Static completions rejected by the source
+parser or predicate are removed when the refined parser is created:
 
 ```ts
 const seconds = parsers.map(
@@ -1267,26 +1178,23 @@ const mode = parsers.refine(
 );
 ```
 
-Pass `ValueParserOptions` as the final argument to either function to replace
-static completions or completion hints. Refinement predicates run again when
-input is parsed, so predicates should be deterministic when completion output
-needs to stay aligned with accepted values.
+Pass `ValueParserOptions` as the final argument to either function to replace static completions or
+completion hints. Refinement predicates run again when input is parsed, so predicates should be
+deterministic when completion output needs to stay aligned with accepted values.
 
-A regex parser returns the original string when the pattern matches. Add `^`
-and `$` when the complete argument must match.
+A regex parser returns the original string when the pattern matches. Add `^` and `$` when the
+complete argument must match.
 
-A range includes both bounds and accepts fractional values by default. Set
-`integer: true` to use the same base-10 safe integer rules as `parsers.integer`:
-signed integer text is accepted, while decimals, exponent notation, hex, and
-values outside JavaScript's safe integer range are rejected. The parser still
-returns a `number`. Setting `integer: false` preserves the default behavior.
+A range includes both bounds and accepts fractional values by default. Set `integer: true` to use
+the same base-10 safe integer rules as `parsers.integer`: signed integer text is accepted, while
+decimals, exponent notation, hex, and values outside JavaScript's safe integer range are rejected.
+The parser still returns a `number`. Setting `integer: false` preserves the default behavior.
 
-Durations default to milliseconds (`500` is equivalent to `500ms`) and also
-accept `s`, `m`, `h`, and `d`. Byte sizes default to bytes (`512` is equivalent
-to `512B`) and also accept decimal `KB` through `TB` and binary `KiB` through
-`TiB`. Both parsers require non-negative values that resolve to whole base
-units and fit within `Number.MAX_SAFE_INTEGER`. Units are case-sensitive and
-spaces are invalid. The key/value parser splits at the first `=`.
+Durations default to milliseconds (`500` is equivalent to `500ms`) and also accept `s`, `m`, `h`,
+and `d`. Byte sizes default to bytes (`512` is equivalent to `512B`) and also accept decimal `KB`
+through `TB` and binary `KiB` through `TiB`. Both parsers require non-negative values that resolve
+to whole base units and fit within `Number.MAX_SAFE_INTEGER`. Units are case-sensitive and spaces
+are invalid. The key/value parser splits at the first `=`.
 
 ```ts
 parsers.duration.parse('500'); // 500 milliseconds
@@ -1298,24 +1206,22 @@ parsers.cron.parse('30 9 * * MON-FRI'); // original string
 parsers.color.parse('oklch(65% 0.2 30)'); // original string
 ```
 
-The cron parser accepts Bun's five-field syntax and predefined nicknames. It
-rejects expressions with no possible execution time.
+The cron parser accepts Bun's five-field syntax and predefined nicknames. It rejects expressions
+with no possible execution time.
 
-The color parser accepts CSS colors supported by `Bun.color`, including named,
-hex, RGB, HSL, LAB, and OKLCH colors. It returns the original text so handlers
-can select a Bun output format.
+The color parser accepts CSS colors supported by `Bun.color`, including named, hex, RGB, HSL, LAB,
+and OKLCH colors. It returns the original text so handlers can select a Bun output format.
 
-A custom parser can throw an `Error`. The library converts it to a structured
-`CliError` with `ErrorKind.InvalidValue`.
+A custom parser can throw an `Error`. The library converts it to a structured `CliError` with
+`ErrorKind.InvalidValue`.
 
 ## Relations and groups
 
 ### Requirements
 
-Use the names from the `args` tuple when declaring relations. `requires`
-requires the target when the source is supplied. `requiresIf` compares the
-source's parsed value. `requiresValue` checks source presence and compares
-the supplied target's parsed value. A comparison against a parsed array
+Use the names from the `args` tuple when declaring relations. `requires` requires the target when
+the source is supplied. `requiresIf` compares the source's parsed value. `requiresValue` checks
+source presence and compares the supplied target's parsed value. A comparison against a parsed array
 matches any element.
 
 ```ts
@@ -1344,12 +1250,11 @@ console.log(release.tryParse(['--schema=schema.json', '--format=text'])); // Mis
 console.log(release.tryParse(['--token=example'])); // MissingDependency for --dry-run
 ```
 
-CLI, environment, and configuration inputs count as supplied. For each
-conditional requirement, the target must be supplied. Use
-`requirementConditionInput: 'supplied'` to check supplied sources across
-`requiresIf`, `requiredIfAny`, and `requiredIfAll`. Use `'resolved'` to consider
-defaults as well. When this setting is omitted, `requiresIf` checks resolved
-values and `requiredIfAny` and `requiredIfAll` check supplied sources.
+CLI, environment, and configuration inputs count as supplied. For each conditional requirement, the
+target must be supplied. Use `requirementConditionInput: 'supplied'` to check supplied sources
+across `requiresIf`, `requiredIfAny`, and `requiredIfAll`. Use `'resolved'` to consider defaults as
+well. When this setting is omitted, `requiresIf` checks resolved values and `requiredIfAny` and
+`requiredIfAll` check supplied sources.
 
 ```ts
 import {
@@ -1398,8 +1303,8 @@ console.log(
 console.log(sync.tryParse(['--interactive'])); // MissingRequiredArgument for --region
 ```
 
-A `requiresIf` tuple can include a fourth element with a count constraint for a
-repeatable target option. The count covers all parsed values across occurrences.
+A `requiresIf` tuple can include a fourth element with a count constraint for a repeatable target
+option. The count covers all parsed values across occurrences.
 
 ```ts
 import {
@@ -1425,23 +1330,20 @@ console.log(
 console.log(exportCommand.tryParse(['--mode=pair', '--input=one'])); // TooFewValues
 ```
 
-Use `minValues` or `maxValues` alone for a one-sided constraint. Bounds are
-inclusive, and all counts must be non-negative safe integers. Use `exactValues`
-on its own. A matching rule always requires the target to be supplied. An absent
-target produces `MissingDependency`. A supplied target outside the constraint
-produces `TooFewValues` or `TooManyValues`.
+Use `minValues` or `maxValues` alone for a one-sided constraint. Bounds are inclusive, and all
+counts must be non-negative safe integers. Use `exactValues` on its own. A matching rule always
+requires the target to be supplied. An absent target produces `MissingDependency`. A supplied target
+outside the constraint produces `TooFewValues` or `TooManyValues`.
 
 ### Conflicts and exclusivity
 
-Each `conflicts` entry allows at most one listed argument to be supplied.
-Each `exclusive` argument conflicts with every other supplied argument
-declared on the same command. A subcommand and arguments declared on another
-command, including inherited globals, fall outside that scope. An exclusive
-argument still needs to satisfy the command's requirements.
+Each `conflicts` entry allows at most one listed argument to be supplied. Each `exclusive` argument
+conflicts with every other supplied argument declared on the same command. A subcommand and
+arguments declared on another command, including inherited globals, fall outside that scope. An
+exclusive argument still needs to satisfy the command's requirements.
 
-Enable `strictRelations` to catch direct contradictions when creating a
-command. For example, a dependency and a conflict between the same two
-arguments make the dependency's source unusable.
+Enable `strictRelations` to catch direct contradictions when creating a command. For example, a
+dependency and a conflict between the same two arguments make the dependency's source unusable.
 
 ```ts
 import {
@@ -1463,17 +1365,16 @@ console.log(read.tryParse(['--stdin', '--file=data.txt'])); // ArgumentConflict
 console.log(read.tryParse(['--file=data.txt', '--url=https://example.com'])); // ArgumentConflict
 ```
 
-Adding `requires: [['file', 'url']]` to this definition would throw a
-`TypeError` during construction because `--file` and `--url` conflict.
+Adding `requires: [['file', 'url']]` to this definition would throw a `TypeError` during
+construction because `--file` and `--url` conflict.
 
 ### Overrides
 
-An override fires when its source is supplied on the CLI. All rules use the
-same original CLI input, so `a -> b` and `b -> c` clear both targets when both
-sources are supplied, in either declaration order. An overridden target
-returns to its ordinary default or absent value, regardless of token order.
-Conditional defaults run on the resulting values, and overridden targets
-keep their reset values.
+An override fires when its source is supplied on the CLI. All rules use the same original CLI input,
+so `a -> b` and `b -> c` clear both targets when both sources are supplied, in either declaration
+order. An overridden target returns to its ordinary default or absent value, regardless of token
+order. Conditional defaults run on the resulting values, and overridden targets keep their reset
+values.
 
 ```ts
 import {
@@ -1505,10 +1406,10 @@ console.log(build.tryParse(['--profile=unknown', '--reset'])); // InvalidValue
 
 ### Argument groups
 
-A group accepts at most one member by default. Set `required: true` to require
-one, or set `multiple: true` to allow several. Group `requires` and `conflicts`
-apply whenever any member is supplied. Use `requiresGroup` when supplying an
-argument should require at least one member of a named group.
+A group accepts at most one member by default. Set `required: true` to require one, or set
+`multiple: true` to allow several. Group `requires` and `conflicts` apply whenever any member is
+supplied. Use `requiresGroup` when supplying an argument should require at least one member of a
+named group.
 
 ```ts
 import {
@@ -1546,10 +1447,10 @@ console.log(publish.tryParse(['--help'])); // Shows the group alternatives
 
 ### Cross-argument validation
 
-Use `validate(args)` for checks involving multiple parsed values. It receives
-the same typed arguments as the handler. Return an issue with `argumentName`
-and `message` to report an `InvalidValue` error. Use `relatedArguments` to
-identify other declared arguments involved in the error.
+Use `validate(args)` for checks involving multiple parsed values. It receives the same typed
+arguments as the handler. Return an issue with `argumentName` and `message` to report an
+`InvalidValue` error. Use `relatedArguments` to identify other declared arguments involved in the
+error.
 
 ```ts
 const range = command('range', {
@@ -1569,10 +1470,9 @@ const range = command('range', {
 });
 ```
 
-After the selected command path resolves defaults, overrides, and built-in
-relations, validators run from leaf to root. A validator succeeds by returning
-`undefined`. `runParsed()` uses the original parse result. Issues that identify
-a sensitive argument use a generic message in diagnostics.
+After the selected command path resolves defaults, overrides, and built-in relations, validators run
+from leaf to root. A validator succeeds by returning `undefined`. `runParsed()` uses the original
+parse result. Issues that identify a sensitive argument use a generic message in diagnostics.
 
 ## Global arguments and custom help
 
@@ -1601,22 +1501,20 @@ const cli = command('tool', {
 });
 ```
 
-A global named argument is available before or after nested subcommands. It is
-shown in nested help and completion. A handler receives local fields in its
-first parameter. `context.global(globalArgument)` returns a registered global
-value with its exact inferred type.
+A global named argument is available before or after nested subcommands. It is shown in nested help
+and completion. A handler receives local fields in its first parameter.
+`context.global(globalArgument)` returns a registered global value with its exact inferred type.
 
-Use `overrideUsage`, `overrideHelp`, `disableHelpFlag`,
-`disableVersionFlag`, and `disableHelpSubcommand` for custom control output.
+Use `overrideUsage`, `overrideHelp`, `disableHelpFlag`, `disableVersionFlag`, and
+`disableHelpSubcommand` for custom control output.
 
-Set `hideStandardFlagsInSubcommandHelp: true` on a parent command to omit the
-generated help and version flags and any `colorFlag()` switches from its
-descendants' help text. The flags remain available on the command line.
+Set `hideStandardFlagsInSubcommandHelp: true` on a parent command to omit the generated help and
+version flags and any `colorFlag()` switches from its descendants' help text. The flags remain
+available on the command line.
 
 ## Shell completions
 
-Generate scripts for Bash, Zsh, Fish, and PowerShell with a completion
-subcommand:
+Generate scripts for Bash, Zsh, Fish, and PowerShell with a completion subcommand:
 
 ```ts
 import {
@@ -1648,9 +1546,9 @@ const cli = command('tiny-git', {
 process.exitCode = await cli.run();
 ```
 
-The generated scripts include visible options, aliases, built-ins, nested
-subcommands, and static parser values. Hidden arguments and commands are
-omitted. Plain `cli.run()` detects and serves dynamic completion requests.
+The generated scripts include visible options, aliases, built-ins, nested subcommands, and static
+parser values. Hidden arguments and commands are omitted. Plain `cli.run()` detects and serves
+dynamic completion requests.
 
 Use parser metadata for static values and path completion:
 
@@ -1678,33 +1576,29 @@ const packageOption = option('package', parsers.string, {
 });
 ```
 
-Providers can return an array, a promise, or an async iterable. Scripts can
-also be generated directly with `generateCompletion(cli, shell, options)`.
+Providers can return an array, a promise, or an async iterable. Scripts can also be generated
+directly with `generateCompletion(cli, shell, options)`.
 
-Dynamic providers can read preceding parsed arguments and their fallbacks in
-`context.values`. Pass `config` and `env` to `resolveDynamicCompletion()` to
-use the same inputs as a command invocation. The shell completion request
-served by `run()` uses that invocation's `config` and `env`.
+Dynamic providers can read preceding parsed arguments and their fallbacks in `context.values`. Pass
+`config` and `env` to `resolveDynamicCompletion()` to use the same inputs as a command invocation.
+The shell completion request served by `run()` uses that invocation's `config` and `env`.
 
 ## Command metadata and documentation
 
-Set `helpHeading` on a subcommand to place it under a custom heading in the
-parent's help, Markdown, and man pages. For example, give `clone` and `fetch`
-the heading `Repository` to list them together. Subcommands without a heading
-appear under `Commands`.
+Set `helpHeading` on a subcommand to place it under a custom heading in the parent's help, Markdown,
+and man pages. For example, give `clone` and `fetch` the heading `Repository` to list them together.
+Subcommands without a heading appear under `Commands`.
 
-Set `examples` on a command or subcommand to include an Examples section in
-`--help`, Markdown, and man pages. Examples appear in declaration order.
-Terminal help adds a `$` prompt before each command. Omit `description` for
-a compact list of invocations.
+Set `examples` on a command or subcommand to include an Examples section in `--help`, Markdown, and
+man pages. Examples appear in declaration order. Terminal help adds a `$` prompt before each
+command. Omit `description` for a compact list of invocations.
 
-Use an `args` object keyed by the command's declared argument names. Required
-arguments must be present. Use arrays for arguments that collect multiple
-values, booleans for flags, and integers for counters. The renderer adds the
-command path, option spellings, and shell quoting. Use `args: {}` for a command
-that accepts an argument-free invocation, or `command` for a full shell snippet.
-Use canonical enum values and a raw token string for parsers that return
-objects. Application parsers and validators run when executing the CLI.
+Use an `args` object keyed by the command's declared argument names. Required arguments must be
+present. Use arrays for arguments that collect multiple values, booleans for flags, and integers for
+counters. The renderer adds the command path, option spellings, and shell quoting. Use `args: {}`
+for a command that accepts an argument-free invocation, or `command` for a full shell snippet. Use
+canonical enum values and a raw token string for parsers that return objects. Application parsers
+and validators run when executing the CLI.
 
 ```ts
 const cli = command('tiny-git', {
@@ -1752,37 +1646,32 @@ await Bun.write('tiny-git.md', markdown);
 await Bun.write('tiny-git.1', man);
 ```
 
-Handlers, parser `parse` functions, and dynamic completion callbacks are
-omitted. Metadata arrays and nested records are frozen. Hidden arguments,
-aliases, and subcommands are omitted by default; pass `{ includeHidden: true }`
-to `describeCommand()`, `renderMarkdown()`, or `renderManPage()` to include
-them.
+Handlers, parser `parse` functions, and dynamic completion callbacks are omitted. Metadata arrays
+and nested records are frozen. Hidden arguments, aliases, and subcommands are omitted by default;
+pass `{ includeHidden: true }` to `describeCommand()`, `renderMarkdown()`, or `renderManPage()` to
+include them.
 
-Nested command metadata keeps local arguments in `arguments` and ancestor
-globals in `inheritedArguments`. The root command has an empty
-`inheritedArguments` array. Documentation renderers include each inherited
-global once in the nested command's options.
+Nested command metadata keeps local arguments in `arguments` and ancestor globals in
+`inheritedArguments`. The root command has an empty `inheritedArguments` array. Documentation
+renderers include each inherited global once in the nested command's options.
 
-Defaults are exposed only when they can be represented by `MetadataValue`.
-Strings, booleans, `null`, finite numbers, plain objects, and arrays are
-copied recursively; `bigint`, `Date`, `URL`, and `RegExp` values use stable
-string forms. Functions, symbols, `undefined`, non-finite numbers, class
-instances, accessor properties, sparse arrays, cycles, and other unsupported
-values omit `defaultValue`. Composite values are copied all-or-nothing so an
-unsupported element cannot shift array positions or partially rewrite a
-default. `hasDefaultValue` still reports that the argument was configured with
-a default. The same safe-value rules apply to relation expectations and
+Defaults are exposed only when they can be represented by `MetadataValue`. Strings, booleans,
+`null`, finite numbers, plain objects, and arrays are copied recursively; `bigint`, `Date`, `URL`,
+and `RegExp` values use stable string forms. Functions, symbols, `undefined`, non-finite numbers,
+class instances, accessor properties, sparse arrays, cycles, and other unsupported values omit
+`defaultValue`. Composite values are copied all-or-nothing so an unsupported element cannot shift
+array positions or partially rewrite a default. `hasDefaultValue` still reports that the argument
+was configured with a default. The same safe-value rules apply to relation expectations and
 `defaultMissingValue`.
 
-Metadata also includes `defaultIf`, `argsOverrideSelf`, collection defaults,
-and enum `choices` with aliases and descriptions. Hidden enum choices follow
-the same `includeHidden` setting as hidden arguments.
+Metadata also includes `defaultIf`, `argsOverrideSelf`, collection defaults, and enum `choices` with
+aliases and descriptions. Hidden enum choices follow the same `includeHidden` setting as hidden
+arguments.
 
 ## Deprecation warnings
 
-Set `deprecated` to a replacement message on a command or argument. Use
-`deprecatedAliases` to warn only for specific aliases already declared in
-`aliases` or `visibleAliases`:
+Set `deprecated` to a replacement message on a command or argument. Use `deprecatedAliases` to warn
+only for specific aliases already declared in `aliases` or `visibleAliases`:
 
 ```ts
 import {
@@ -1807,13 +1696,12 @@ console.log(getWarnings(result));
 await cli.runParsed(result);
 ```
 
-Parsing collects immutable structured warnings without printing them.
-`run()` and `runParsed()` write warnings to stderr before execution or a parse
-failure. Set `onWarning` to receive each warning yourself; a no-op callback
-suppresses output. Help, version, and completion output do not emit warnings.
-Warnings are collected once per deprecated spelling and command path.
-Argument warnings require explicit CLI input; environment values, configuration,
-and defaults do not warn. Alias warnings apply to exact alias spellings.
+Parsing collects immutable structured warnings without printing them. `run()` and `runParsed()`
+write warnings to stderr before execution or a parse failure. Set `onWarning` to receive each
+warning yourself; a no-op callback suppresses output. Help, version, and completion output do not
+emit warnings. Warnings are collected once per deprecated spelling and command path. Argument
+warnings require explicit CLI input; environment values, configuration, and defaults do not warn.
+Alias warnings apply to exact alias spellings.
 
 ## Development
 

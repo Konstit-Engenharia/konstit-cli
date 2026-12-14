@@ -1,0 +1,64 @@
+{
+  "$schema": "https://dprint.dev/schemas/v0.json",
+  "indentWidth": 2,
+  "useTabs": false,
+  "lineWidth": 80,
+  "newLineKind": "lf",
+  "typescript": {
+    "lineWidth": 140,
+    "indentWidth": 2,
+    "arrayPattern.trailingCommas": "always",
+    "arrowFunction.useParentheses": "force",
+    "bracePosition": "sameLine",
+    "enumDeclaration.memberSpacing": "maintain",
+    "enumDeclaration.trailingCommas": "always",
+    "exportDeclaration.sortNamedExports": "caseInsensitive",
+    "exportDeclaration.sortTypeOnlyExports": "last",
+    "importDeclaration.forceMultiLine": "whenMultiple",
+    "importDeclaration.sortNamedImports": "caseInsensitive",
+    "importDeclaration.sortTypeOnlyImports": "last",
+    "module.sortExportDeclarations": "caseInsensitive",
+    "module.sortImportDeclarations": "caseInsensitive",
+    "objectExpression.trailingCommas": "onlyMultiLine",
+    "quoteProps": "consistent",
+    "quoteStyle": "alwaysSingle",
+    "semicolons": "always",
+    "singleBodyPosition": "nextLine",
+    "typeLiteral.trailingCommas": "always",
+    "useBraces": "always"
+  },
+  "json": {
+    "lineWidth": 80
+  },
+  "markdown": {
+    "lineWidth": 100,
+    "textWrap": "always"
+  },
+  "toml": {},
+  "excludes": [
+    "**/*-lock.json",
+    "**/.cache",
+    "**/.codegraph",
+    "**/coverage",
+    "**/build",
+    "**/dist",
+    "**/node_modules",
+    "**/prebuilds",
+    "**/corpus"
+  ],
+  "shebangs": {
+    "#!/bin/sh": "sh",
+    "#!/usr/bin/env bash": "sh",
+    "#!/usr/bin/env bun": "ts"
+  },
+  "plugins": [
+    "npm:@dprint/typescript@0.104.2",
+    "npm:@dprint/json@0.28.3",
+    "npm:@dprint/markdown@0.31.1",
+    "npm:@dprint/toml@0.11.3",
+    "npm:@dprint/dockerfile@0.11.0",
+    "https://plugins.dprint.dev/cmakefmt/cmakefmt-v2.4.0.wasm",
+    "npm:@dprint/shfmt@0.4.0",
+    "npm:dprint-plugin-yaml@0.6.0"
+  ]
+}

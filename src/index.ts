@@ -1,14 +1,14 @@
 export {
-  type ArgumentOptions,
   colorFlag,
   count,
-  type CountOptions,
   flag,
+  option,
+  positional,
+  type ArgumentOptions,
+  type CountOptions,
   type FlagOptions,
   type NamedArgumentOptions,
-  option,
   type OptionOptions,
-  positional,
   type PositionalOptions,
   type ValueCountRange,
 } from './argument/index.js';
@@ -36,19 +36,19 @@ export type {
   RunParsedOptions,
 } from './command/types.js';
 export { hookToken } from './command/types.js';
-export { type CompletionShell, completionShells, isCompletionShell } from './completion/shell.js';
+export { completionShells, isCompletionShell, type CompletionShell } from './completion/shell.js';
 export { loadConfig, loadConfigs } from './configuration/load.js';
-export { type CommandConfigSchema, generateConfigSchema } from './configuration/schema.js';
+export { generateConfigSchema, type CommandConfigSchema } from './configuration/schema.js';
 export type { CommandConfig, ConfigValue, ParseOptions } from './configuration/shape.js';
 export {
+  validateConfig,
   type ConfigValidationIssue,
   type ConfigValidationIssueKind,
   type ConfigValidationResult,
-  validateConfig,
 } from './configuration/validation.js';
 export { describeCommand } from './metadata/describe.js';
-export { type ManPageOptions, renderManPage } from './metadata/man-page.js';
-export { type MarkdownOptions, renderMarkdown } from './metadata/markdown.js';
+export { renderManPage, type ManPageOptions } from './metadata/man-page.js';
+export { renderMarkdown, type MarkdownOptions } from './metadata/markdown.js';
 export type {
   ArgumentArityMetadata,
   ArgumentMetadata,
@@ -67,26 +67,26 @@ export type {
   ValueConditionMetadata,
 } from './metadata/types.js';
 export {
+  parsers,
   type CompletionValueHint,
   type EnumParserOptions,
   type EnumValue,
   type KeyValuePair,
   type ListParserOptions,
   type PairParserOptions,
-  parsers,
   type PathParserOptions,
   type RangeParserOptions,
   type ValueParser,
   type ValueParserOptions,
   type ValuePathSegment,
 } from './parser/index.js';
-export { type DeprecationWarning, getWarnings } from './result/deprecation.js';
+export { getWarnings, type DeprecationWarning } from './result/deprecation.js';
 export {
   CliError,
-  type CliErrorDetails,
   CommandFailure,
   DisplayKind,
   ErrorKind,
+  type CliErrorDetails,
   type ParseDisplay,
   type ParseFailure,
   type ParseOutcome,

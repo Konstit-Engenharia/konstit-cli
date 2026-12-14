@@ -11,6 +11,10 @@
     "declarative",
     "typescript"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Konstit-Engenharia/konstit-cli.git"
+  },
   "license": "MIT",
   "author": {
     "name": "KONSTIT ENGENHARIA E TECNOLOGIA LTDA",
@@ -28,18 +32,7 @@
       "email": "marcelo.marchioro@konstit.com.br"
     }
   ],
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Konstit-Engenharia/konstit-cli.git"
-  },
-  "files": [
-    "dist",
-    "README.md",
-    "LICENSE"
-  ],
   "type": "module",
-  "module": "./dist/index.js",
-  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -54,9 +47,13 @@
       "import": "./dist/testing.js"
     }
   },
-  "publishConfig": {
-    "access": "public"
-  },
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "bun run build:artifacts && bun run build:validate",
     "build:artifacts": "bun run build:clean && bun run --parallel build:js build:types",
@@ -71,22 +68,23 @@
     "coverage": "bun test --dots --coverage",
     "typecheck": "bun --no-script check",
     "check": "bun run --parallel typecheck coverage build",
-    "format": "bunx --bun dprint fmt",
-    "format:check": "bunx --bun dprint check",
-    "lint": "bun run --parallel typecheck lint:biome lint:oxlint",
-    "lint:biome": "bunx @biomejs/biome check",
+    "format": "bunx dprint fmt",
+    "format:check": "bunx dprint check",
+    "lint": "bun run --parallel typecheck lint:oxlint",
     "lint:oxlint": "bunx oxlint --type-aware"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
     "@types/bun": "1.4.5",
-    "dprint": "0.65.0",
+    "dprint": "0.67.1",
     "mitata": "1.0.34",
-    "oxlint": "1.95.0",
+    "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2"
   },
   "engines": {
     "bun": ">=1.4.5"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

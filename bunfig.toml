@@ -1,5 +1,14 @@
 telemetry = false
 
+[install]
+exact = true
+
+[console]
+depth = 6
+
+[run]
+bun = true
+
 [test]
 root = "test"
 coverageThreshold = 1.0
@@ -12,7 +21,3 @@ coveragePathIgnorePatterns = [
   "bench/**",
   "fixtures/**",
 ]
-
-[fmt]
-ignorePatterns = ["**/**", "!package.json"]
-sortPackageJson = true

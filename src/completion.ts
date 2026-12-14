@@ -1,4 +1,5 @@
 export {
+  resolveDynamicCompletion,
   type DynamicCompletionCandidate,
   type DynamicCompletionCandidateInput,
   type DynamicCompletionContext,
@@ -8,8 +9,7 @@ export {
   type DynamicCompletionRawValues,
   type DynamicCompletionResult,
   type DynamicCompletionValues,
-  resolveDynamicCompletion,
 } from './completion/dynamic.js';
 export { dynamicCompletionEnvironment } from './completion/dynamic/script.js';
-export { type CompletionShell, completionShells, isCompletionShell } from './completion/shell.js';
-export { type CompletionOptions, generateCompletion } from './completion/static.js';
+export { completionShells, isCompletionShell, type CompletionShell } from './completion/shell.js';
+export { generateCompletion, type CompletionOptions } from './completion/static.js';

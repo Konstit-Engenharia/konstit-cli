@@ -3,6 +3,10 @@ import {
   expect,
   test,
 } from 'bun:test';
+import type {
+  Infer,
+  ParseOptions,
+} from '../src';
 import {
   colorFlag,
   command,
@@ -12,10 +16,6 @@ import {
   option,
   parsers,
   positional,
-} from '../src';
-import type {
-  Infer,
-  ParseOptions,
 } from '../src';
 import { getArgumentDefinition } from '../src/argument';
 import { recordSuppliedArgument } from '../src/command/parsing/argument-state';
@@ -688,12 +688,8 @@ describe('conditional defaults', () => {
         { source: 'second', target: 'first', value: 'one', hasEquals: true, equals: 'two' },
       ],
     } as unknown as CommandDefinition;
-    expect(() =>
-      applyConditionalDefaults(definition, {
-        values: { first: 'one', second: undefined },
-        argumentStates: new Map(),
-      }, {})
-    ).toThrow('dependency cycle');
+    expect(() => applyConditionalDefaults(definition, { values: { first: 'one', second: undefined }, argumentStates: new Map() }, {}))
+      .toThrow('dependency cycle');
 
     const color = colorFlag('color');
     const source = option('source', parsers.string);
