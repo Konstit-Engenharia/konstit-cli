@@ -99,7 +99,7 @@ function suggestValues(
   allowed?: ReadonlySet<string>,
 ): ParserSuggestions {
   const compound = parser === undefined ? undefined : compoundOf(parser);
-  if (compound === undefined || (compound.kind === 'object' && parser?.completions !== undefined)) {
+  if (compound === undefined || compound.wholeTokenCompletions) {
     const candidates = parserCompletionCandidates(parser);
     return {
       current,

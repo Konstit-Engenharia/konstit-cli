@@ -198,7 +198,7 @@ export function recordParser<Key extends string, Value>(
       return Object.freeze(entries);
     },
     {},
-    { compound: { kind: 'record', separator, item, maxItems, key, keyValueSeparator } },
+    { compound: { kind: 'record', separator, item, maxItems, key, value, keyValueSeparator } },
   );
 }
 

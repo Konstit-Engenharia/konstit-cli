@@ -46,6 +46,8 @@ export interface ObjectFieldMetadata {
 export interface ParserMetadata {
   /** The parser's default value placeholder in usage and help. */
   readonly label: string;
+  /** The input structure of a compound parser. Omitted for leaf parsers. */
+  readonly kind?: 'list' | 'pair' | 'tuple' | 'union' | 'record' | 'object';
   /** Raw input strings offered as completions. */
   readonly completions?: readonly string[];
   /** The file or directory fallback for value completion. */
@@ -54,12 +56,24 @@ export interface ParserMetadata {
   readonly choices?: readonly EnumValue[];
   /** Whether enum values or object field names, including aliases, match case-insensitively. */
   readonly ignoreCase?: boolean;
+  /** Parser for each list item. */
+  readonly item?: ParserMetadata;
+  /** Parsers for tuple positions in declaration order. */
+  readonly items?: readonly ParserMetadata[];
+  /** Parsers in the order a union tries them, including alternatives with identical labels. */
+  readonly alternatives?: readonly ParserMetadata[];
+  /** Parser for the key of a pair or each record entry. */
+  readonly key?: ParserMetadata;
+  /** Parser for the value of a pair or each record entry. */
+  readonly value?: ParserMetadata;
   /** Canonical fields in declaration order for an object parser. */
   readonly fields?: readonly ObjectFieldMetadata[];
-  /** Literal separator between object fields. */
+  /** Literal separator between list items, tuple positions, pair sides, record entries or object fields. */
   readonly separator?: string;
-  /** Literal separator between an object field name and its value. */
+  /** Literal separator between a record key or object field name and its value. */
   readonly keyValueSeparator?: string;
+  /** Maximum list items or record entries per token. Omitted when unbounded. */
+  readonly maxItems?: number;
 }
 
 /** Minimum and maximum values consumed by one argument. A null maximum is unbounded. */

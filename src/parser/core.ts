@@ -47,7 +47,7 @@ export interface ValueParserOptions {
   readonly completionHint?: CompletionValueHint;
 }
 
-type CompoundParser =
+type CompoundSchema =
   | ObjectSchema
   | { readonly kind: 'union'; readonly alternatives: readonly ValueParser<unknown>[]; }
   | { readonly kind: 'tuple'; readonly separator: string; readonly fields: readonly ValueParser<unknown>[]; }
@@ -58,11 +58,16 @@ type CompoundParser =
     readonly item: ValueParser<unknown>;
     readonly maxItems: number | undefined;
     readonly key: ValueParser<string>;
+    readonly value: ValueParser<unknown>;
     readonly keyValueSeparator: string;
   }
   | { readonly kind: 'pair'; readonly separator: string; readonly key: ValueParser<unknown>; readonly value: ValueParser<unknown>; };
 
-// Child choices apply to a fragment, never to the whole token exposed in parser.completions.
+export type CompoundParser = CompoundSchema & {
+  /** A wrapper replaced fragment suggestions while retaining the input schema. */
+  readonly wholeTokenCompletions?: true;
+};
+
 const compounds = new WeakMap<ValueParser<unknown>, CompoundParser>();
 
 export function compoundOf(parser: ValueParser<unknown>): CompoundParser | undefined {
@@ -311,8 +316,7 @@ function composedParserMetadata<Value>(
 ): ParserMetadata {
   const compound = compoundOf(parser);
   return {
-    // Object fields still describe the input when a wrapper replaces its suggestions.
-    compound: options.completions === undefined || compound?.kind === 'object' ? compound : undefined,
+    compound: compound === undefined || options.completions === undefined ? compound : { ...compound, wholeTokenCompletions: true },
     ...(choices === undefined ? {} : { choices }),
     ...(parser.ignoreCase === undefined ? {} : { ignoreCase: parser.ignoreCase }),
   };

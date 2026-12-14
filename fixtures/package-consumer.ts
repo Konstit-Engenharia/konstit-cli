@@ -320,6 +320,14 @@ function _checkConsumerMetadataTypes() {
   const _fields: readonly ObjectFieldMetadata[] | undefined = serverParser?.fields;
   const _fallback: MetadataValue | undefined = _fields?.[1]?.defaultValue;
   const _child: ParserMetadata | undefined = _fields?.[1]?.parser;
+  const _kind: 'list' | 'pair' | 'tuple' | 'union' | 'record' | 'object' | undefined = _child?.kind;
+  const _key: ParserMetadata | undefined = _child?.key;
+  const _limit: number | undefined = _child?.value?.maxItems;
+  const _alternatives: readonly ParserMetadata[] | undefined = _child?.value?.item?.items?.[0]?.alternatives;
+  // @ts-expect-error nested parser arrays are immutable
+  _child?.items?.reverse();
+  // @ts-expect-error parser metadata excludes executable methods
+  _alternatives?.[0]?.parse('auto');
   // @ts-expect-error metadata is immutable
   _fields?.[0]?.aliases.push('extra');
   const _markdown: string = renderMarkdown(app);

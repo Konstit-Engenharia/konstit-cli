@@ -46,8 +46,9 @@ const server = cli.parsers.object({
 });
 assert.deepEqual({ ...server.parse('host=web') }, { host: 'web', workers: 2 });
 assert.deepEqual({ ...server.parse('host=web,w=4') }, { host: 'web', workers: 4 });
-const deploy = cli.command('deploy', { args: [cli.option('server', server)] });
-const workerField = cli.describeCommand(deploy).arguments[0]?.parser?.fields?.[1];
+const deploy = cli.command('deploy', { args: [cli.option('server', server), cli.option('limits', limits)] });
+const deployMetadata = cli.describeCommand(deploy);
+const workerField = deployMetadata.arguments[0]?.parser?.fields?.[1];
 assert.deepEqual(workerField, {
   name: 'workers',
   aliases: ['w'],
@@ -55,8 +56,17 @@ assert.deepEqual(workerField, {
   required: false,
   hasDefaultValue: true,
   defaultValue: 2,
-  parser: { label: 'auto|integer', completions: ['auto'] },
+  parser: {
+    label: 'auto|integer',
+    kind: 'union',
+    completions: ['auto'],
+    alternatives: [
+      { label: 'auto', completions: ['auto'], choices: [{ value: 'auto' }] },
+      { label: 'integer' },
+    ],
+  },
 });
+assert.deepEqual(deployMetadata.arguments[1]?.parser?.value, workerField.parser);
 assert.deepEqual((await completion.resolveDynamicCompletion(deploy, ['--server=host=web,'])).candidates, [
   { value: '--server=host=web,workers=', description: 'Worker count' },
 ]);
@@ -64,10 +74,12 @@ assert.deepEqual((await completion.resolveDynamicCompletion(deploy, ['--server=h
   { value: '--server=host=web,workers=auto' },
 ]);
 const queues = cli.command('queues', { args: [cli.option('queue', queue)] });
+assert.deepEqual(cli.describeCommand(queues).arguments[0]?.parser?.items?.[1], workerField.parser);
 assert.deepEqual((await completion.resolveDynamicCompletion(queues, ['--queue=jobs:a'])).candidates, [{ value: '--queue=jobs:auto' }]);
 const transform = cli.parsers.pair(cli.parsers.integer, cli.parsers.list(cli.parsers.enum(['trim', 'upper'])));
 assert.deepEqual(transform.parse('1=trim,upper'), { key: 1, value: ['trim', 'upper'] });
 const plan = cli.command('plan', { args: [cli.option('transform', transform, { repeatable: true })] });
+assert.equal(cli.describeCommand(plan).arguments[0]?.parser?.value?.item?.label, 'trim|upper');
 const invalidPlan = await testing.invoke(plan, ['--transform', '0=trim', '--transform', '1=upper,bad'], {
   formatParseError: ({ occurrence, valuePath }) => `${occurrence} /${valuePath?.join('/')}`,
   parseErrorExitCode: 7,

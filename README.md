@@ -1979,6 +1979,42 @@ Metadata also includes `defaultIf`, `argsOverrideSelf`, collection defaults, and
 aliases and descriptions. Hidden enum choices follow the same `includeHidden` setting as hidden
 arguments.
 
+### Compound parser metadata
+
+Use `argument.parser?.kind` to identify the structure of a token. Each child is another frozen
+`ParserMetadata` object. Leaf parsers omit `kind`. Their `label` is a display placeholder and can be
+shared by different parsers.
+
+| `kind`                             | Children                                              | Settings                                              |
+| ---------------------------------- | ----------------------------------------------------- | ----------------------------------------------------- |
+| [`list`](#lists-and-pairs)         | `item` parses each element                            | `separator`, optional `maxItems`                      |
+| [`pair`](#lists-and-pairs)         | `key` and `value` parse the two sides                 | `separator`                                           |
+| [`tuple`](#unions-and-tuples)      | `items` lists the parsers in position order           | `separator`                                           |
+| [`union`](#unions-and-tuples)      | `alternatives` lists every parser in the order tried  |                                                       |
+| [`record`](#records)               | `key` and `value` apply to each entry                 | `separator`, `keyValueSeparator`, optional `maxItems` |
+| [`object`](#object-field-metadata) | `fields` holds named descriptors with a `parser` each | `separator`, `keyValueSeparator`, `ignoreCase`        |
+
+For example, `web=jobs:auto,api=reports:4` is a record whose values are tuples. To inspect the
+accepted forms of the worker count, follow the second tuple position to its union.
+
+```ts
+const workers = parsers.union(parsers.literal('auto'), parsers.integer);
+const queue = parsers.tuple([parsers.string, workers], { separator: ':' });
+const queues = parsers.record(parsers.string, queue, { maxItems: 4 });
+const app = command('deploy', { args: [option('queues', queues)] });
+const parser = describeCommand(app).arguments[0]?.parser;
+
+parser?.kind; // 'record'
+parser?.value?.separator; // ':'
+parser?.value?.items?.[1]?.alternatives?.map((child) => child.label); // ['auto', 'integer']
+```
+
+Separators include their defaults. `maxItems` limits entries within one token and is absent for
+unbounded lists and records. `map` and `refine` preserve the input structure even when they replace
+whole-token completions. Child choices and completion hints apply to the corresponding part of the
+token. Hidden choices respect `includeHidden` at every level. Sensitive arguments omit the entire
+`parser` entry even with `includeHidden: true`.
+
 ### Object field metadata
 
 For [object parsers](#objects), `describeCommand()` exposes a frozen `parser.fields` array in
@@ -2003,10 +2039,8 @@ fields?.find((field) => field.name === 'port')?.defaultValue; // 8080
 copied into `defaultValue`. Field defaults use the same `MetadataValue` rules as argument defaults.
 
 The object parser also reports `separator`, `keyValueSeparator`, and `ignoreCase` for field names.
-Each field's `parser` contains its own metadata, including `fields` for a nested object or `choices`
-for an enum. `map` and `refine` preserve the input fields even when they override completions.
-Hidden choices respect `includeHidden` at every level. Sensitive arguments omit the entire `parser`
-entry even with `includeHidden: true`.
+Each field's `parser` contains its own metadata, including `fields` for a nested object, `choices`
+for an enum, or any of the [compound parser structures](#compound-parser-metadata).
 
 ## Deprecation warnings
 

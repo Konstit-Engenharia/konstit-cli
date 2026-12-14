@@ -5,6 +5,7 @@ import type { CommandType } from '../command/types.js';
 import { resolveExampleCommand } from '../help/usage.js';
 import {
   compoundOf,
+  type CompoundParser,
   type ValueParser,
 } from '../parser/core.js';
 import type { ObjectSchema } from '../parser/object.js';
@@ -196,18 +197,48 @@ function describeField(field: ObjectSchema['fields'][number], includeHidden: boo
   });
 }
 
-function describeParser(parser: ValueParser<unknown>, includeHidden: boolean): ParserMetadata {
-  const compound = compoundOf(parser);
-  const ignoreCase = compound?.kind === 'object' ? compound.ignoreCase : parser.ignoreCase;
-  return Object.freeze({
-    label: parser.label,
-    ...(compound?.kind === 'object'
-      ? {
-        fields: Object.freeze(compound.fields.map((field) => describeField(field, includeHidden))),
+function describeCompound(compound: CompoundParser, includeHidden: boolean): Omit<ParserMetadata, 'label'> {
+  const child = (parser: ValueParser<unknown>) => describeParser(parser, includeHidden);
+  const { kind } = compound;
+  switch (kind) {
+    case 'union':
+      return { kind, alternatives: Object.freeze(compound.alternatives.map(child)) };
+    case 'tuple':
+      return { kind, separator: compound.separator, items: Object.freeze(compound.fields.map(child)) };
+    case 'list':
+      return {
+        kind,
+        separator: compound.separator,
+        item: child(compound.item),
+        ...(compound.maxItems === undefined ? {} : { maxItems: compound.maxItems }),
+      };
+    case 'pair':
+      return { kind, separator: compound.separator, key: child(compound.key), value: child(compound.value) };
+    case 'record':
+      return {
+        kind,
         separator: compound.separator,
         keyValueSeparator: compound.keyValueSeparator,
-      }
-      : {}),
+        key: child(compound.key),
+        value: child(compound.value),
+        ...(compound.maxItems === undefined ? {} : { maxItems: compound.maxItems }),
+      };
+    case 'object':
+      return {
+        kind,
+        separator: compound.separator,
+        keyValueSeparator: compound.keyValueSeparator,
+        ignoreCase: compound.ignoreCase,
+        fields: Object.freeze(compound.fields.map((field) => describeField(field, includeHidden))),
+      };
+  }
+}
+
+function describeParser(parser: ValueParser<unknown>, includeHidden: boolean): ParserMetadata {
+  const compound = compoundOf(parser);
+  return Object.freeze({
+    label: parser.label,
+    ...(compound === undefined ? {} : describeCompound(compound, includeHidden)),
     ...(parser.completions === undefined
       ? {}
       : { completions: Object.freeze([...parser.completions]) }),
@@ -226,7 +257,7 @@ function describeParser(parser: ValueParser<unknown>, includeHidden: boolean): P
           ),
       ),
     }),
-    ...(ignoreCase === undefined ? {} : { ignoreCase }),
+    ...(parser.ignoreCase === undefined ? {} : { ignoreCase: parser.ignoreCase }),
   });
 }
 

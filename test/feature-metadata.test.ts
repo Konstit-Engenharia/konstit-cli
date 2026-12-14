@@ -85,6 +85,7 @@ test('describes object fields once in declaration order, with their own presence
   const parser = metadata.arguments[0]?.parser;
   expect(parser).toEqual({
     label: 'object',
+    kind: 'object',
     separator: ';',
     keyValueSeparator: ':',
     ignoreCase: true,
