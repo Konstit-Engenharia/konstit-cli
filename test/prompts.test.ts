@@ -13,6 +13,7 @@ import {
   CliError,
   command,
   ErrorKind,
+  flag,
   getValueSource,
   option,
   parsers,
@@ -228,6 +229,69 @@ describe('interactive prompts', () => {
       }),
     ).toBe(0);
     expect(requested).toEqual(['schema']);
+  });
+
+  test('skips cleared targets while preserving prompts for absent options', async () => {
+    const prompt = mock(() => 'work');
+    const handler = mock(() => {});
+    const cli = command('tool', {
+      args: [flag('reset'), option('profile', parsers.string, { prompt: true })],
+      overrides: [['reset', 'profile']],
+      handler,
+    });
+    for (const argv of [['--reset'], ['--profile=prod', '--reset']]) {
+      expect(await cli.run({ argv, prompt })).toBe(0);
+    }
+    expect(prompt).not.toHaveBeenCalled();
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(await cli.run({ argv: [], prompt })).toBe(0);
+    expect(prompt).toHaveBeenCalledTimes(1);
+  });
+
+  test('prompts for an unfinished CLI option before applying overrides in either order', async () => {
+    const prompt = mock(() => 'work');
+    const cli = command('tool', {
+      args: [flag('reset'), option('profile', parsers.string, { prompt: true })],
+      overrides: [['reset', 'profile']],
+      handler: ({ profile, reset }) => {
+        expect(reset).toBe(true);
+        expect(profile).toBeUndefined();
+      },
+    });
+    for (const argv of [['--reset', '--profile'], ['--profile', '--reset']]) {
+      expect(await cli.run({ argv, prompt })).toBe(0);
+    }
+    expect(prompt).toHaveBeenCalledTimes(2);
+  });
+
+  test('keeps chained override targets suppressed after their source is cleared', async () => {
+    const prompt = mock(() => 'unexpected');
+    const cli = command('tool', {
+      args: [
+        flag('reset'),
+        option('profile', parsers.string, { prompt: true }),
+        option('token', parsers.string, { prompt: true }),
+      ],
+      overrides: [['reset', 'profile'], ['profile', 'token']],
+      handler: (args) => {
+        expect(args).toEqual({ reset: true, profile: undefined, token: undefined });
+      },
+    });
+    expect(await cli.run({ argv: ['--reset', '--profile', 'work'], prompt })).toBe(0);
+    expect(prompt).not.toHaveBeenCalled();
+  });
+
+  test('reports a required override target that a prompt cannot restore', async () => {
+    const prompt = mock(() => 'unexpected');
+    const cli = command('tool', {
+      args: [flag('reset'), option('profile', parsers.string, { prompt: true, required: true })],
+      overrides: [['reset', 'profile']],
+      handler: () => {},
+    });
+    const stderr = mock((_text: string) => {});
+    expect(await cli.run({ argv: ['--reset'], prompt, stderr, color: false })).toBe(2);
+    expect(prompt).not.toHaveBeenCalled();
+    expect(stderr.mock.calls.flat().join('')).toContain('--profile');
   });
 
   test('does not prompt supplied values, displays, or noninteractive failures', async () => {

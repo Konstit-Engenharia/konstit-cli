@@ -21,6 +21,8 @@ export interface ParseSessionData {
   colorMode?: ColorMode;
   /** Whether the invocation requested JSON output. */
   jsonRequested?: boolean;
+  /** CLI override targets captured before lower-precedence sources are applied. */
+  overrideTargets?: Map<string, ReadonlySet<string>>;
 }
 
 export interface CollectingParseSession extends ParseSessionData {

@@ -85,6 +85,7 @@ export type { ColorMode } from './types.js';
 export const outputColorModes = new WeakMap<object, ColorMode>();
 export const jsonOutputModes = new WeakMap<object, boolean>();
 export const externalCommandDefinitions = new WeakMap<object, ReadonlyMap<string, CommandDefinition>>();
+export const overriddenArgumentTargets = new WeakMap<object, ReadonlyMap<string, ReadonlySet<string>>>();
 
 export function parseConfigured<Value>(
   definition: CommandDefinition,
@@ -116,6 +117,9 @@ export function parseConfigured<Value>(
     if (session.externalCommands !== undefined) {
       externalCommandDefinitions.set(value as object, session.externalCommands);
     }
+    if (session.overrideTargets !== undefined) {
+      overriddenArgumentTargets.set(value as object, session.overrideTargets);
+    }
     if (completed.colorMode !== undefined) {
       outputColorModes.set(outcome, completed.colorMode);
     }
@@ -140,6 +144,9 @@ export function parseConfigured<Value>(
     if (failure instanceof CliError) {
       if (session.externalCommands !== undefined) {
         externalCommandDefinitions.set(failure, session.externalCommands);
+      }
+      if (session.overrideTargets !== undefined) {
+        overriddenArgumentTargets.set(failure, session.overrideTargets);
       }
       setWarnings(failure, session.warnings);
     }
@@ -352,6 +359,11 @@ function parseDefinition(
     tokenIndex: suppliedArgument(state, conflictingArgument.name)?.tokenIndex,
   };
   const overriddenTargets = collectOverrideTargets(definition, state);
+  if (overriddenTargets.size > 0) {
+    // A cleared value looks absent to prompt discovery, even when its source was also cleared.
+    session.overrideTargets ??= new Map();
+    session.overrideTargets.set(path.join('\u0000'), overriddenTargets);
+  }
   applyEnvironmentFallbacks(
     definition,
     state,

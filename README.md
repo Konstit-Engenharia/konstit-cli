@@ -305,7 +305,10 @@ await login.run({ interactive: true });
 ```
 
 Prompt answers use the configured parser and validation rules. `getValueSource()` returns `'prompt'`
-for a value supplied by a prompt.
+for a value supplied by a prompt. If a CLI override clears an optional value, the runner skips its
+prompt. For example, with `overrides: [['reset', 'profile']]`, `--reset` leaves the profile at its
+default or absent value. An explicit `--profile` without its required value still prompts because
+the parser must finish reading the option before it applies overrides.
 
 ### Handler input and output
 

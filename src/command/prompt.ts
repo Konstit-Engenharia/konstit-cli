@@ -6,6 +6,7 @@ import {
 } from '../result/error.js';
 import {
   externalCommandDefinitions,
+  overriddenArgumentTargets,
   tryParseConfigured,
 } from './parsing/runtime.js';
 import type { CommandDefinition } from './schema.js';
@@ -143,10 +144,11 @@ function targetsFromError(
     : error.argumentName === undefined
     ? []
     : [error.argumentName];
+  const overridden = overriddenArgumentTargets.get(error)?.get(error.commandPath.join('\u0000'));
   const targets: PromptTarget[] = [];
   for (const name of names) {
     const argument = command.arguments.find((candidate) => candidate.name === name);
-    if (canPrompt(argument) && !prompted.has(promptKey(error.commandPath, name))) {
+    if (canPrompt(argument) && !overridden?.has(name) && !prompted.has(promptKey(error.commandPath, name))) {
       targets.push({ argument, commandPath: error.commandPath });
     }
   }
@@ -158,13 +160,16 @@ function targetsFromValue(
   value: unknown,
   prompted: ReadonlySet<string>,
   externalCommands?: ReadonlyMap<string, CommandDefinition>,
+  overrideTargets?: ReadonlyMap<string, ReadonlySet<string>>,
   commandPath: readonly string[] = [definition.name],
 ): PromptTarget[] {
   const values = value as Record<string, unknown>;
+  const overridden = overrideTargets?.get(commandPath.join('\u0000'));
   const targets = definition.arguments
     .filter((argument) =>
       canPrompt(argument)
       && values[argument.name] === undefined
+      && !overridden?.has(argument.name)
       && !prompted.has(promptKey(commandPath, argument.name))
     )
     .map((argument) => ({ argument, commandPath }));
@@ -182,7 +187,7 @@ function targetsFromValue(
   const child = definition.subcommands.find(({ name }) => name === selected.name) ?? externalCommands?.get(childPath.join('\u0000'));
   return child === undefined
     ? targets
-    : [...targets, ...targetsFromValue(child, selected.args, prompted, externalCommands, childPath)];
+    : [...targets, ...targetsFromValue(child, selected.args, prompted, externalCommands, overrideTargets, childPath)];
 }
 
 function promptRequest(target: PromptTarget): PromptRequest {
@@ -216,7 +221,13 @@ export async function promptConfiguredResult<Value>(
         const targets: readonly PromptTarget[] = result.type === 'error'
           ? targetsFromError(definition, result.error, prompted)
           : result.type === 'value'
-          ? targetsFromValue(definition, result.value, prompted, externalCommandDefinitions.get(result.value as object))
+          ? targetsFromValue(
+            definition,
+            result.value,
+            prompted,
+            externalCommandDefinitions.get(result.value as object),
+            overriddenArgumentTargets.get(result.value as object),
+          )
           : [];
         state = targets.length === 0
           ? { phase: 'done', result }
