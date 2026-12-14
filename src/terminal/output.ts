@@ -1,6 +1,62 @@
 /** Receives one output chunk. The runner awaits the result and ignores its value. */
 export type OutputWriter = (chunk: string) => unknown;
 
+export interface WriteBatchesOptions<T> {
+  /** Receives each buffered chunk in order. */
+  readonly write: OutputWriter;
+  /** Produces the complete record, including any delimiter or newline. */
+  readonly serialize: (record: T) => string;
+  /** Flush threshold in UTF-16 code units. Defaults to 65,536. */
+  readonly bufferSize?: number;
+  /** Set to 'stop' to end successfully on a writer's EPIPE. Defaults to 'throw'. */
+  readonly brokenPipe?: 'stop' | 'throw';
+}
+
+/** Writes whole records, awaiting each chunk and flushing at every batch boundary. */
+export async function writeBatches<T>(
+  batches: AsyncIterable<readonly T[]>,
+  { write, serialize, bufferSize = 64 * 1024, brokenPipe = 'throw' }: WriteBatchesOptions<T>,
+): Promise<void> {
+  if (!Number.isSafeInteger(bufferSize) || bufferSize < 1) {
+    throw new RangeError('bufferSize must be a positive safe integer');
+  }
+
+  const parts: string[] = [];
+  let length = 0;
+
+  async function flush(): Promise<boolean> {
+    const chunk = parts.join('');
+    parts.length = 0;
+    length = 0;
+    try {
+      await write(chunk);
+      return true;
+    } catch (error) {
+      if (brokenPipe === 'stop' && typeof error === 'object' && error !== null && 'code' in error && error.code === 'EPIPE') {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  for await (const batch of batches) {
+    for (const record of batch) {
+      const text = serialize(record);
+      if (text.length === 0) {
+        continue;
+      }
+      parts.push(text);
+      length += text.length;
+      if (length >= bufferSize && !(await flush())) {
+        return;
+      }
+    }
+    if (length > 0 && !(await flush())) {
+      return;
+    }
+  }
+}
+
 export type OutputChannel = 'stdout' | 'stderr';
 
 export async function writeOutput(channel: OutputChannel, chunk: string, writer?: OutputWriter): Promise<void> {

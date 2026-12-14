@@ -16,6 +16,7 @@ import {
   positional,
   renderManPage,
   renderMarkdown,
+  writeBatches,
   type CommandConfig,
   type CommandConfigSchema,
   type CommandExample,
@@ -50,6 +51,7 @@ import {
   type ValueParser,
   type ValuePathSegment,
   type ValueSource,
+  type WriteBatchesOptions,
 } from '@konstit/cli';
 import {
   dynamicCompletionEnvironment,
@@ -183,6 +185,25 @@ const _script: string = generateCompletion(
   completionOptions,
 );
 const _errorType: typeof CliError = CliError;
+
+function _checkBatchTypes(batches: AsyncIterable<readonly (readonly string[])[]>, write: OutputWriter) {
+  const options: WriteBatchesOptions<readonly string[]> = {
+    write,
+    serialize: (row) => row.join(','),
+    brokenPipe: 'stop',
+    bufferSize: 1024,
+  };
+  const _written: Promise<void> = writeBatches(batches, options);
+  void writeBatches(batches, {
+    write,
+    serialize(row) {
+      type _Row = Expect<Equal<typeof row, readonly string[]>>;
+      return JSON.stringify(row);
+    },
+  });
+  // @ts-expect-error serializers must return strings synchronously
+  void writeBatches(batches, { write, serialize: async () => '' });
+}
 
 function _checkConsumerRunTypes() {
   const chunks: string[] = [];

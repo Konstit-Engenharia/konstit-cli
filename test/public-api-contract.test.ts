@@ -31,6 +31,7 @@ test('keeps the runtime package exports explicit', () => {
     'renderManPage',
     'renderMarkdown',
     'validateConfig',
+    'writeBatches',
   ]);
   expect(Object.keys(completionApi).sort()).toEqual([
     'completionShells',

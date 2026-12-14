@@ -496,6 +496,44 @@ failures include the message, command path, and exit code. Deprecation warnings 
 target, name, message, and command path. An `onWarning` callback still receives warnings in place of
 stderr output. Help, version, and handler writes keep their usual formats.
 
+### Streaming batches of records
+
+Use `writeBatches()` when an async iterable yields arrays of records. The serializer returns each
+complete record synchronously, including any quoting, separators, or line endings. This example
+writes JSON Lines to the handler's stdout.
+
+```ts
+import {
+  command,
+  writeBatches,
+} from '@konstit/cli';
+
+async function* pages() {
+  yield [{ id: 1 }, { id: 2 }];
+  yield [{ id: 3 }];
+}
+
+const list = command('list', {
+  handler: (_args, { stdout }) =>
+    writeBatches(pages(), {
+      write: stdout,
+      serialize: (row) => `${JSON.stringify(row)}\n`,
+      brokenPipe: 'stop',
+    }),
+});
+```
+
+`writeBatches()` buffers the serialized strings and awaits each write before serializing another
+record or requesting the next batch. It flushes when the accumulated text reaches `bufferSize` and
+at the end of each batch. Empty output produces no writes. The threshold defaults to 65,536 UTF-16
+code units (`string.length`) and must be a positive safe integer. A chunk can exceed the threshold
+because the helper keeps each record intact.
+
+By default, writer failures reject the returned `Promise<void>`. Use `brokenPipe: 'stop'` for
+commands that should succeed when a downstream reader such as `head` closes the pipe. If the writer
+throws or rejects with `code: 'EPIPE'`, the helper stops consuming records and closes the iterator.
+Other write errors and all input, serialization, and cleanup errors still propagate.
+
 ## Testing commands
 
 `invoke(cli, argv)` from `@konstit/cli/testing` runs a command in process with the supplied

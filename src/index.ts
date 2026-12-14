@@ -95,5 +95,5 @@ export {
 } from './result/error.js';
 export { getConfigValueFile, getValueSource, type ValueSource } from './result/value-source.js';
 export type { ConsoleOptions, ConsoleWriters, HandlerConsole, SyncOutputWriter } from './terminal/console.js';
-export type { OutputWriter } from './terminal/output.js';
+export { writeBatches, type OutputWriter, type WriteBatchesOptions } from './terminal/output.js';
 export type { FileStat, FileStyleOptions, LinkStyleOptions, PathStyleOptions, Style, StyleOptions } from './terminal/style.js';
