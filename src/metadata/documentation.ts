@@ -149,7 +149,7 @@ export function argumentDescription(argument: ArgumentMetadata): string {
       }
     }
     if (argument.parser.ignoreCase) {
-      details.push('case-insensitive values');
+      details.push(argument.parser.fields === undefined ? 'case-insensitive values' : 'case-insensitive field names');
     }
     if (argument.parser.completions !== undefined) {
       details.push(`completions: ${argument.parser.completions.join(', ')}`);

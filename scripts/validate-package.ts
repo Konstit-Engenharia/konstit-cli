@@ -47,6 +47,16 @@ const server = cli.parsers.object({
 assert.deepEqual({ ...server.parse('host=web') }, { host: 'web', workers: 2 });
 assert.deepEqual({ ...server.parse('host=web,w=4') }, { host: 'web', workers: 4 });
 const deploy = cli.command('deploy', { args: [cli.option('server', server)] });
+const workerField = cli.describeCommand(deploy).arguments[0]?.parser?.fields?.[1];
+assert.deepEqual(workerField, {
+  name: 'workers',
+  aliases: ['w'],
+  describe: 'Worker count',
+  required: false,
+  hasDefaultValue: true,
+  defaultValue: 2,
+  parser: { label: 'auto|integer', completions: ['auto'] },
+});
 assert.deepEqual((await completion.resolveDynamicCompletion(deploy, ['--server=host=web,'])).candidates, [
   { value: '--server=host=web,workers=', description: 'Worker count' },
 ]);

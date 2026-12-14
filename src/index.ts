@@ -62,6 +62,7 @@ export type {
   GroupMetadata,
   GroupRequirementMetadata,
   MetadataValue,
+  ObjectFieldMetadata,
   ParserMetadata,
   RequiredUnlessMetadata,
   RequirementMetadata,

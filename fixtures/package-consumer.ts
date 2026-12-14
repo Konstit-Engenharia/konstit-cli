@@ -38,12 +38,15 @@ import {
   type KeyValuePair,
   type LinkStyleOptions,
   type ListParserOptions,
+  type MetadataValue,
   type ObjectField,
+  type ObjectFieldMetadata,
   type ObjectParserOptions,
   type OutputWriter,
   type PairParserOptions,
   type ParseOptions,
   type ParseOutcome,
+  type ParserMetadata,
   type PathParserOptions,
   type PathStyleOptions,
   type RecordParserOptions,
@@ -313,6 +316,12 @@ function _checkConsumerMetadataTypes() {
     const _path: readonly string[] = result.error.commandPath;
   }
   const _metadata: CommandMetadata = describeCommand(app);
+  const serverParser = describeCommand(command('tool', { args: [option('server', server)] })).arguments[0]?.parser;
+  const _fields: readonly ObjectFieldMetadata[] | undefined = serverParser?.fields;
+  const _fallback: MetadataValue | undefined = _fields?.[1]?.defaultValue;
+  const _child: ParserMetadata | undefined = _fields?.[1]?.parser;
+  // @ts-expect-error metadata is immutable
+  _fields?.[0]?.aliases.push('extra');
   const _markdown: string = renderMarkdown(app);
   const _man: string = renderManPage(app, { section: '1', date: '2026-10-18' });
   const _run: Promise<number> = app.run({

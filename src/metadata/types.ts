@@ -24,6 +24,24 @@ export type MetadataValue =
     readonly [key: string]: MetadataValue;
   };
 
+/** One declared field of an object parser, independent of the containing argument's presence. */
+export interface ObjectFieldMetadata {
+  /** Canonical name in the parsed object and diagnostic paths. */
+  readonly name: string;
+  /** Other accepted input names, in declaration order. */
+  readonly aliases: readonly string[];
+  /** Field description used in dynamic completions. */
+  readonly describe?: string;
+  /** Whether the input token must supply this field. */
+  readonly required: boolean;
+  /** Whether the field has a fallback, even if it cannot be copied. */
+  readonly hasDefaultValue: boolean;
+  /** Parsed fallback for an omitted field, if representable as metadata. */
+  readonly defaultValue?: MetadataValue;
+  /** Static metadata for the field's value parser. */
+  readonly parser: ParserMetadata;
+}
+
 /** The static portion of a value parser exposed by command metadata. */
 export interface ParserMetadata {
   /** The parser's default value placeholder in usage and help. */
@@ -34,8 +52,14 @@ export interface ParserMetadata {
   readonly completionHint?: CompletionValueHint;
   /** The canonical enum choices and their accepted aliases. */
   readonly choices?: readonly EnumValue[];
-  /** Whether enum values and aliases are matched case-insensitively. */
+  /** Whether enum values or object field names, including aliases, match case-insensitively. */
   readonly ignoreCase?: boolean;
+  /** Canonical fields in declaration order for an object parser. */
+  readonly fields?: readonly ObjectFieldMetadata[];
+  /** Literal separator between object fields. */
+  readonly separator?: string;
+  /** Literal separator between an object field name and its value. */
+  readonly keyValueSeparator?: string;
 }
 
 /** Minimum and maximum values consumed by one argument. A null maximum is unbounded. */

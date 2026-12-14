@@ -3,13 +3,18 @@ import type { CommandDefinition } from '../command/schema.js';
 import { getCommandDefinition } from '../command/store.js';
 import type { CommandType } from '../command/types.js';
 import { resolveExampleCommand } from '../help/usage.js';
-import type { ValueParser } from '../parser/index.js';
+import {
+  compoundOf,
+  type ValueParser,
+} from '../parser/core.js';
+import type { ObjectSchema } from '../parser/object.js';
 import { describeRelations } from './describe-relations.js';
 import type {
   ArgumentMetadata,
   CommandMetadata,
   CommandMetadataOptions,
   MetadataValue,
+  ObjectFieldMetadata,
   ParserMetadata,
 } from './types.js';
 import { toMetadataValue } from './value.js';
@@ -178,9 +183,31 @@ function uniqueArguments(argumentsToMerge: readonly ArgumentDefinition[]): reado
   return result;
 }
 
+function describeField(field: ObjectSchema['fields'][number], includeHidden: boolean): ObjectFieldMetadata {
+  const defaultValue = toMetadataValue(field.fallback);
+  return Object.freeze({
+    name: field.name,
+    aliases: Object.freeze([...field.aliases]),
+    ...(field.describe === undefined ? {} : { describe: field.describe }),
+    required: field.required,
+    hasDefaultValue: field.fallback !== undefined,
+    ...(defaultValue === undefined ? {} : { defaultValue }),
+    parser: describeParser(field.parser, includeHidden),
+  });
+}
+
 function describeParser(parser: ValueParser<unknown>, includeHidden: boolean): ParserMetadata {
+  const compound = compoundOf(parser);
+  const ignoreCase = compound?.kind === 'object' ? compound.ignoreCase : parser.ignoreCase;
   return Object.freeze({
     label: parser.label,
+    ...(compound?.kind === 'object'
+      ? {
+        fields: Object.freeze(compound.fields.map((field) => describeField(field, includeHidden))),
+        separator: compound.separator,
+        keyValueSeparator: compound.keyValueSeparator,
+      }
+      : {}),
     ...(parser.completions === undefined
       ? {}
       : { completions: Object.freeze([...parser.completions]) }),
@@ -199,7 +226,7 @@ function describeParser(parser: ValueParser<unknown>, includeHidden: boolean): P
           ),
       ),
     }),
-    ...(parser.ignoreCase === undefined ? {} : { ignoreCase: parser.ignoreCase }),
+    ...(ignoreCase === undefined ? {} : { ignoreCase }),
   });
 }
 

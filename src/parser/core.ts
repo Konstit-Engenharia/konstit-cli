@@ -309,8 +309,10 @@ function composedParserMetadata<Value>(
   options: ValueParserOptions,
   choices: readonly EnumValue[] | undefined = parser.choices,
 ): ParserMetadata {
+  const compound = compoundOf(parser);
   return {
-    compound: options.completions === undefined ? compoundOf(parser) : undefined,
+    // Object fields still describe the input when a wrapper replaces its suggestions.
+    compound: options.completions === undefined || compound?.kind === 'object' ? compound : undefined,
     ...(choices === undefined ? {} : { choices }),
     ...(parser.ignoreCase === undefined ? {} : { ignoreCase: parser.ignoreCase }),
   };

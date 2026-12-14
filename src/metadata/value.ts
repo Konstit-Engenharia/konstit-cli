@@ -62,7 +62,8 @@ export function toMetadataValue(
       if (safeValue === undefined) {
         return undefined;
       }
-      copy[key] = safeValue;
+      // A parsed object may have a field named "__proto__". Copy it as an own data property.
+      Object.defineProperty(copy, key, { value: safeValue, enumerable: true });
     }
     return Object.freeze(copy);
   } finally {

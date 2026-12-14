@@ -1979,6 +1979,35 @@ Metadata also includes `defaultIf`, `argsOverrideSelf`, collection defaults, and
 aliases and descriptions. Hidden enum choices follow the same `includeHidden` setting as hidden
 arguments.
 
+### Object field metadata
+
+For [object parsers](#objects), `describeCommand()` exposes a frozen `parser.fields` array in
+declaration order. Each `ObjectFieldMetadata` entry describes one canonical field. Its `aliases`
+array contains alternative spellings, and `describe` holds the optional completion description.
+
+```ts
+const server = parsers.object({
+  host: { parser: parsers.string, aliases: ['h'], describe: 'Server address' },
+  port: { parser: parsers.integer, default: 8080 },
+  name: { parser: parsers.string, required: false },
+});
+const app = command('deploy', { args: [option('server', server)] });
+const fields = describeCommand(app).arguments[0]?.parser?.fields;
+
+fields?.filter((field) => field.required).map((field) => field.name); // ['host']
+fields?.find((field) => field.name === 'port')?.defaultValue; // 8080
+```
+
+`required` applies when the object token is supplied. Both optional and defaulted fields have
+`required: false`. A defaulted field has `hasDefaultValue: true` even when the default cannot be
+copied into `defaultValue`. Field defaults use the same `MetadataValue` rules as argument defaults.
+
+The object parser also reports `separator`, `keyValueSeparator`, and `ignoreCase` for field names.
+Each field's `parser` contains its own metadata, including `fields` for a nested object or `choices`
+for an enum. `map` and `refine` preserve the input fields even when they override completions.
+Hidden choices respect `includeHidden` at every level. Sensitive arguments omit the entire `parser`
+entry even with `includeHidden: true`.
+
 ## Deprecation warnings
 
 Set `deprecated` to a replacement message on a command or argument. Use `deprecatedAliases` to warn
