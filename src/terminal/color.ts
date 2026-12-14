@@ -16,7 +16,16 @@ export interface OutputColor {
   readonly format: AnsiColorFormat;
 }
 
-/** Resolves color for the actual destination, including independently captured streams. */
+/**
+ * Resolves color for the actual destination, including independently captured streams.
+ *
+ * @param {OutputChannel} channel - Destination stream.
+ * @param {ColorMode | undefined} mode - Requested color policy.
+ * @param {boolean | undefined} color - Explicit color override.
+ * @param {OutputWriter | undefined} writer - Custom output destination.
+ * @param {Environment} [env] - Environment for this invocation.
+ * @returns {OutputColor} Color settings for the destination.
+ */
 export function resolveOutputColor(
   channel: OutputChannel,
   mode: ColorMode | undefined,
@@ -41,7 +50,12 @@ export function resolveOutputColor(
   };
 }
 
-/** The parsed color flag uses stdout capability independently of output capture. */
+/**
+ * The parsed color flag uses stdout capability independently of output capture.
+ *
+ * @param {Pick<RunOptions, 'color' | 'env'>} options - Runner color and output settings.
+ * @returns {boolean} Whether the handler should emit color.
+ */
 export function handlerColorEnabled(options: Pick<RunOptions, 'color' | 'env'>): boolean {
   return resolveOutputColor('stdout', undefined, options.color, undefined, options.env).enabled;
 }

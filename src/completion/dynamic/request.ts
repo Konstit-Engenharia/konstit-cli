@@ -27,7 +27,13 @@ export interface DynamicCompletionRequestOptions {
   readonly stdout?: OutputWriter;
 }
 
-/** Resolves and writes the shell request detected by Command.run. */
+/**
+ * Resolves and writes the shell request detected by Command.run.
+ *
+ * @param {CommandType} configuredCommand - Command to complete.
+ * @param {DynamicCompletionRequestOptions} [options] - Shell request and output settings.
+ * @returns {Promise<number>} Exit status for the completion request.
+ */
 export async function runDynamicCompletionRequest(
   configuredCommand: CommandType,
   options: DynamicCompletionRequestOptions = {},

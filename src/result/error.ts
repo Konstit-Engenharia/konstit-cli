@@ -82,11 +82,11 @@ export class CliError extends Error {
 
   /**
    * Creates a structured CLI failure with an exit code from 1 to 255.
-   * @param kind Machine-readable failure category.
-   * @param message The underlying Error message.
-   * @param output The diagnostic text formatted for display.
-   * @param exitCode The exit status to report. Defaults to 2.
-   * @param details Context about the command, argument, or offending token.
+   * @param {ErrorKind} kind - Machine-readable failure category.
+   * @param {string} message - The underlying Error message.
+   * @param {string} output - The diagnostic text formatted for display.
+   * @param {number} [exitCode] - The exit status to report. Defaults to 2.
+   * @param {CliErrorDetails} [details] - Context about the command, argument, or offending token.
    * @throws {RangeError} If the exit code is not an integer from 1 to 255.
    */
   constructor(
@@ -133,9 +133,9 @@ export class CommandFailure extends Error {
 
   /**
    * Creates a handler failure with an exit code from 1 to 255.
-   * @param message The message to write to standard error.
-   * @param exitCode The exit status to report. Defaults to 1.
-   * @param options Optional cause, omitted from runner diagnostics.
+   * @param {string} message - The message to write to standard error.
+   * @param {number} [exitCode] - The exit status to report. Defaults to 1.
+   * @param {ErrorOptions} [options] - Optional cause, omitted from runner diagnostics.
    * @throws {RangeError} If the exit code is not an integer from 1 to 255.
    */
   constructor(message: string, exitCode = 1, options?: ErrorOptions) {

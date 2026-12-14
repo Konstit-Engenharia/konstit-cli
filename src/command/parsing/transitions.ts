@@ -78,7 +78,17 @@ export function acceptsOptionLookingPositional(scope: WordScope, argument: Argum
   return recognizeShortOptions(word, scope.args).next().value?.kind === 'unknown';
 }
 
-/** An explicit child consumes its name. A default child must read the same word again. */
+/**
+ * An explicit child consumes its name. A default child must read the same word again.
+ *
+ * @param {WordScope} scope - Current command scope.
+ * @param {ArgumentDefinition | undefined} positional - Next positional argument, if any.
+ * @param {WordState} mode - Current token recognition state.
+ * @param {string} word - Token under consideration.
+ * @param {'parse' | 'scan' | 'cursor'} input - Source of the token.
+ * @param {(word: string) => CommandDefinition | undefined} [external] - Resolver for external subcommands.
+ * @returns {WordTransition} How to consume the token and update the scope.
+ */
 function transitionWord(
   scope: WordScope,
   positional: ArgumentDefinition | undefined,
@@ -237,7 +247,15 @@ export class ArgvCursor {
     return undefined;
   }
 
-  /** Only the unfinished word may leave a pending option open at the end of the scanned prefix. */
+  /**
+   * Only the unfinished word may leave a pending option open at the end of the scanned prefix.
+   *
+   * @param {ArgumentDefinition} argument - Argument declaration.
+   * @param {string | undefined} inline - Value attached to the option.
+   * @param {(word: string, index: number) => boolean} isSubcommand - Tests whether a token names a subcommand.
+   * @param {(values: readonly string[], index: number, consumed: number) => void} append - Receives split values and their position.
+   * @returns {number} Number of split values consumed.
+   */
   readOption(
     argument: ArgumentDefinition,
     inline: string | undefined,
@@ -274,7 +292,13 @@ export class ArgvCursor {
     return consumed;
   }
 
-  /** Close a pending occurrence at the completion boundary without consuming the fragment. */
+  /**
+   * Close a pending occurrence at the completion boundary without consuming the fragment.
+   *
+   * @param {string} word - Token under consideration.
+   * @param {(word: string) => boolean} isSubcommand - Tests whether a token names a subcommand.
+   * @returns {OptionValueState | undefined} The option state closed by this word, if any.
+   */
   finishOption(word: string, isSubcommand: (word: string) => boolean): OptionValueState | undefined {
     const pending = this.#state;
     if (pending.kind !== 'option-values' || recognizeOptionValue(pending, word, isSubcommand) === 'take-value') {

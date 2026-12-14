@@ -68,7 +68,14 @@ function exampleValues(definition: CommandDefinition, argument: ArgumentDefiniti
   });
 }
 
-/** Fill earlier occurrences first, reserving the minimum arity for every later one. */
+/**
+ * Fill earlier occurrences first, reserving the minimum arity for every later one.
+ *
+ * @param {CommandDefinition} definition - Command definition.
+ * @param {ArgumentDefinition} argument - Argument declaration.
+ * @param {readonly ExampleValue[]} values - Example values in command-line order.
+ * @yields {readonly ExampleValue[]} Values for one occurrence.
+ */
 function* optionOccurrences(
   definition: CommandDefinition,
   argument: ArgumentDefinition,
@@ -214,7 +221,13 @@ function layoutExample(definition: CommandDefinition, bindings: readonly Example
   }
 }
 
-/** Replay through the real command grammar without invoking application parsers on documentation values. */
+/**
+ * Replay through the real command grammar without invoking application parsers on documentation values.
+ *
+ * @param {CommandDefinition} definition - Command definition.
+ * @param {readonly ExampleBinding[]} bindings - Argument bindings in scope.
+ * @param {readonly string[]} argv - Command-line tokens without the runtime or script name.
+ */
 function validateExample(definition: CommandDefinition, bindings: readonly ExampleBinding[], argv: readonly string[]): void {
   const remaining: ArrayIterator<ExampleValue>[] = [];
   const argumentsForValidation = bindings.map(({ argument, values }) => {
@@ -265,7 +278,13 @@ function compileExampleArgs(definition: CommandDefinition, args: Readonly<Record
   return argv.map((token) => /^[a-zA-Z0-9_./:@%+=,-]+$/.test(token) ? token : shellQuote(token)).join(' ');
 }
 
-/** Snapshots example input as shell text after checking the generated argument vector. */
+/**
+ * Snapshots example input as shell text after checking the generated argument vector.
+ *
+ * @param {CommandDefinition} definition - Command definition.
+ * @param {readonly CommandExampleInput[]} examples - Examples to validate and render.
+ * @returns {readonly CommandExampleDefinition[]} Validated examples ready for display.
+ */
 export function prepareCommandExamples(
   definition: CommandDefinition,
   examples: readonly CommandExampleInput[],

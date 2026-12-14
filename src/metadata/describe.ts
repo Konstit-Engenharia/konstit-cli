@@ -29,6 +29,10 @@ import { toMetadataValue } from './value.js';
  * all-or-nothing: an unsupported property, array element, sparse array slot,
  * or cycle omits the complete default instead of shifting or partially
  * rewriting its value.
+ *
+ * @param {CommandType} command - Command to inspect.
+ * @param {CommandMetadataOptions} [options] - Metadata selection settings.
+ * @returns {CommandMetadata} Metadata snapshot of the command tree.
  */
 export function describeCommand(
   command: CommandType,

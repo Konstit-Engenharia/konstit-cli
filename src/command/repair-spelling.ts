@@ -32,7 +32,14 @@ function letters(value: string) {
   return Array.from(value.slice(0, 256).toLowerCase());
 }
 
-/** Missing inputs have no spelling preference. Stable ties retain declaration order. */
+/**
+ * Missing inputs have no spelling preference. Stable ties retain declaration order.
+ *
+ * @param {string | undefined} raw - Original spelling, if supplied.
+ * @param {readonly string[]} values - Candidate spellings.
+ * @param {boolean} [nearbyOnly] - Whether to exclude distant matches.
+ * @returns {Spelling[]} Candidates ordered by spelling distance.
+ */
 export function rankSpellings(raw: string | undefined, values: readonly string[], nearbyOnly = false): Spelling[] {
   const input = raw ? letters(raw) : [];
   const limit = nearbyOnly ? Math.max(1, Math.floor(input.length / 3)) : Infinity;

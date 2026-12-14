@@ -129,7 +129,12 @@ function commandSchema(definition: CommandDefinition, inheritedGlobals: readonly
   };
 }
 
-/** Generates JSON Schema for canonical config keys and their raw JSON value types. */
+/**
+ * Generates JSON Schema for canonical config keys and their raw JSON value types.
+ *
+ * @param {CommandType} cli - Configured command tree.
+ * @returns {CommandConfigSchema} Schema for the command configuration tree.
+ */
 export function generateConfigSchema(cli: CommandType): CommandConfigSchema {
   const definition = getCommandDefinition(cli);
   const schema = commandSchema(definition, []);

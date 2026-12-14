@@ -137,48 +137,93 @@ export class Command<
     return new Command(copyCommand(getCommandDefinition(this), patch));
   }
 
-  /** Groups this command under a named heading in its parent's help and documentation. */
+  /**
+   * Groups this command under a named heading in its parent's help and documentation.
+   *
+   * @param {string} text - Text to display.
+   * @returns {Command} A new command with this setting.
+   */
   helpHeading(text: string): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     validateCommandHelpHeading(text);
     return this.with({ helpHeading: text });
   }
 
-  /** Sets the short command description shown in help and completion. */
+  /**
+   * Sets the short command description shown in help and completion.
+   *
+   * @param {string} text - Text to display.
+   * @returns {Command} A new command with this setting.
+   */
   about(text: string): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ about: text });
   }
 
-  /** Sets the extended command description shown in full help. */
+  /**
+   * Sets the extended command description shown in full help.
+   *
+   * @param {string} text - Text to display.
+   * @returns {Command} A new command with this setting.
+   */
   longAbout(text: string): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ longAbout: text });
   }
 
-  /** Sets the author line shown in generated help. */
+  /**
+   * Sets the author line shown in generated help.
+   *
+   * @param {string} text - Text to display.
+   * @returns {Command} A new command with this setting.
+   */
   author(text: string): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ author: text });
   }
 
-  /** Adds text before the generated help content. */
+  /**
+   * Adds text before the generated help content.
+   *
+   * @param {string} text - Text to display.
+   * @returns {Command} A new command with this setting.
+   */
   beforeHelp(text: string): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ beforeHelp: text });
   }
 
-  /** Adds text after the generated help content. */
+  /**
+   * Adds text after the generated help content.
+   *
+   * @param {string} text - Text to display.
+   * @returns {Command} A new command with this setting.
+   */
   afterHelp(text: string): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ afterHelp: text });
   }
 
-  /** Replaces the generated usage line with exact text. */
+  /**
+   * Replaces the generated usage line with exact text.
+   *
+   * @param {string} usage - Complete usage line.
+   * @returns {Command} A new command with this setting.
+   */
   overrideUsage(usage: string): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ overrideUsage: usage });
   }
 
-  /** Replaces all generated help output with exact text. */
+  /**
+   * Replaces all generated help output with exact text.
+   *
+   * @param {string} help - Complete help text.
+   * @returns {Command} A new command with this setting.
+   */
   overrideHelp(help: string): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ overrideHelp: help });
   }
 
-  /** Adds a parseable alias that is hidden from help and completion. */
+  /**
+   * Adds a parseable alias that is hidden from help and completion.
+   *
+   * @param {string} alias - Alternative command spelling.
+   * @returns {Command} A new command with this setting.
+   */
   alias(alias: string): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     validateCommandName(alias);
     const definition = getCommandDefinition(this);
@@ -188,7 +233,12 @@ export class Command<
     });
   }
 
-  /** Adds a parseable alias that is shown in help and completion. */
+  /**
+   * Adds a parseable alias that is shown in help and completion.
+   *
+   * @param {string} alias - Alternative command spelling.
+   * @returns {Command} A new command with this setting.
+   */
   visibleAlias(alias: string): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     validateCommandName(alias);
     const definition = getCommandDefinition(this);
@@ -198,66 +248,116 @@ export class Command<
     });
   }
 
-  /** Accepts an unambiguous prefix of a subcommand name or alias. */
+  /**
+   * Accepts an unambiguous prefix of a subcommand name or alias.
+   *
+   * @param {boolean} [enabled] - Whether to enable this behavior.
+   * @returns {Command} A new command with this setting.
+   */
   inferSubcommands(
     enabled = true,
   ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ inferSubcommands: enabled });
   }
 
-  /** Rejects explicit local arguments when a subcommand is selected. */
+  /**
+   * Rejects explicit local arguments when a subcommand is selected.
+   *
+   * @param {boolean} [enabled] - Whether to enable this behavior.
+   * @returns {Command} A new command with this setting.
+   */
   argsConflictWithSubcommands(
     enabled = true,
   ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ argsConflictWithSubcommands: enabled });
   }
 
-  /** Allows later CLI occurrences of non-repeatable options and ordinary flags to replace earlier values. */
+  /**
+   * Allows later CLI occurrences of non-repeatable options and ordinary flags to replace earlier values.
+   *
+   * @param {boolean} [enabled] - Whether to enable this behavior.
+   * @returns {Command} A new command with this setting.
+   */
   argsOverrideSelf(
     enabled = true,
   ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ argsOverrideSelf: enabled });
   }
 
-  /** Disables the generated `help` subcommand. */
+  /**
+   * Disables the generated `help` subcommand.
+   *
+   * @param {boolean} [disabled] - Whether to disable this shortcut.
+   * @returns {Command} A new command with this setting.
+   */
   disableHelpSubcommand(
     disabled = true,
   ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ disableHelpSubcommand: disabled });
   }
 
-  /** Disables the generated `-h` and `--help` flags. */
+  /**
+   * Disables the generated `-h` and `--help` flags.
+   *
+   * @param {boolean} [disabled] - Whether to disable this shortcut.
+   * @returns {Command} A new command with this setting.
+   */
   disableHelpFlag(
     disabled = true,
   ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ disableHelpFlag: disabled });
   }
 
-  /** Disables the generated `-V` and `--version` flags. */
+  /**
+   * Disables the generated `-V` and `--version` flags.
+   *
+   * @param {boolean} [disabled] - Whether to disable this shortcut.
+   * @returns {Command} A new command with this setting.
+   */
   disableVersionFlag(
     disabled = true,
   ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ disableVersionFlag: disabled });
   }
 
-  /** Hides generated help and version flags and color switches from descendant help text. */
+  /**
+   * Hides generated help and version flags and color switches from descendant help text.
+   *
+   * @param {boolean} [hidden] - Whether to hide it from display.
+   * @returns {Command} A new command with this setting.
+   */
   hideStandardFlagsInSubcommandHelp(
     hidden = true,
   ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ hideStandardFlagsInSubcommandHelp: hidden });
   }
 
-  /** Sets the version text printed by `-V` and `--version`. */
+  /**
+   * Sets the version text printed by `-V` and `--version`.
+   *
+   * @param {string} version - Version string.
+   * @returns {Command} A new command with this setting.
+   */
   version(version: string): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ version });
   }
 
-  /** Hides this command from parent help and completion while keeping it parseable. */
+  /**
+   * Hides this command from parent help and completion while keeping it parseable.
+   *
+   * @param {boolean} [hidden] - Whether to hide it from display.
+   * @returns {Command} A new command with this setting.
+   */
   hide(hidden = true): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ hidden });
   }
 
-  /** Adds an argument and merges its exact output into the parse result. */
+  /**
+   * Adds an argument and merges its exact output into the parse result.
+   *
+   * @param {ArgumentType} argument - Argument declaration.
+   * @returns {Command} A new command with this setting.
+   */
   arg<
     const ArgumentName extends string,
     Value,
@@ -285,7 +385,12 @@ export class Command<
     });
   }
 
-  /** Adds a subcommand and creates a discriminated union in result.subcommand. */
+  /**
+   * Adds a subcommand and creates a discriminated union in result.subcommand.
+   *
+   * @param {CommandType} child - Command to register.
+   * @returns {Command} A new command with this setting.
+   */
   subcommand<
     const ChildName extends string,
     ChildFields extends object,
@@ -342,7 +447,12 @@ export class Command<
     >({ subcommands: [...definition.subcommands, childDefinition] });
   }
 
-  /** Selects a child command when the invocation omits a subcommand. */
+  /**
+   * Selects a child command when the invocation omits a subcommand.
+   *
+   * @param {string} name - Child to select by default.
+   * @returns {Command} A new command with this setting.
+   */
   defaultSubcommand(
     name: string,
   ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
@@ -354,19 +464,34 @@ export class Command<
     return this.with({ defaultSubcommand: child.name });
   }
 
-  /** Makes result.subcommand non-optional. */
+  /**
+   * Makes result.subcommand non-optional.
+   *
+   * @returns {Command} A new command with this setting.
+   */
   requireSubcommand(): Command<Name, Fields, Subcommands, true, Groups> {
     return this.with<Fields, Subcommands, true>({ subcommandRequired: true });
   }
 
-  /** Displays help when no argument or subcommand was supplied. */
+  /**
+   * Displays help when no argument or subcommand was supplied.
+   *
+   * @param {boolean} [enabled] - Whether to enable this behavior.
+   * @returns {Command} A new command with this setting.
+   */
   argRequiredElseHelp(
     enabled = true,
   ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ argRequiredElseHelp: enabled });
   }
 
-  /** Requires target when source is present. Names are checked by TypeScript. */
+  /**
+   * Requires target when source is present. Names are checked by TypeScript.
+   *
+   * @param {Source} source - Argument that activates the rule.
+   * @param {Target} target - Argument affected by the rule.
+   * @returns {Command} A new command with this setting.
+   */
   requires<
     const Source extends StringKeyOf<Fields>,
     const Target extends Exclude<StringKeyOf<Fields>, Source>,
@@ -380,7 +505,15 @@ export class Command<
     });
   }
 
-  /** Requires a target when the source matches, optionally constraining its total value count. */
+  /**
+   * Requires a target when the source matches, optionally constraining its total value count.
+   *
+   * @param {Source} source - Argument that activates the rule.
+   * @param {RelationValue<Fields[Source]>} expected - Parsed value that activates the rule.
+   * @param {Target} target - Argument affected by the rule.
+   * @param {RequiresIfValueCount} [valueCount] - Limits on the total values across all target occurrences.
+   * @returns {Command} A new command with this setting.
+   */
   requiresIf<
     const Source extends StringKeyOf<Fields>,
     const Target extends Exclude<StringKeyOf<Fields>, Source>,
@@ -399,7 +532,13 @@ export class Command<
     });
   }
 
-  /** Requires target when at least one source equals its expected value. */
+  /**
+   * Requires target when at least one source equals its expected value.
+   *
+   * @param {Conditions} conditions - Source arguments and expected values.
+   * @param {Target} target - Argument affected by the rule.
+   * @returns {Command} A new command with this setting.
+   */
   requiredIfAny<
     const Conditions extends readonly [
       FieldCondition<Fields, never>,
@@ -421,7 +560,13 @@ export class Command<
     });
   }
 
-  /** Requires target when every source equals its expected value. */
+  /**
+   * Requires target when every source equals its expected value.
+   *
+   * @param {Conditions} conditions - Source arguments and expected values.
+   * @param {Target} target - Argument affected by the rule.
+   * @returns {Command} A new command with this setting.
+   */
   requiredIfAll<
     const Conditions extends readonly [
       FieldCondition<Fields, never>,
@@ -443,7 +588,13 @@ export class Command<
     });
   }
 
-  /** Requires target unless at least one alternative is present. */
+  /**
+   * Requires target unless at least one alternative is present.
+   *
+   * @param {Alternatives} alternatives - Arguments that can satisfy the requirement.
+   * @param {Target} target - Argument affected by the rule.
+   * @returns {Command} A new command with this setting.
+   */
   requiredUnlessPresent<
     const Alternatives extends readonly [
       StringKeyOf<Fields>,
@@ -463,7 +614,13 @@ export class Command<
     });
   }
 
-  /** Requires target unless every listed alternative is present. */
+  /**
+   * Requires target unless every listed alternative is present.
+   *
+   * @param {Alternatives} alternatives - Arguments that can satisfy the requirement.
+   * @param {Target} target - Argument affected by the rule.
+   * @returns {Command} A new command with this setting.
+   */
   requiredUnlessAll<
     const Alternatives extends readonly [
       StringKeyOf<Fields>,
@@ -486,7 +643,13 @@ export class Command<
     });
   }
 
-  /** Clears target whenever source is explicitly provided. */
+  /**
+   * Clears target whenever source is explicitly provided.
+   *
+   * @param {Source} source - Argument that activates the rule.
+   * @param {Target} target - Argument affected by the rule.
+   * @returns {Command} A new command with this setting.
+   */
   overrides<
     const Source extends StringKeyOf<Fields>,
     const Target extends Exclude<StringKeyOf<Fields>, Source>,
@@ -500,7 +663,14 @@ export class Command<
     });
   }
 
-  /** Makes the listed arguments mutually exclusive. Names are checked by TypeScript. */
+  /**
+   * Makes the listed arguments mutually exclusive. Names are checked by TypeScript.
+   *
+   * @param {First} first - First argument name.
+   * @param {Second} second - Second argument name.
+   * @param {Rest} rest - Additional argument names.
+   * @returns {Command} A new command with this setting.
+   */
   conflicts<
     const First extends StringKeyOf<Fields>,
     const Second extends Exclude<StringKeyOf<Fields>, First>,
@@ -520,7 +690,13 @@ export class Command<
     });
   }
 
-  /** Makes each listed argument conflict with other supplied arguments declared on this command. */
+  /**
+   * Makes each listed argument conflict with other supplied arguments declared on this command.
+   *
+   * @param {First} first - First argument name.
+   * @param {Rest} rest - Additional argument names.
+   * @returns {Command} A new command with this setting.
+   */
   exclusive<
     const First extends StringKeyOf<Fields>,
     const Rest extends readonly Exclude<StringKeyOf<Fields>, First>[],
@@ -536,7 +712,14 @@ export class Command<
     return this.with({ exclusiveArguments: combined });
   }
 
-  /** Defines a clap-style argument group. Member names are checked by TypeScript. */
+  /**
+   * Defines a clap-style argument group. Member names are checked by TypeScript.
+   *
+   * @param {GroupName & (GroupName extends Groups ? DuplicateGroup<GroupName> : unknown)} name - Identifier for group relations.
+   * @param {Members} members - Names of arguments in the group.
+   * @param {GroupOptions} [options] - Group membership constraints.
+   * @returns {Command} A new command with this setting.
+   */
   group<
     const GroupName extends string,
     const Members extends readonly StringKeyOf<Fields>[],
@@ -570,7 +753,14 @@ export class Command<
     });
   }
 
-  /** Requires arguments whenever any member of a group is present. */
+  /**
+   * Requires arguments whenever any member of a group is present.
+   *
+   * @param {GroupName} groupName - Group whose members activate the rule.
+   * @param {Target} target - Argument affected by the rule.
+   * @param {Rest} rest - Additional argument names.
+   * @returns {Command} A new command with this setting.
+   */
   groupRequires<
     const GroupName extends Groups,
     const Target extends StringKeyOf<Fields>,
@@ -591,7 +781,14 @@ export class Command<
     });
   }
 
-  /** Conflicts with arguments whenever any member of a group is present. */
+  /**
+   * Conflicts with arguments whenever any member of a group is present.
+   *
+   * @param {GroupName} groupName - Group whose members activate the rule.
+   * @param {Target} target - Argument affected by the rule.
+   * @param {Rest} rest - Additional argument names.
+   * @returns {Command} A new command with this setting.
+   */
   groupConflicts<
     const GroupName extends Groups,
     const Target extends StringKeyOf<Fields>,
@@ -612,7 +809,12 @@ export class Command<
     });
   }
 
-  /** Attaches a callback with the exact parsed argument type at this point. */
+  /**
+   * Attaches a callback with the exact parsed argument type at this point.
+   *
+   * @param {(args: CommandArguments<Fields, Subcommands, SubcommandRequired>, context: HandlerContext) => Result} handler - Callback for the selected command.
+   * @returns {HandledCommand} A new command with the callback attached.
+   */
   handler<
     Result extends HandlerResult | PromiseLike<HandlerResult>,
   >(
@@ -624,22 +826,43 @@ export class Command<
     return this.with({ handler });
   }
 
-  /** Attaches a lifecycle hook that runs before the selected handler. */
+  /**
+   * Attaches a lifecycle hook that runs before the selected handler.
+   *
+   * @param {CommandHook} hook - Callback for this lifecycle stage.
+   * @returns {Command} A new command with this setting.
+   */
   setup(hook: CommandHook): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ setup: hook });
   }
 
-  /** Attaches a lifecycle hook that runs after the selected handler. */
+  /**
+   * Attaches a lifecycle hook that runs after the selected handler.
+   *
+   * @param {CommandHook} hook - Callback for this lifecycle stage.
+   * @returns {Command} A new command with this setting.
+   */
   cleanup(hook: CommandHook): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ cleanup: hook });
   }
 
-  /** Enables the built-in `--json` output flag. */
+  /**
+   * Enables the built-in `--json` output flag.
+   *
+   * @param {boolean} [enabled] - Whether to enable this behavior.
+   * @returns {Command} A new command with this setting.
+   */
   enableJsonFlag(enabled = true): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ enableJsonFlag: enabled });
   }
 
-  /** Parses explicit argv. User-facing failures throw CliError. */
+  /**
+   * Parses explicit argv. User-facing failures throw CliError.
+   *
+   * @param {readonly string[]} argv - Command-line tokens without the runtime or script name.
+   * @param {ParseOptions} [options] - Sources and settings for parsing.
+   * @returns {ParseOutcome<Infer<this>>} Parsed values or a control-flow outcome.
+   */
   parse(argv: readonly string[], options: ParseOptions = {}): ParseOutcome<Infer<this>> {
     const definition = getCommandDefinition(this);
     return parseConfigured<Infer<this>>(
@@ -650,7 +873,13 @@ export class Command<
     );
   }
 
-  /** Parses argv without exceptions for expected CLI outcomes. */
+  /**
+   * Parses argv without exceptions for expected CLI outcomes.
+   *
+   * @param {readonly string[]} argv - Command-line tokens without the runtime or script name.
+   * @param {ParseOptions} [options] - Sources and settings for parsing.
+   * @returns {ParseResult<Infer<this>>} Parse outcome including any CLI failure.
+   */
   tryParse(argv: readonly string[], options: ParseOptions = {}): ParseResult<Infer<this>> {
     const definition = getCommandDefinition(this);
     return tryParseConfigured<Infer<this>>(
@@ -733,7 +962,13 @@ export class Command<
     ).then((prompted) => runConfiguredHandler(definition, prompted, options));
   }
 
-  /** Executes a result from this command's parse or tryParse without parsing again. */
+  /**
+   * Executes a result from this command's parse or tryParse without parsing again.
+   *
+   * @param {ParseResult<Infer<this>>} result - Result of parsing the invocation.
+   * @param {RunParsedOptions} [options] - Execution and output settings.
+   * @returns {Promise<number>} Exit status after dispatch.
+   */
   runParsed(
     result: ParseResult<Infer<this>>,
     options: RunParsedOptions = {},
@@ -741,13 +976,21 @@ export class Command<
     return runConfiguredHandler(getCommandDefinition(this), result, options);
   }
 
-  /** Renders the complete help text for this command. */
+  /**
+   * Renders the complete help text for this command.
+   *
+   * @returns {string} Formatted help including usage.
+   */
   renderHelp(): string {
     const definition = getCommandDefinition(this);
     return renderHelp(definition, [definition.name], []);
   }
 
-  /** Renders the usage line for this command. */
+  /**
+   * Renders the usage line for this command.
+   *
+   * @returns {string} Formatted usage line.
+   */
   renderUsage(): string {
     const definition = getCommandDefinition(this);
     return renderUsageText(definition, [definition.name], []);

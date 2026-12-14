@@ -33,6 +33,11 @@ import type {
 /**
  * Resolves one completion request without generating or invoking a shell
  * script. argv excludes the executable and includes the incomplete word.
+ *
+ * @param {CommandType} configuredCommand - Command to complete.
+ * @param {readonly string[]} argv - Command-line tokens without the runtime or script name.
+ * @param {DynamicCompletionOptions} [options] - Completion request settings.
+ * @returns {Promise<DynamicCompletionResult>} Completion candidates and shell directives.
  */
 export function resolveDynamicCompletion(
   configuredCommand: CommandType,
@@ -42,7 +47,15 @@ export function resolveDynamicCompletion(
   return resolveCompletion(configuredCommand, argv, options, options.env ?? Bun.env);
 }
 
-/** Resolves a completion request with an explicit environment snapshot. */
+/**
+ * Resolves a completion request with an explicit environment snapshot.
+ *
+ * @param {CommandType} configuredCommand - Command to complete.
+ * @param {readonly string[]} argv - Command-line tokens without the runtime or script name.
+ * @param {DynamicCompletionOptions} options - Completion request settings.
+ * @param {Environment} env - Environment for this invocation.
+ * @returns {Promise<DynamicCompletionResult>} Completion candidates and shell directives.
+ */
 export async function resolveCompletion(
   configuredCommand: CommandType,
   argv: readonly string[],

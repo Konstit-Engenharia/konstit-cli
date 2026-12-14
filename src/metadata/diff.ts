@@ -19,6 +19,11 @@ import type {
  * Reports changes from the previous release to the current one, classified by CLI compatibility.
  * Pass live commands or saved describeCommand() snapshots in either position.
  * Options apply only when describing live commands. Snapshots retain their original visibility.
+ *
+ * @param {CommandType | CommandMetadata} previous - Earlier command or metadata snapshot.
+ * @param {CommandType | CommandMetadata} current - New command or metadata snapshot.
+ * @param {CommandMetadataOptions} [options] - Settings for creating comparable snapshots.
+ * @returns {readonly CommandChange[]} Changes between the two versions.
  */
 export function diffCommands(
   previous: CommandType | CommandMetadata,

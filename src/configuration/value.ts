@@ -14,6 +14,10 @@ export type PreparedConfigValue =
  * Validates and normalizes one raw config value before parser conversion.
  * Minimum arity is checked after conversion because an argument parser may
  * reject an individual raw value first.
+ *
+ * @param {ArgumentDefinition} argument - Argument declaration.
+ * @param {unknown} value - Raw configuration value.
+ * @returns {PreparedConfigValue} Normalized input for value parsing.
  */
 export function prepareConfigValue(
   argument: ArgumentDefinition,

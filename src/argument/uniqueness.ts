@@ -1,6 +1,12 @@
 import type { ArgumentDefinition } from './types.js';
 
-/** Compare resolved values without exposing selector keys or error details in diagnostics. */
+/**
+ * Compare resolved values without exposing selector keys or error details in diagnostics.
+ *
+ * @param {ArgumentDefinition} argument - Argument with its uniqueness selector.
+ * @param {readonly unknown[]} values - Resolved argument values.
+ * @returns {string | undefined} Failure message, or undefined when the values pass.
+ */
 export function uniquenessIssue(
   { uniqueBy }: ArgumentDefinition,
   values: readonly unknown[],

@@ -84,11 +84,22 @@ type HandlerCasing<Options extends object, Default extends boolean> = 'camelCase
   ? (Options['camelCaseArgs'] & boolean) | (undefined extends Options['camelCaseArgs'] ? false : never)
   : Default;
 
-/** Starts an immutable command definition. */
+/**
+ * Starts an immutable command definition.
+ *
+ * @param {Name} name - Canonical name.
+ * @returns {HandledCommand} A new immutable command.
+ */
 export function command<const Name extends string>(
   name: Name,
 ): HandledCommand<Name, EmptyObject, EmptyObject, false, never, EmptyObject, never, false, never>;
-/** Starts an immutable command definition from tuple-based options. */
+/**
+ * Starts an immutable command definition from tuple-based options.
+ *
+ * @param {Name} name - Canonical name.
+ * @param {CommandOptions} options - Arguments, subcommands and command settings.
+ * @returns {HandledCommand} A new immutable command.
+ */
 export function command<
   const Name extends string,
   const Arguments extends readonly AnyArgument[] = readonly [],

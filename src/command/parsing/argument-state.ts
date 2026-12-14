@@ -84,7 +84,14 @@ export function transitionArgumentState(
   }
 }
 
-/** Resolves whether a lower-precedence source may replace the current state. */
+/**
+ * Resolves whether a lower-precedence source may replace the current state.
+ *
+ * @param {ArgumentValues} state - Current parsing state.
+ * @param {ArgumentDefinition} argument - Argument declaration.
+ * @param {Fallback} fallback - Lower-priority value source.
+ * @returns {FallbackAction} Action to take for the fallback.
+ */
 export function decideArgumentSource(state: ArgumentValues, argument: ArgumentDefinition, fallback: Fallback): FallbackAction {
   if (fallback.kind !== 'prompt' && fallback.overridden) {
     return 'overridden';

@@ -24,7 +24,12 @@ interface StoppedBatch {
 
 type BatchWriteState = BufferingBatch | StoppedBatch;
 
-/** Writes whole records, awaiting each chunk and flushing at every batch boundary. */
+/**
+ * Writes whole records, awaiting each chunk and flushing at every batch boundary.
+ *
+ * @param {AsyncIterable<readonly T[]>} batches - Record batches in output order.
+ * @param {WriteBatchesOptions<T>} options - Writer, serialization and buffering policy.
+ */
 export async function writeBatches<T>(
   batches: AsyncIterable<readonly T[]>,
   { write, serialize, bufferSize = 64 * 1024, brokenPipe = 'throw' }: WriteBatchesOptions<T>,

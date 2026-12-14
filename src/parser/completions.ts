@@ -5,7 +5,12 @@ export interface CompletionValue {
   readonly description?: string;
 }
 
-/** Visible canonical spellings for static scripts, dynamic suggestions and composed parsers. */
+/**
+ * Visible canonical spellings for static scripts, dynamic suggestions and composed parsers.
+ *
+ * @param {ValueParser<unknown> | undefined} parser - Parser for individual values.
+ * @returns {readonly CompletionValue[]} Visible choices for completion.
+ */
 export function parserCompletionCandidates(
   parser: ValueParser<unknown> | undefined,
 ): readonly CompletionValue[] {

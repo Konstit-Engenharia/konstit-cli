@@ -89,7 +89,12 @@ export const parsers = Object.freeze({
     }
   }),
 
-  /** Parses a file or directory path as supplied and provides a matching completion hint. */
+  /**
+   * Parses a file or directory path as supplied and provides a matching completion hint.
+   *
+   * @param {PathParserOptions} options - Path completion settings.
+   * @returns {ValueParser<string>} Path parser with completion hints.
+   */
   path(options: PathParserOptions): ValueParser<string> {
     if (options === null || typeof options !== 'object' || Array.isArray(options)) {
       throw new TypeError('Path parser options must be an object');
@@ -197,7 +202,13 @@ export const parsers = Object.freeze({
   /** Accepts exactly the string representation of a literal and returns its original type. */
   literal: createLiteralParser,
 
-  /** Creates a parser that accepts one of the supplied enum values or descriptors. */
+  /**
+   * Creates a parser that accepts one of the supplied enum values or descriptors.
+   *
+   * @param {Values} values - Allowed choices and their aliases.
+   * @param {EnumParserOptions} [options] - Choice matching settings.
+   * @returns {ValueParser<EnumCanonicalValues<Values>>} Parser returning canonical choices.
+   */
   enum<const Values extends readonly [EnumDefinition, ...EnumDefinition[]]>(
     values: Values,
     options: EnumParserOptions = {},
@@ -205,7 +216,12 @@ export const parsers = Object.freeze({
     return createEnumParser(values, options);
   },
 
-  /** Creates a string parser that requires a regular-expression match. */
+  /**
+   * Creates a string parser that requires a regular-expression match.
+   *
+   * @param {RegExp} expression - Pattern required for a match.
+   * @returns {ValueParser<string>} Parser returning the matching input.
+   */
   regex(expression: RegExp): ValueParser<string> {
     if (!(expression instanceof RegExp)) {
       throw new TypeError('A regex parser requires a RegExp');
@@ -230,7 +246,14 @@ export const parsers = Object.freeze({
   /** Refines a parsed value and filters static completions rejected by the predicate. */
   refine: refineParser,
 
-  /** Creates a parser from a label and conversion callback. */
+  /**
+   * Creates a parser from a label and conversion callback.
+   *
+   * @param {string} label - Value label for help and diagnostics.
+   * @param {(input: string) => Value} parse - Conversion from raw text.
+   * @param {ValueParserOptions} [options] - Parser display and completion settings.
+   * @returns {ValueParser<Value>} Parser backed by the conversion callback.
+   */
   custom<Value>(
     label: string,
     parse: (input: string) => Value,
@@ -239,7 +262,14 @@ export const parsers = Object.freeze({
     return createValueParser(label, parse, options);
   },
 
-  /** Creates a number parser limited to the inclusive range, optionally restricted to safe integers. */
+  /**
+   * Creates a number parser limited to the inclusive range, optionally restricted to safe integers.
+   *
+   * @param {number} minimum - Inclusive lower bound.
+   * @param {number} maximum - Inclusive upper bound.
+   * @param {RangeParserOptions} [options] - Numeric validation settings.
+   * @returns {ValueParser<number>} Parser enforcing both bounds.
+   */
   range(
     minimum: number,
     maximum: number,

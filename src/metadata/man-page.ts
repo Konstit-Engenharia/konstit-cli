@@ -28,7 +28,13 @@ export interface ManPageOptions extends CommandMetadataOptions {
   readonly manual?: string;
 }
 
-/** Renders a command description as a safe, section-1 roff man page. */
+/**
+ * Renders a command description as a safe, section-1 roff man page.
+ *
+ * @param {CommandType} command - Command to inspect.
+ * @param {ManPageOptions} [options] - Manual page settings.
+ * @returns {string} Section 1 manual page source.
+ */
 export function renderManPage(
   command: CommandType,
   options: ManPageOptions = {},

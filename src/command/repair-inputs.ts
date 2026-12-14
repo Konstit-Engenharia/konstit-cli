@@ -18,7 +18,15 @@ export function repairable(command: CommandDefinition, arg: ArgumentDefinition):
   return !arg.hidden && !arg.sensitive && arg.deprecated === undefined && !command.overrides.some((rule) => rule.source === arg.name);
 }
 
-/** Match canonical spellings within the same command scope and token kind. */
+/**
+ * Match canonical spellings within the same command scope and token kind.
+ *
+ * @param {CommandDefinition} command - Command to inspect.
+ * @param {readonly ArgumentDefinition[]} args - Arguments in scope.
+ * @param {string} word - Token under consideration.
+ * @param {readonly string[]} [ambiguous] - Names matching an ambiguous prefix.
+ * @returns {Spelling[]} Canonical names ranked by similarity.
+ */
 export function repairNames(command: CommandDefinition, args: readonly ArgumentDefinition[], word: string, ambiguous?: readonly string[]) {
   const names: string[] = [];
   if (word.startsWith('-')) {
@@ -81,7 +89,15 @@ export interface InputSite {
   readonly raw?: string;
 }
 
-/** Each edit supplies one token. Partial occurrences resume after their last consumed value. */
+/**
+ * Each edit supplies one token. Partial occurrences resume after their last consumed value.
+ *
+ * @param {ArgumentDefinition} arg - Argument needing a value.
+ * @param {CliError} error - Failure to correct.
+ * @param {readonly string[]} argv - Tokens from the failed invocation.
+ * @param {number} insertAt - Token index for insertion.
+ * @returns {InputSite | undefined} Editable value location, if available.
+ */
 export function inputSite(arg: ArgumentDefinition, error: CliError, argv: readonly string[], insertAt: number): InputSite | undefined {
   if (arg.literal) {
     return;

@@ -8,6 +8,10 @@ export interface HelpArgumentGroup<Argument> {
  * Groups arguments by their configured heading while retaining first-seen order.
  * The default heading may depend on an argument kind so positional and named
  * arguments keep their historical sections when no custom heading is used.
+ *
+ * @param {readonly Argument[]} argumentsToGroup - Arguments in display order.
+ * @param {string | ((argument: Argument) => string)} defaultHeading - Fallback heading for ungrouped arguments.
+ * @returns {readonly HelpArgumentGroup<Argument>[]} Ordered groups for display.
  */
 export function groupHelpArguments<
   Argument extends { readonly helpHeading?: string; },

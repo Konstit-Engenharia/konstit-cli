@@ -24,7 +24,13 @@ export const bashCompletionWords = bashWordsTemplate.replaceAll('\r\n', '\n').tr
 export const bourneDefaultRouting = bourneDefaultTemplate.replaceAll('\r\n', '\n').trimEnd();
 export const bournePendingTransition = bournePendingTemplate.replaceAll('\r\n', '\n').trimEnd();
 
-/** Replaces generated completion sections in a shell template. */
+/**
+ * Replaces generated completion sections in a shell template.
+ *
+ * @param {CompletionShell} shell - Target shell.
+ * @param {Readonly<Record<string, string>>} replacements - Generated sections keyed by placeholder.
+ * @returns {string} Shell template with sections inserted.
+ */
 export function renderTemplate(
   shell: CompletionShell,
   replacements: Readonly<Record<string, string>>,

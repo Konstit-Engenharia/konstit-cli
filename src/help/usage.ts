@@ -88,8 +88,12 @@ export function renderUsage(
   return `Usage: ${renderUsageText(definition, path, inheritedArguments, hideColorFlags)}`;
 }
 
-/** The headings emitted by the generated help renderer. */
-
+/**
+ * Selects the usage placeholder without exposing sensitive parser labels.
+ *
+ * @param {ArgumentDefinition} argument - Argument whose value placeholder is needed.
+ * @returns {string} Explicit value name, safe parser label or VALUE.
+ */
 function valueLabel(argument: ArgumentDefinition): string {
   return argument.valueName ?? (argument.sensitive ? undefined : argument.parser?.label) ?? 'VALUE';
 }

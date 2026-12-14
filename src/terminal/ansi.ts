@@ -1,7 +1,13 @@
 /* oxlint-disable no-control-regex -- ANSI SGR sequences contain control characters. */
 const reset = '\x1b[0m';
 
-/** Wraps each line separately and restores the enclosing style after nested resets. */
+/**
+ * Wraps each line separately and restores the enclosing style after nested resets.
+ *
+ * @param {string} text - Text to style.
+ * @param {string} opening - Opening ANSI style sequence.
+ * @returns {string} Styled text with line boundaries preserved.
+ */
 export function wrapAnsi(text: string, opening: string): string {
   if (opening === '' || text === '') {
     return text;
@@ -17,7 +23,12 @@ export function wrapAnsi(text: string, opening: string): string {
 
 const attributes = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 21, 22, 23, 24, 25, 27, 28, 29, 39, 49, 53, 55]);
 
-/** Accepts SGR attributes and palette/RGB colors without terminal-control payloads. */
+/**
+ * Accepts SGR attributes and palette/RGB colors without terminal-control payloads.
+ *
+ * @param {string} sequence - Escape sequence to check.
+ * @returns {boolean} Whether the sequence contains only supported SGR styling.
+ */
 export function isSgrSequence(sequence: string): boolean {
   if (!/^\d*(?:;\d*)*$/.test(sequence)) {
     return false;

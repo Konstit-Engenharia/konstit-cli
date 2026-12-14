@@ -34,16 +34,34 @@ import type {
   TrailingPositionalFromOptions,
 } from './types.js';
 
-/** Creates a named option that accepts one string value. */
+/**
+ * Creates a named option that accepts one string value.
+ *
+ * @param {Name} name - Canonical name.
+ * @returns {ArgumentType} Option declaration for the command builder.
+ */
 export function option<const Name extends string>(
   name: Name,
 ): ArgumentType<Name, string, string | undefined, 'option', 'one', false>;
-/** Creates a named option that accepts one value converted by the supplied parser. */
+/**
+ * Creates a named option that accepts one value converted by the supplied parser.
+ *
+ * @param {Name} name - Canonical name.
+ * @param {ValueParser<Value>} parser - Parser for individual values.
+ * @returns {ArgumentType} Option declaration for the command builder.
+ */
 export function option<const Name extends string, Value>(
   name: Name,
   parser: ValueParser<Value>,
 ): ArgumentType<Name, Value, Value | undefined, 'option', 'one', false>;
-/** Creates a named option with a value parser and settings for spelling, arity, and defaults. */
+/**
+ * Creates a named option with a value parser and settings for spelling, arity, and defaults.
+ *
+ * @param {Name} name - Canonical name.
+ * @param {ValueParser<Value>} parser - Parser for individual values.
+ * @param {Options} options - Option spellings and value settings.
+ * @returns {ArgumentType} Option declaration for the command builder.
+ */
 export function option<
   const Name extends string,
   Value,
@@ -88,16 +106,34 @@ export function option(
   return configuredArgument(definition);
 }
 
-/** Creates a positional that accepts one string. Positionals are consumed in declaration order. */
+/**
+ * Creates a positional that accepts one string. Positionals are consumed in declaration order.
+ *
+ * @param {Name} name - Canonical name.
+ * @returns {ArgumentType} Positional declaration for the command builder.
+ */
 export function positional<const Name extends string>(
   name: Name,
 ): ArgumentType<Name, string, string | undefined, 'positional', 'one', false>;
-/** Creates a positional that accepts one value converted by the supplied parser. */
+/**
+ * Creates a positional that accepts one value converted by the supplied parser.
+ *
+ * @param {Name} name - Canonical name.
+ * @param {ValueParser<Value>} parser - Parser for individual values.
+ * @returns {ArgumentType} Positional declaration for the command builder.
+ */
 export function positional<const Name extends string, Value>(
   name: Name,
   parser: ValueParser<Value>,
 ): ArgumentType<Name, Value, Value | undefined, 'positional', 'one', false>;
-/** Creates a positional with a value parser and settings for arity, defaults, and trailing tokens. */
+/**
+ * Creates a positional with a value parser and settings for arity, defaults, and trailing tokens.
+ *
+ * @param {Name} name - Canonical name.
+ * @param {ValueParser<Value>} parser - Parser for individual values.
+ * @param {Options} options - Positional value settings.
+ * @returns {ArgumentType} Positional declaration for the command builder.
+ */
 export function positional<
   const Name extends string,
   Value,
@@ -135,11 +171,22 @@ export function positional(
   );
 }
 
-/** Creates a boolean switch. An absent flag is false. */
+/**
+ * Creates a boolean switch. An absent flag is false.
+ *
+ * @param {Name} name - Canonical name.
+ * @returns {ArgumentType} Boolean switch declaration.
+ */
 export function flag<const Name extends string>(
   name: Name,
 ): ArgumentType<Name, boolean, boolean, 'flag', 'one', false>;
-/** Creates a boolean switch with configurable spellings, polarity, and scope. */
+/**
+ * Creates a boolean switch with configurable spellings, polarity, and scope.
+ *
+ * @param {Name} name - Canonical name.
+ * @param {Options} options - Switch spellings and behavior.
+ * @returns {ArgumentType} Boolean switch declaration.
+ */
 export function flag<
   const Name extends string,
   const Options extends FlagOptions,
@@ -168,7 +215,12 @@ export function flag(
   return configuredArgument(definition);
 }
 
-/** Creates global --name and --no-name switches with automatic color detection. */
+/**
+ * Creates global --name and --no-name switches with automatic color detection.
+ *
+ * @param {Name} name - Canonical name.
+ * @returns {ArgumentType} Global color preference declaration.
+ */
 export function colorFlag<const Name extends string>(
   name: Name,
 ): ArgumentType<Name, boolean, boolean, 'flag', 'one', true>;
@@ -183,11 +235,22 @@ export function colorFlag(name: string): ArgumentType {
   }));
 }
 
-/** Creates an occurrence counter, such as -vvv. An absent counter is zero. */
+/**
+ * Creates an occurrence counter, such as -vvv. An absent counter is zero.
+ *
+ * @param {Name} name - Canonical name.
+ * @returns {ArgumentType} Counter declaration.
+ */
 export function count<const Name extends string>(
   name: Name,
 ): ArgumentType<Name, number, number, 'count', 'one', false>;
-/** Creates an occurrence counter with configurable spellings and scope. */
+/**
+ * Creates an occurrence counter with configurable spellings and scope.
+ *
+ * @param {Name} name - Canonical name.
+ * @param {Options} options - Counter spellings and scope.
+ * @returns {ArgumentType} Counter declaration.
+ */
 export function count<
   const Name extends string,
   const Options extends CountOptions,

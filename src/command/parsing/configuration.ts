@@ -197,7 +197,15 @@ export function applyConfigValues(
   }
 }
 
-/** Applies values collected by an interactive runner without changing argv. */
+/**
+ * Applies values collected by an interactive runner without changing argv.
+ *
+ * @param {CommandDefinition} definition - Command definition.
+ * @param {Readonly<Record<string, string>> | undefined} promptValues - Answers keyed by argument name.
+ * @param {readonly string[]} path - Command path.
+ * @param {ParseState} state - Current parsing state.
+ * @param {readonly GlobalBinding[]} inheritedGlobals - Global arguments from ancestor commands.
+ */
 export function applyPromptValues(
   definition: CommandDefinition,
   promptValues: Readonly<Record<string, string>> | undefined,

@@ -11,7 +11,12 @@ export function setCommandDefinition(
   commandDefinitions.set(command, definition);
 }
 
-/** Gets the runtime definition for internal parser and completion code. */
+/**
+ * Gets the runtime definition for internal parser and completion code.
+ *
+ * @param {CommandType} command - Command to inspect.
+ * @returns {CommandDefinition} Runtime settings for the command.
+ */
 export function getCommandDefinition(command: CommandType): CommandDefinition {
   const definition = commandDefinitions.get(command);
   if (definition === undefined) {

@@ -50,7 +50,13 @@ export function recognizeOptionValue(
   return 'take-value';
 }
 
-/** Arity counts split values, including any attached to the option itself. */
+/**
+ * Arity counts split values, including any attached to the option itself.
+ *
+ * @param {ArgumentDefinition} argument - Argument declaration.
+ * @param {number} consumed - Number of values already read.
+ * @returns {OptionValueState | typeof commandWords} Whether the option can accept further values.
+ */
 export function optionStateAfter(argument: ArgumentDefinition, consumed: number): OptionValueState | typeof commandWords {
   return argument.maxValues !== null && consumed >= argument.maxValues
     ? commandWords
@@ -100,7 +106,13 @@ type ShortOptionTransition<Resolved> =
     readonly prefixEnd: number;
   };
 
-/** Stop at the first unknown spelling or value option. Only the parser needs the owning scope of each binding. */
+/**
+ * Stop at the first unknown spelling or value option. Only the parser needs the owning scope of each binding.
+ *
+ * @param {string} token - Option token including its prefix.
+ * @param {readonly Resolved[]} bindings - Argument bindings in scope.
+ * @yields {ShortOptionTransition<Resolved>} The next transition in the short option cluster.
+ */
 export function* recognizeShortOptions<Resolved extends ShortOptionBinding>(
   token: string,
   bindings: readonly Resolved[],
@@ -128,7 +140,14 @@ export function* recognizeShortOptions<Resolved extends ShortOptionBinding>(
   }
 }
 
-/** Checks whether a whole option token belongs to a command scope. */
+/**
+ * Checks whether a whole option token belongs to a command scope.
+ *
+ * @param {readonly ArgumentDefinition[]} args - Arguments in scope.
+ * @param {string} token - Option token including its prefix.
+ * @param {'long-option' | 'short-options'} kind - Option syntax to match.
+ * @returns {boolean} Whether the scope recognizes the token.
+ */
 export function hasOptionBinding(
   args: readonly ArgumentDefinition[],
   token: string,

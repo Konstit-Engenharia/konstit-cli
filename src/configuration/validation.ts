@@ -211,7 +211,13 @@ function validateConfigNode(
   }
 }
 
-/** Validates values and keys across every configured command branch. */
+/**
+ * Validates values and keys across every configured command branch.
+ *
+ * @param {CommandType} cli - Configured command tree.
+ * @param {CommandConfig | undefined} config - Configuration to check.
+ * @returns {ConfigValidationResult} Validation outcome for the command tree.
+ */
 export function validateConfig(
   cli: CommandType,
   config: CommandConfig | undefined,

@@ -188,7 +188,16 @@ function* editsFor(
   }
 }
 
-/** Breadth-first expansion follows the parser's next failure, never dispatching handlers. */
+/**
+ * Breadth-first expansion follows the parser's next failure, never dispatching handlers.
+ *
+ * @param {CommandDefinition} root - Root command definition.
+ * @param {readonly string[]} argv - Command-line tokens without the runtime or script name.
+ * @param {ParseResult<Value>} initial - Original parse result.
+ * @param {boolean} color - Color preference for diagnostics.
+ * @param {ParseOptions} options - Settings for replaying candidate invocations.
+ * @returns {{ verified: Candidate<Value>[]; templates: RepairTemplate<Value>[]; }} Verified corrections and templates requiring input.
+ */
 export function findRepairs<Value>(
   root: CommandDefinition,
   argv: readonly string[],

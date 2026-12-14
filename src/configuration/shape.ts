@@ -53,7 +53,12 @@ function validateConfigValue(value: unknown, path: readonly string[]): void {
   );
 }
 
-/** Validates the structural part of a config tree before parsing starts. */
+/**
+ * Validates the structural part of a config tree before parsing starts.
+ *
+ * @param {unknown} value - Value to check.
+ * @param {readonly string[]} [path] - Command path.
+ */
 export function validateConfigShape(
   value: unknown,
   path: readonly string[] = ['config'],

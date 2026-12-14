@@ -141,7 +141,12 @@ function resolveSuffixes(suffixes: readonly ParsedSuffixRule[]): readonly Suffix
     }));
 }
 
-/** Parses the common SGR-based LS_COLORS rules, retaining order and terminal palette indices. */
+/**
+ * Parses the common SGR-based LS_COLORS rules, retaining order and terminal palette indices.
+ *
+ * @param {string} input - Raw LS_COLORS setting.
+ * @returns {LsColors} Ordered file color rules.
+ */
 export function parseLsColors(input: string): LsColors {
   const indicators = new Map<string, string>();
   const parsedSuffixes: ParsedSuffixRule[] = [];

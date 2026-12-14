@@ -20,7 +20,13 @@ export interface MarkdownOptions extends CommandMetadataOptions {
   readonly title?: string;
 }
 
-/** Renders a command description as Markdown suitable for README or site docs. */
+/**
+ * Renders a command description as Markdown suitable for README or site docs.
+ *
+ * @param {CommandType} command - Command to inspect.
+ * @param {MarkdownOptions} [options] - Markdown rendering settings.
+ * @returns {string} Markdown documentation for the command.
+ */
 export function renderMarkdown(
   command: CommandType,
   options: MarkdownOptions = {},

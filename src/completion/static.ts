@@ -16,7 +16,14 @@ export interface CompletionOptions {
   readonly dynamic?: boolean;
 }
 
-/** Generates a standalone completion script from a configured command. */
+/**
+ * Generates a standalone completion script from a configured command.
+ *
+ * @param {CommandType} configuredCommand - Command to complete.
+ * @param {CompletionShell} shell - Target shell.
+ * @param {CompletionOptions} [options] - Script generation settings.
+ * @returns {string} Standalone shell completion script.
+ */
 export function generateCompletion(
   configuredCommand: CommandType,
   shell: CompletionShell,

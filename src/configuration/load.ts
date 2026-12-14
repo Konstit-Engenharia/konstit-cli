@@ -9,7 +9,12 @@ import {
   type CommandConfig,
 } from './shape.js';
 
-/** Reads and validates a UTF-8 JSON command configuration file. */
+/**
+ * Reads and validates a UTF-8 JSON command configuration file.
+ *
+ * @param {string | URL} path - JSON configuration file.
+ * @returns {Promise<CommandConfig>} Validated configuration.
+ */
 export async function loadConfig(path: string | URL): Promise<CommandConfig> {
   const filename = JSON.stringify(String(path));
   let source: string;
@@ -36,7 +41,12 @@ export async function loadConfig(path: string | URL): Promise<CommandConfig> {
   return typedConfig;
 }
 
-/** Loads JSON config files in order, with later files replacing earlier values at the same key. */
+/**
+ * Loads JSON config files in order, with later files replacing earlier values at the same key.
+ *
+ * @param {readonly (string | URL)[]} paths - Configuration files in increasing precedence.
+ * @returns {Promise<CommandConfig>} Merged configuration.
+ */
 export async function loadConfigs(paths: readonly (string | URL)[]): Promise<CommandConfig> {
   let config: CommandConfig = {};
   for (const path of paths) {

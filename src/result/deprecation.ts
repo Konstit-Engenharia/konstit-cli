@@ -17,17 +17,36 @@ export interface DeprecationWarning {
 const warningsByResult = new WeakMap<object, readonly DeprecationWarning[]>();
 const noWarnings: readonly DeprecationWarning[] = Object.freeze([]);
 
-/** Reads warnings without writing output. Results from parse() and tryParse() are supported. */
+/**
+ * Reads warnings without writing output. Results from parse() and tryParse() are supported.
+ *
+ * @param {object} result - Result of parsing the invocation.
+ * @returns {readonly DeprecationWarning[]} Warnings associated with this result.
+ */
 export function getWarnings(result: object): readonly DeprecationWarning[] {
   return warningsByResult.get(result) ?? noWarnings;
 }
 
-/** Attaches an immutable warning snapshot to a parse result or error. */
+/**
+ * Attaches an immutable warning snapshot to a parse result or error.
+ *
+ * @param {object} result - Result of parsing the invocation.
+ * @param {readonly DeprecationWarning[]} warnings - Deprecation warnings for this invocation.
+ */
 export function setWarnings(result: object, warnings: readonly DeprecationWarning[]): void {
   warningsByResult.set(result, Object.freeze([...warnings]));
 }
 
-/** Collects each deprecated spelling once per command path and argument. */
+/**
+ * Collects each deprecated spelling once per command path and argument.
+ *
+ * @param {DeprecationWarning[]} warnings - Deprecation warnings for this invocation.
+ * @param {DeprecationWarning['target']} target - Kind of deprecated item.
+ * @param {string} name - Deprecated spelling.
+ * @param {string | undefined} message - Deprecation notice.
+ * @param {readonly string[]} commandPath - Canonical command path.
+ * @param {string} [argumentName] - Canonical argument name.
+ */
 export function collectDeprecation(
   warnings: DeprecationWarning[],
   target: DeprecationWarning['target'],
@@ -58,7 +77,12 @@ export function collectDeprecation(
   }));
 }
 
-/** Validates messages against aliases already registered on a definition. */
+/**
+ * Validates messages against aliases already registered on a definition.
+ *
+ * @param {unknown} value - Deprecation messages to validate.
+ * @param {readonly string[]} aliases - Registered alternative spellings.
+ */
 export function validateDeprecatedAliases(value: unknown, aliases: readonly string[]): void {
   if (value === undefined) {
     return;

@@ -82,7 +82,12 @@ interface ParserMetadata {
 
 const authoritativeEnumParsers = new WeakSet<object>();
 
-/** Identifies parsers whose choices describe every accepted input spelling. */
+/**
+ * Identifies parsers whose choices describe every accepted input spelling.
+ *
+ * @param {ValueParser<unknown>} parser - Parser for individual values.
+ * @returns {boolean} Whether the choices exhaust the accepted spellings.
+ */
 export function isAuthoritativeEnumParser(parser: ValueParser<unknown>): boolean {
   return authoritativeEnumParsers.has(parser);
 }
@@ -245,7 +250,11 @@ function completionsWithoutHiddenChoices(
   return completions.filter((value) => !hidden.has(normalizeEnumToken(value, ignoreCase)));
 }
 
-/** Validates a parser supplied to argument factories and parser combinators. */
+/**
+ * Validates a parser supplied to argument factories and parser combinators.
+ *
+ * @param {unknown} parser - Candidate parser object.
+ */
 export function validateValueParser(parser: unknown): asserts parser is ValueParser<unknown> {
   if (parser === null || typeof parser !== 'object' || Array.isArray(parser)) {
     throw new TypeError('A value parser must be an object');
@@ -260,7 +269,15 @@ export function validateValueParser(parser: unknown): asserts parser is ValuePar
   validateParserMetadata(parser as ParserMetadata);
 }
 
-/** Creates an immutable parser for the public parsers namespace. */
+/**
+ * Creates an immutable parser for the public parsers namespace.
+ *
+ * @param {string} label - Value label for help and diagnostics.
+ * @param {(input: string) => Value} parse - Conversion from raw text.
+ * @param {ValueParserOptions} [options] - Parser display and completion settings.
+ * @param {ParserMetadata} [metadata] - Parser capabilities and choices.
+ * @returns {ValueParser<Value>} Immutable parser with the supplied metadata.
+ */
 export function createValueParser<Value>(
   label: string,
   parse: (input: string) => Value,
@@ -322,7 +339,14 @@ function composedParserMetadata<Value>(
   };
 }
 
-/** Creates a parser that transforms the value produced by another parser. */
+/**
+ * Creates a parser that transforms the value produced by another parser.
+ *
+ * @param {ValueParser<Value>} parser - Parser for individual values.
+ * @param {(value: Value) => MappedValue} transform - Conversion applied after parsing.
+ * @param {ValueParserOptions} [options] - Overrides for the mapped parser.
+ * @returns {ValueParser<MappedValue>} Parser producing transformed values.
+ */
 export function mapParser<Value, MappedValue>(
   parser: ValueParser<Value>,
   transform: (value: Value) => MappedValue,
@@ -350,14 +374,30 @@ export function mapParser<Value, MappedValue>(
   );
 }
 
-/** Uses a type guard to reject values and narrow the parser's output type. */
+/**
+ * Uses a type guard to reject values and narrow the parser's output type.
+ *
+ * @param {ValueParser<Value>} parser - Parser for individual values.
+ * @param {(value: Value) => value is NarrowedValue} predicate - Test for accepted values.
+ * @param {string} [message] - Diagnostic for rejected values.
+ * @param {ValueParserOptions} [options] - Overrides for the refined parser.
+ * @returns {ValueParser<NarrowedValue>} Parser accepting only values that pass the test.
+ */
 export function refineParser<Value, NarrowedValue extends Value>(
   parser: ValueParser<Value>,
   predicate: (value: Value) => value is NarrowedValue,
   message?: string,
   options?: ValueParserOptions,
 ): ValueParser<NarrowedValue>;
-/** Rejects parsed values for which the predicate returns false. */
+/**
+ * Rejects parsed values for which the predicate returns false.
+ *
+ * @param {ValueParser<Value>} parser - Parser for individual values.
+ * @param {(value: Value) => boolean} predicate - Test for accepted values.
+ * @param {string} [message] - Diagnostic for rejected values.
+ * @param {ValueParserOptions} [options] - Overrides for the refined parser.
+ * @returns {ValueParser<Value>} Parser accepting only values that pass the test.
+ */
 export function refineParser<Value>(
   parser: ValueParser<Value>,
   predicate: (value: Value) => boolean,
@@ -436,7 +476,12 @@ function validateEnumParserOptions(options: unknown): asserts options is EnumPar
   }
 }
 
-/** Matches one exact CLI spelling and returns the declared primitive value. */
+/**
+ * Matches one exact CLI spelling and returns the declared primitive value.
+ *
+ * @param {Value} value - Primitive to match.
+ * @returns {ValueParser<Value>} Parser returning the declared primitive.
+ */
 export function createLiteralParser<const Value extends string | number | bigint | boolean | null>(
   value: Value,
 ): ValueParser<Value> {
@@ -533,9 +578,18 @@ export function createEnumParser<const Values extends readonly [EnumDefinition, 
   return parser;
 }
 
-/** Parses JSON using the unknown output type. */
+/**
+ * Parses JSON using the unknown output type.
+ *
+ * @returns {ValueParser<unknown>} Parser for decoded JSON values.
+ */
 export function jsonParser(): ValueParser<unknown>;
-/** Parses JSON and rejects decoded values that fail the supplied type guard. */
+/**
+ * Parses JSON and rejects decoded values that fail the supplied type guard.
+ *
+ * @param {(value: unknown) => value is Value} guard - Type guard for decoded JSON.
+ * @returns {ValueParser<Value>} Parser for decoded JSON values.
+ */
 export function jsonParser<Value>(
   guard: (value: unknown) => value is Value,
 ): ValueParser<Value>;

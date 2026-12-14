@@ -78,7 +78,12 @@ export function configuredArgument<
   return argument;
 }
 
-/** Gets the runtime definition for internal parser and completion code. */
+/**
+ * Gets the runtime definition for internal parser and completion code.
+ *
+ * @param {ArgumentType} argument - Argument declaration.
+ * @returns {ArgumentDefinition} Runtime settings for the argument.
+ */
 export function getArgumentDefinition(argument: ArgumentType): ArgumentDefinition {
   const definition = argumentDefinitions.get(argument);
   if (definition === undefined) {

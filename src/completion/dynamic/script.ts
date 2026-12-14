@@ -13,7 +13,13 @@ import {
 /** The environment variable set to `1` by generated dynamic completion scripts. */
 export const dynamicCompletionEnvironment = 'KONSTIT_CLI_COMPLETE';
 
-/** Generates the shell-side bridge for dynamic completion requests. */
+/**
+ * Generates the shell-side bridge for dynamic completion requests.
+ *
+ * @param {CompletionShell} shell - Target shell.
+ * @param {string} executable - Executable name used by the shell.
+ * @returns {string} Shell code for requesting completions.
+ */
 export function runDynamicCompletionScript(
   shell: CompletionShell,
   executable: string,

@@ -292,7 +292,13 @@ export function scanWords(state: ScanState): void {
   }
 }
 
-/** Enter implicit scopes without consuming the unfinished cursor word. */
+/**
+ * Enter implicit scopes without consuming the unfinished cursor word.
+ *
+ * @param {ScanState} state - Completion scan state.
+ * @param {string} word - Token under consideration.
+ * @returns {ValueTarget | undefined} Value target at the cursor, if any.
+ */
 export function implicitValueTarget(state: ScanState, word: string): ValueTarget | undefined {
   let entered = false;
   while (true) {

@@ -57,7 +57,12 @@ export interface HookToken<in out Value> {
   readonly description?: string;
 }
 
-/** Creates a typed key for a per-invocation hook value. */
+/**
+ * Creates a typed key for a per-invocation hook value.
+ *
+ * @param {string} [description] - Debug label for the key.
+ * @returns {HookToken<Value>} A unique key for the supplied value type.
+ */
 export function hookToken<Value>(description?: string): HookToken<Value> {
   return Object.freeze(
     description === undefined ? {} : { description },

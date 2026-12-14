@@ -40,7 +40,14 @@ export type InvokeOptions = Pick<
   | 'repair'
 >;
 
-/** Runs a command in process with the supplied options and captures its output. */
+/**
+ * Runs a command in process with the supplied options and captures its output.
+ *
+ * @param {HandledCommand} cli - Command to execute.
+ * @param {readonly string[]} argv - Command-line tokens without the runtime or script name.
+ * @param {InvokeOptions} [options] - Inputs and hooks for the isolated invocation.
+ * @returns {Promise<InvokeResult>} Captured output and exit status.
+ */
 export async function invoke(
   cli: HandledCommand,
   argv: readonly string[],

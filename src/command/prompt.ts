@@ -313,7 +313,16 @@ function promptRequest(target: PromptTarget): PromptRequest {
   };
 }
 
-/** Resolves configured prompt values before dispatching a `run()` handler. */
+/**
+ * Resolves configured prompt values before dispatching a `run()` handler.
+ *
+ * @param {CommandDefinition} definition - Command definition.
+ * @param {readonly string[]} argv - Command-line tokens without the runtime or script name.
+ * @param {ParseResult<Value>} initial - Original parse result.
+ * @param {boolean} defaultColor - Default color preference.
+ * @param {RunOptions} options - Interactive runner settings.
+ * @returns {Promise<ParseResult<Value>>} Parse result after applying interactive answers.
+ */
 export async function promptConfiguredResult<Value>(
   definition: CommandDefinition,
   argv: readonly string[],

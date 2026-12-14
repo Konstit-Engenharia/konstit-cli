@@ -14,12 +14,24 @@ const sourceNamesByValue = new WeakMap<object, ReadonlyMap<string, string>>();
 /** The string keys available on a parsed value object. */
 type ParsedArgumentName<Values extends object> = Extract<keyof Values, string>;
 
-/** Looks up the source of a named argument on the `value` of a successful parse. */
+/**
+ * Looks up the source of a named argument on the `value` of a successful parse.
+ *
+ * @param {Values} parsedValue - Value from a successful parse.
+ * @param {ParsedArgumentName<Values>} argumentName - Canonical argument name.
+ * @returns {ValueSource | undefined} Origin of the value, if recorded.
+ */
 export function getValueSource<Values extends object>(
   parsedValue: Values,
   argumentName: ParsedArgumentName<Values>,
 ): ValueSource | undefined;
-/** Looks up the source of a parsed value using the configured argument's name. */
+/**
+ * Looks up the source of a parsed value using the configured argument's name.
+ *
+ * @param {object} parsedValue - Value from a successful parse.
+ * @param {AnyArgument} argument - Argument declaration.
+ * @returns {ValueSource | undefined} Origin of the value, if recorded.
+ */
 export function getValueSource(
   parsedValue: object,
   argument: AnyArgument,
@@ -32,12 +44,24 @@ export function getValueSource<Values extends object>(
   return typeof source === 'object' ? 'config' : source;
 }
 
-/** Gets the file that supplied a named value through `loadConfig()` or `loadConfigs()`. */
+/**
+ * Gets the file that supplied a named value through `loadConfig()` or `loadConfigs()`.
+ *
+ * @param {Values} parsedValue - Value from a successful parse.
+ * @param {ParsedArgumentName<Values>} argumentName - Canonical argument name.
+ * @returns {string | undefined} Source file path, if recorded.
+ */
 export function getConfigValueFile<Values extends object>(
   parsedValue: Values,
   argumentName: ParsedArgumentName<Values>,
 ): string | undefined;
-/** Gets the source file by argument declaration, including for inherited globals. */
+/**
+ * Gets the source file by argument declaration, including for inherited globals.
+ *
+ * @param {object} parsedValue - Value from a successful parse.
+ * @param {AnyArgument} argument - Argument declaration.
+ * @returns {string | undefined} Source file path, if recorded.
+ */
 export function getConfigValueFile(parsedValue: object, argument: AnyArgument): string | undefined;
 export function getConfigValueFile<Values extends object>(
   parsedValue: Values,
@@ -64,7 +88,13 @@ export function setValueSources(
   sourcesByValue.set(parsedValue, new Map(sources));
 }
 
-/** Retains canonical source names for declarations and resolves projected keys for string lookups. */
+/**
+ * Retains canonical source names for declarations and resolves projected keys for string lookups.
+ *
+ * @param {object} source - Original parsed object.
+ * @param {object} target - Projected object receiving source information.
+ * @param {ReadonlyMap<string, string>} sourceNames - Mapping between projected and original names.
+ */
 export function copyValueSources(
   source: object,
   target: object,
