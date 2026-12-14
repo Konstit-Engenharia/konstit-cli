@@ -5,6 +5,11 @@ import {
   type ValueParser,
 } from '../../parser/core.js';
 import {
+  objectMember,
+  scanObject,
+  type ObjectSchema,
+} from '../../parser/object.js';
+import {
   builtinOptions,
   defaultOptions,
 } from '../default-subcommand.js';
@@ -46,6 +51,43 @@ function unusedKeys(
   return candidates.filter(({ value }) => !used.has(normalize(value)));
 }
 
+function suggestObject(schema: ObjectSchema, input: string, filter: boolean): ParserSuggestions {
+  let scanned: ReturnType<typeof scanObject>;
+  try {
+    scanned = scanObject(schema, input, true);
+  } catch {
+    return { current: input, candidates: [] };
+  }
+  const { supplied, current } = scanned;
+  const { keyValueSeparator, separator } = schema;
+  const split = current.indexOf(keyValueSeparator);
+  if (split === -1) {
+    const prefix = input.slice(0, input.length - current.length);
+    const available = [...schema.fields.values()]
+      .filter((member) => !supplied.has(member))
+      .map(({ name }) => ({ value: name + keyValueSeparator }));
+    return {
+      current,
+      candidates: filterAndDedupe(available, current, filter, schema.ignoreCase)
+        .map(({ value }) => ({ value: prefix + value })),
+    };
+  }
+  const member = objectMember(schema, current.slice(0, split));
+  if (member === undefined || supplied.has(member)) {
+    return { current, candidates: [] };
+  }
+  const raw = current.slice(split + keyValueSeparator.length);
+  const prefix = input.slice(0, input.length - raw.length);
+  const nested = suggestValues(member.parser, raw, filter);
+  return {
+    current: nested.current,
+    candidates: nested.candidates
+      .filter(({ value }) => !value.includes(separator))
+      .map((candidate) => ({ ...candidate, value: prefix + candidate.value })),
+    hint: member.parser.completionHint ?? nested.hint,
+  };
+}
+
 // Follow the same literal separators as parsing without executing application callbacks.
 function suggestValues(
   parser: ValueParser<unknown> | undefined,
@@ -68,6 +110,9 @@ function suggestValues(
     };
   }
 
+  if (compound.kind === 'object') {
+    return suggestObject(compound, current, filter);
+  }
   if (compound.kind === 'union') {
     // Preserve outer refinements for whole tokens. Component suggestions have their own domains.
     const visible = new Set(parser?.completions?.filter((value) => allowed === undefined || allowed.has(value)));

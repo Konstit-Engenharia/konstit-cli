@@ -13,3 +13,4 @@ export {
   type ValueParser,
   type ValueParserOptions,
 } from './core.js';
+export type { ObjectField, ObjectParserOptions } from './object.js';

@@ -37,7 +37,7 @@ export type ErrorKind = (typeof ErrorKind)[keyof typeof ErrorKind];
 export interface CliErrorDetails {
   /** One-based occurrence of a repeatable CLI option with an invalid value. */
   readonly occurrence?: number;
-  /** Nested pair sides and one-based list, record or tuple positions within the argument. */
+  /** Nested object fields, pair sides and one-based positions within the argument. */
   readonly valuePath?: readonly ValuePathSegment[];
   /** The schema name of the argument associated with the failure. */
   readonly argumentName?: string;
@@ -57,7 +57,7 @@ export interface CliErrorDetails {
 export class CliError extends Error {
   /** One-based occurrence of a repeatable CLI option with an invalid value. */
   readonly occurrence?: number;
-  /** Nested pair sides and one-based list, record or tuple positions within the argument. */
+  /** Nested object fields, pair sides and one-based positions within the argument. */
   readonly valuePath?: readonly ValuePathSegment[];
   /** The fixed error name. */
   override readonly name = 'CliError';

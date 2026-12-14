@@ -38,6 +38,8 @@ import {
   type KeyValuePair,
   type LinkStyleOptions,
   type ListParserOptions,
+  type ObjectField,
+  type ObjectParserOptions,
   type OutputWriter,
   type PairParserOptions,
   type ParseOptions,
@@ -80,6 +82,10 @@ const workers = parsers.union(parsers.literal('auto'), parsers.integer);
 const _queue: ValueParser<readonly [string, 'auto' | number]> = parsers.tuple([parsers.string, workers], tupleOptions);
 const recordOptions: RecordParserOptions = { separator: ';', keyValueSeparator: ':', maxItems: 2 };
 const limits = parsers.record(parsers.enum(['web', 'api']), workers, recordOptions);
+const serverOptions: ObjectParserOptions = { ignoreCase: true, separator: ';', keyValueSeparator: ':' };
+const port = { parser: parsers.integer, default: 8080 } satisfies ObjectField<number>;
+const server = parsers.object({ host: parsers.string, port, name: { parser: parsers.string, required: false } }, serverOptions);
+type _Server = Expect<Equal<typeof server, ValueParser<{ readonly host: string; readonly port: number; readonly name?: string; }>>>;
 type _Limits = Expect<Equal<typeof limits, ValueParser<{ readonly web?: 'auto' | number; readonly api?: 'auto' | number; }>>>;
 const separator: PairParserOptions = { separator: '=' };
 const transform = parsers.pair(parsers.list(parsers.integer, targets), parsers.list(parsers.enum(['trim', 'upper'])), separator);

@@ -40,6 +40,12 @@ assert.deepEqual(queue.parse('jobs:auto'), ['jobs', 'auto']);
 const limits = cli.parsers.record(cli.parsers.enum(['web', 'api']), workers);
 assert.deepEqual(Object.entries(limits.parse('web=4,api=auto')), [['web', 4], ['api', 'auto']]);
 assert.throws(() => limits.parse('web=4,web=auto'), /duplicate record key/);
+const server = cli.parsers.object({ host: cli.parsers.string, workers: { parser: workers, default: 2 } });
+assert.deepEqual({ ...server.parse('host=web') }, { host: 'web', workers: 2 });
+const deploy = cli.command('deploy', { args: [cli.option('server', server)] });
+assert.deepEqual((await completion.resolveDynamicCompletion(deploy, ['--server=host=web,workers=a'])).candidates, [
+  { value: '--server=host=web,workers=auto' },
+]);
 const queues = cli.command('queues', { args: [cli.option('queue', queue)] });
 assert.deepEqual((await completion.resolveDynamicCompletion(queues, ['--queue=jobs:a'])).candidates, [{ value: '--queue=jobs:auto' }]);
 const transform = cli.parsers.pair(cli.parsers.integer, cli.parsers.list(cli.parsers.enum(['trim', 'upper'])));

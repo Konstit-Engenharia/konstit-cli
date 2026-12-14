@@ -74,6 +74,8 @@ export {
   type EnumValue,
   type KeyValuePair,
   type ListParserOptions,
+  type ObjectField,
+  type ObjectParserOptions,
   type PairParserOptions,
   type PathParserOptions,
   type RangeParserOptions,

@@ -10,6 +10,7 @@ an independent TypeScript implementation inspired by clap. It is not a source po
 - Value parsers determine the returned TypeScript type.
 - `parsers.union()` infers the union of its alternatives. `parsers.tuple()` infers a readonly tuple.
 - `parsers.record()` infers a readonly object with optional keys and typed values.
+- `parsers.object()` infers each named field independently, including optional and defaulted fields.
 - `required: true` removes `undefined` when the configured arity guarantees a value.
 - `required: 'without-subcommand'` narrows the value in direct invocations.
 - `default` keeps a value present.
@@ -998,8 +999,9 @@ const cache = flag('cache', { negated: true });
 const verbosity = count('verbose', { short: 'v' });
 ```
 
-Defaults belong to the argument, not its parser. A default must match the parser output. Use an
-explicit `parsers.string` when a string option or positional needs configuration.
+An argument's `default` applies when the whole argument is absent. It must match the parser output.
+[Object field defaults](#objects) apply within a supplied token. Use an explicit `parsers.string`
+when a string option or positional needs configuration.
 
 Set `unique: true` on a repeatable option to reject duplicate parsed values. The option still
 returns a readonly array in input order. Enum aliases and case-insensitive spellings that resolve to
@@ -1318,6 +1320,68 @@ const ports = parsers.record(parsers.string, parsers.list(parsers.integer), {
 });
 ports.parse('web:80,443;api:8080'); // { web: [80, 443], api: [8080] }
 ```
+
+### Objects
+
+Use `parsers.object(shape, options?)` when each named field has its own parser. A single token
+contains the fields in any order. For a variable set of keys sharing one value parser, use
+[`parsers.record()`](#records).
+
+```ts
+const server = parsers.object({
+  host: parsers.string,
+  port: { parser: parsers.range(1, 65535, { integer: true }), default: 8080 },
+  secure: { parser: parsers.boolean, default: false },
+  name: { parser: parsers.string, required: false },
+});
+
+server.parse('host=api'); // { host: 'api', port: 8080, secure: false }
+server.parse('secure=yes,port=443,host=web'); // { host: 'web', port: 443, secure: true }
+
+const deploy = command('deploy', {
+  args: [option('server', server, { repeatable: true, uniqueBy: (item) => item.host })],
+});
+type Server = Infer<typeof deploy>['server'][number];
+// { readonly host: string; readonly port: number; readonly secure: boolean; readonly name?: string }
+```
+
+```sh
+deploy --server host=api --server host=web,port=443,secure=true
+```
+
+Each occurrence produces a frozen object with a null prototype. A plain parser or a descriptor with
+only `parser` makes the field required. An `ObjectField<T>` descriptor can also specify `required:
+false` to omit an absent property or `default` to supply a value. TypeScript checks the default
+against the parser's output type. The parser uses that value directly without converting it again. A
+default cannot be `undefined` or combined with `required: true`.
+
+An empty token supplies no fields, so it succeeds when every field is optional or defaulted. An
+explicit `name=` passes an empty string to that field's parser. Spaces and additional equals signs
+in a value are preserved. Unknown fields, duplicate names and empty entries are errors.
+
+`ObjectParserOptions` supports `separator` (default `,`), `keyValueSeparator` (default `=`) and
+`ignoreCase` (default `false`). Case-insensitive matching applies to names only and preserves each
+declared spelling in the result. Declare at least one field. Names must be non-empty, unique under
+the matching policy and free of control characters and both separators.
+
+Choose distinct, non-empty separators for nested values. The outer parser splits its fields first.
+
+```ts
+const deployment = parsers.object({
+  name: parsers.string,
+  server: parsers.object(
+    { host: parsers.string, port: parsers.integer },
+    { separator: ';', keyValueSeparator: ':', ignoreCase: true },
+  ),
+});
+deployment.parse('name=api,server=host:localhost;PORT:8080');
+// { name: 'api', server: { host: 'localhost', port: 8080 } }
+```
+
+For `name=api,server=host:localhost;PORT:bad`, the CLI error and JSON diagnostic report `valuePath:
+['server', 'port']`. Missing or duplicate fields also use their declared names. Malformed entries
+and unknown names use their one-based position. Sensitive arguments suppress the nested path and
+value details.
 
 ### Paths and enums
 
@@ -1787,6 +1851,11 @@ Records suggest unused keys and complete the current value after the key-value s
 [limits example](#records), `--limits=web=4,` suggests `--limits=web=4,api` and
 `--limits=web=4,api=a` suggests `--limits=web=4,api=auto`. Key suggestions account for declared enum
 aliases and case matching. Custom key transformations run only during parsing.
+
+Objects suggest unused names with the key-value separator attached. In the
+[server example](#objects), `--server=host=api,s` suggests `--server=host=api,secure=`. After
+`secure=`, the boolean parser suggests `true` and `false`. Nested values use the active field's own
+parser, including descriptions, visibility and file or directory hints.
 
 `map` and `refine` preserve component completion unless you supply explicit whole-value
 `completions`. An argument's `complete` callback takes precedence and receives the full value after

@@ -60,6 +60,7 @@ test('keeps the parser namespace explicit', () => {
     'list',
     'literal',
     'map',
+    'object',
     'pair',
     'path',
     'range',

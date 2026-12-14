@@ -1,3 +1,5 @@
+import type { ObjectSchema } from './object.js';
+
 /** A canonical enum value with optional accepted aliases and documentation metadata. */
 export interface EnumValue<Value extends string = string> {
   /** The canonical value returned by the parser. */
@@ -46,6 +48,7 @@ export interface ValueParserOptions {
 }
 
 type CompoundParser =
+  | ObjectSchema
   | { readonly kind: 'union'; readonly alternatives: readonly ValueParser<unknown>[]; }
   | { readonly kind: 'tuple'; readonly separator: string; readonly fields: readonly ValueParser<unknown>[]; }
   | { readonly kind: 'list'; readonly separator: string; readonly item: ValueParser<unknown>; readonly maxItems: number | undefined; }

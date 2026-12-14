@@ -43,6 +43,9 @@ function _configure(camelCaseArgs?: true) {
 // @ts-expect-error undefined is not a valid string default
 option('undefined-default', parsers.string, { default: undefined });
 
+// @ts-expect-error object defaults must be defined even without exactOptionalPropertyTypes
+parsers.object({ name: { parser: parsers.string, default: undefined } });
+
 // @ts-expect-error required arguments cannot also have defaults
 option('conflicting-presence', parsers.string, { required: true, default: undefined });
 

@@ -28,6 +28,7 @@ import {
   finiteNumber,
   scaledInteger,
 } from './numeric.js';
+import { objectParser } from './object.js';
 
 /** Built-in value parsers and factories for custom parsing rules. */
 export const parsers = Object.freeze({
@@ -149,6 +150,9 @@ export const parsers = Object.freeze({
 
   /** Parses a non-empty list of entries into a frozen record with unique string keys. */
   record: recordParser,
+
+  /** Parses named fields with independent parsers, optional fields and typed defaults. */
+  object: objectParser,
 
   /** Parses a fixed sequence of differently typed fields within one token. */
   tuple: tupleParser,

@@ -5,8 +5,8 @@ import {
   type ValueParser,
 } from './core.js';
 
-/** One-based list, record or tuple position, or side of a pair, ordered from outermost to innermost. */
-export type ValuePathSegment = number | 'key' | 'value';
+/** One-based position, pair side or object field name, ordered from outermost to innermost. */
+export type ValuePathSegment = number | string;
 
 /** Settings for a fixed sequence of fields in a single argument. */
 export interface TupleParserOptions {
@@ -58,9 +58,9 @@ export class CompoundValueError extends Error {
   }
 }
 
-function separatorFor(
-  options: ListParserOptions | PairParserOptions | RecordParserOptions | TupleParserOptions,
-  kind: 'list' | 'pair' | 'record' | 'tuple',
+export function separatorFor(
+  options: { readonly separator?: string; },
+  kind: 'list' | 'pair' | 'record' | 'tuple' | 'object',
 ): string {
   if (options === null || typeof options !== 'object' || Array.isArray(options)) {
     throw new TypeError('Parser options must be an object');
@@ -68,7 +68,8 @@ function separatorFor(
   const unsupported = Object.keys(options).find((key) =>
     key !== 'separator'
     && !((kind === 'list' || kind === 'record') && key === 'maxItems')
-    && !(kind === 'record' && key === 'keyValueSeparator')
+    && !((kind === 'record' || kind === 'object') && key === 'keyValueSeparator')
+    && !(kind === 'object' && key === 'ignoreCase')
   );
   if (unsupported !== undefined) {
     throw new TypeError(`Unknown ${kind} parser option '${unsupported}'`);
@@ -80,7 +81,7 @@ function separatorFor(
   return separator;
 }
 
-function parsePart<Value>(parser: ValueParser<Value>, input: string, segment: ValuePathSegment, allowEmpty = true): Value {
+export function parsePart<Value>(parser: ValueParser<Value>, input: string, segment: ValuePathSegment, allowEmpty = true): Value {
   try {
     if (!allowEmpty && input === '') {
       throw new Error('expected a non-empty list item');
