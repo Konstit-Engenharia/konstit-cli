@@ -37,7 +37,12 @@ test.skipIf(!supportsTerminal)('Bash completes an option value in a real termina
   const prompt = '__BUN_CLAP_PROMPT__ ';
   await Bun.write(
     rcFile,
-    `${generateCompletion(cli, 'bash')}\nPS1='${prompt}'\nPS2=''\n`,
+    `${generateCompletion(cli, 'bash')}
+${generateCompletion(cli, 'bash', { executable: 'plan', dynamic: true })}
+plan() { "$TEST_BUN" "$TEST_PLAN" "$@"; }
+PS1='${prompt}'
+PS2=''
+`,
   );
 
   const decoder = new TextDecoder();
@@ -58,7 +63,12 @@ test.skipIf(!supportsTerminal)('Bash completes an option value in a real termina
   const subprocess = Bun.spawn(
     [bash, '--noprofile', '--rcfile', rcFile, '-i'],
     {
-      env: { ...process.env, TERM: 'xterm-256color' },
+      env: {
+        ...process.env,
+        TERM: 'xterm-256color',
+        TEST_BUN: process.execPath,
+        TEST_PLAN: join(import.meta.dir, '../examples/structured-values.ts'),
+      },
       terminal,
     },
   );
@@ -94,6 +104,11 @@ test.skipIf(!supportsTerminal)('Bash completes an option value in a real termina
     await waitFor('demo -- --literal ');
 
     expect(output).toContain('demo -- --literal ');
+
+    output = '';
+    terminal.write('\x15plan --transform 1,2=trim,u\t');
+    await waitFor('plan --transform 1,2=trim,upper ');
+    expect(output).toContain('plan --transform 1,2=trim,upper ');
   } finally {
     terminal.close();
     await subprocess.exited;

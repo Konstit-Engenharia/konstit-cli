@@ -1205,7 +1205,7 @@ value: V }`. They require a non-empty key and split at the first separator, leav
 to decide whether empty text is valid. `keyValue` remains available for two strings. Spaces are
 preserved. Use a distinct non-empty literal `separator` at each nested level, e.g.
 `parsers.list(transform, { separator: ';' })`. Shell quotes do not escape internal separators.
-Compound parsers do not suggest individual components as complete argument values.
+Dynamic completion can suggest values for the active component of a list or pair.
 
 With `repeatable: true`, `--ids 2,0 --ids 1` yields `[[2, 0], [1]]`. `unique: true` compares arrays
 and pairs by reference. Use `uniqueBy: (ids) => ids.join(',')` to compare whole integer lists by
@@ -1658,6 +1658,35 @@ const region = parsers.custom('REGION', parseRegion, {
 const config = option('config', parsers.string, { valueHint: 'file' });
 const output = positional('output', parsers.string, { valueHint: 'directory' });
 ```
+
+### Completing lists and pairs
+
+Generate a script with `{ dynamic: true }` for component-aware suggestions. For example, the
+[structured values example](examples/structured-values.ts) accepts a pair of lists.
+
+```ts
+const transform = parsers.pair(
+  parsers.list(parsers.integer),
+  parsers.list(parsers.enum(['trim', 'upper'])),
+);
+const plan = command('plan', { args: [option('transform', transform)] });
+const { resolveDynamicCompletion } = await import('@konstit/cli/completion');
+const result = await resolveDynamicCompletion(plan, ['--transform=1,2=trim,u']);
+// result.current is 'u' and the candidate is '--transform=1,2=trim,upper'.
+```
+
+Completion follows literal separators through nested lists and pairs. It completes a pair's key
+until the first separator and its value afterwards. Lists complete the last item up to `maxItems`.
+Suggestions preserve the existing prefix, use the active parser's case matching and descriptions,
+and omit hidden enum choices. The resolver uses parser metadata without running transformations or
+predicates on the unfinished token. Parsing the finished value still applies those checks.
+
+`map` and `refine` preserve component completion unless you supply explicit whole-value
+`completions`. An argument's `complete` callback takes precedence and receives the full value after
+any option prefix and argument-level delimiter. Standalone static scripts only use whole-value
+suggestions.
+
+### Dynamic providers
 
 Use the `complete` argument field when candidates depend on the command line:
 

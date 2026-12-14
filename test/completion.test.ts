@@ -157,6 +157,53 @@ printf 'DYNAMIC:%s\n' "\${COMPREPLY[*]}"
     expect(result.stdout).toContain('DYNAMIC:run --target we');
   });
 
+  bashTest('rejoins adjacent Bash word breaks and replaces only the current component', () => {
+    const result = runShell(
+      'bash',
+      `${generateCompletion(cli, 'bash', { dynamic: true })}
+demo() {
+  [[ "$#" == 2 && "$1" == "--mode=dev" && "$2" == "--pair=x:y" ]] || return 1
+  printf '%s\\t\\n' "$(printf '%s' '--pair=x:yes' | xxd -p)"
+}
+COMP_LINE='demo --mode=dev --pair=x:y'
+COMP_WORDS=(demo --mode = dev --pair = x : y)
+COMP_CWORD=8
+__konstit_cli_demo_dynamic demo y :
+printf 'DYNAMIC:%s\\n' "\${COMPREPLY[*]}"
+`,
+    );
+    expect(result.stdout).toContain('DYNAMIC:yes');
+  });
+
+  test.skipIf(Bun.which('pwsh') === null)('PowerShell completes only the last item in a comma-separated token', () => {
+    const result = runShell([
+      'pwsh',
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      `
+function Register-ArgumentCompleter {
+  param([switch]$Native, [string]$CommandName, [scriptblock]$ScriptBlock)
+  $script:completer = $ScriptBlock
+}
+function demo {
+  if ($args.Count -ne 2 -or $args[0] -ne '--transform' -or $args[1] -notin @('1,2=trim,u', '1,2=trim,')) { return }
+  "${Buffer.from('1,2=trim,upper').toString('hex')}\t"
+}
+${generateCompletion(cli, 'powershell', { dynamic: true })}
+foreach ($current in @('u', '')) {
+  $line = 'demo --transform 1,2=trim,' + $current
+  $tokens = $null
+  $errors = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseInput($line, [ref]$tokens, [ref]$errors)
+  & $script:completer $current $ast.EndBlock.Statements[0].PipelineElements[0] $line.Length | Select-Object -ExpandProperty CompletionText
+}
+`,
+    ], '');
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.trim().split(/\r?\n/)).toEqual(['upper', 'upper']);
+  }, 20_000);
+
   test('preserves dynamic descriptions in shell protocols', async () => {
     const described = command('packages', {
       args: [

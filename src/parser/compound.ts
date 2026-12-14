@@ -85,21 +85,26 @@ export function listParser<Value>(
   if (maxItems !== undefined && (!Number.isSafeInteger(maxItems) || maxItems < 1)) {
     throw new RangeError('maxItems must be a positive safe integer');
   }
-  return createValueParser('list', (input) => {
-    let end = input.indexOf(separator);
-    const first = end === -1 ? input : input.slice(0, end);
-    const items: [Value, ...Value[]] = [parsePart(item, first, 1)];
-    while (end !== -1) {
-      const position = items.length + 1;
-      if (maxItems !== undefined && position > maxItems) {
-        throw new CompoundValueError(position, `expected at most ${maxItems} ${maxItems === 1 ? 'item' : 'items'}`);
+  return createValueParser(
+    'list',
+    (input) => {
+      let end = input.indexOf(separator);
+      const first = end === -1 ? input : input.slice(0, end);
+      const items: [Value, ...Value[]] = [parsePart(item, first, 1)];
+      while (end !== -1) {
+        const position = items.length + 1;
+        if (maxItems !== undefined && position > maxItems) {
+          throw new CompoundValueError(position, `expected at most ${maxItems} ${maxItems === 1 ? 'item' : 'items'}`);
+        }
+        const start = end + separator.length;
+        end = input.indexOf(separator, start);
+        items.push(parsePart(item, input.slice(start, end === -1 ? undefined : end), position));
       }
-      const start = end + separator.length;
-      end = input.indexOf(separator, start);
-      items.push(parsePart(item, input.slice(start, end === -1 ? undefined : end), position));
-    }
-    return Object.freeze(items);
-  });
+      return Object.freeze(items);
+    },
+    {},
+    { compound: { kind: 'list', separator, item, maxItems } },
+  );
 }
 
 export function pairParser<Key, Value>(
@@ -110,14 +115,19 @@ export function pairParser<Key, Value>(
   validateValueParser(key);
   validateValueParser(value);
   const separator = separatorFor(options, 'pair');
-  return createValueParser(`key${separator}value`, (input) => {
-    const split = input.indexOf(separator);
-    if (split < 1) {
-      throw new CompoundValueError(split === 0 ? 'key' : undefined, `expected KEY${separator}VALUE with a non-empty key`);
-    }
-    return Object.freeze({
-      key: parsePart(key, input.slice(0, split), 'key'),
-      value: parsePart(value, input.slice(split + separator.length), 'value'),
-    });
-  });
+  return createValueParser(
+    `key${separator}value`,
+    (input) => {
+      const split = input.indexOf(separator);
+      if (split < 1) {
+        throw new CompoundValueError(split === 0 ? 'key' : undefined, `expected KEY${separator}VALUE with a non-empty key`);
+      }
+      return Object.freeze({
+        key: parsePart(key, input.slice(0, split), 'key'),
+        value: parsePart(value, input.slice(split + separator.length), 'value'),
+      });
+    },
+    {},
+    { compound: { kind: 'pair', separator, key, value } },
+  );
 }

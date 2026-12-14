@@ -95,7 +95,8 @@ export async function resolveCompletion(
     );
     return freezeResult({
       ...positionalResult,
-      candidates: filterAndDedupe([...candidates, ...positionalResult.candidates], currentWord, filter),
+      // Positional candidates already used the active parser's case policy.
+      candidates: filterAndDedupe([...filterAndDedupe(candidates, currentWord, filter), ...positionalResult.candidates], '', false),
     });
   }
 

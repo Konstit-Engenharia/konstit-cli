@@ -45,9 +45,21 @@ export interface ValueParserOptions {
   readonly completionHint?: CompletionValueHint;
 }
 
+type CompoundParser =
+  | { readonly kind: 'list'; readonly separator: string; readonly item: ValueParser<unknown>; readonly maxItems: number | undefined; }
+  | { readonly kind: 'pair'; readonly separator: string; readonly key: ValueParser<unknown>; readonly value: ValueParser<unknown>; };
+
+// Child choices apply to a fragment, never to the whole token exposed in parser.completions.
+const compounds = new WeakMap<ValueParser<unknown>, CompoundParser>();
+
+export function compoundOf(parser: ValueParser<unknown>): CompoundParser | undefined {
+  return compounds.get(parser);
+}
+
 interface ParserMetadata {
   readonly choices?: readonly EnumValue[];
   readonly ignoreCase?: boolean;
+  readonly compound?: CompoundParser | undefined;
 }
 
 const authoritativeEnumParsers = new WeakSet<object>();
@@ -245,7 +257,7 @@ export function createValueParser<Value>(
   }
   validateParserOptions(options);
   validateParserMetadata(metadata);
-  return Object.freeze({
+  const parser = Object.freeze({
     label,
     parse,
     ...(options.completions === undefined
@@ -261,6 +273,10 @@ export function createValueParser<Value>(
       ? {}
       : { ignoreCase: metadata.ignoreCase }),
   });
+  if (metadata.compound !== undefined) {
+    compounds.set(parser, Object.freeze(metadata.compound));
+  }
+  return parser;
 }
 
 function composedParserOptions<Value>(
@@ -277,9 +293,11 @@ function composedParserOptions<Value>(
 
 function composedParserMetadata<Value>(
   parser: ValueParser<Value>,
+  options: ValueParserOptions,
   choices: readonly EnumValue[] | undefined = parser.choices,
 ): ParserMetadata {
   return {
+    compound: options.completions === undefined ? compoundOf(parser) : undefined,
     ...(choices === undefined ? {} : { choices }),
     ...(parser.ignoreCase === undefined ? {} : { ignoreCase: parser.ignoreCase }),
   };
@@ -305,6 +323,7 @@ export function mapParser<Value, MappedValue>(
     composedParserOptions(parser, options, completions),
     composedParserMetadata(
       parser,
+      options,
       options.completions === undefined
         ? parser.choices
         : choicesMatchingCompletions(parser.choices, completions, parser.ignoreCase),
@@ -373,6 +392,7 @@ export function refineParser<Value>(
     composedParserOptions(parser, options, completions),
     composedParserMetadata(
       parser,
+      options,
       options.completions === undefined
         ? refinedChoices
         : choicesMatchingCompletions(refinedChoices, completions, parser.ignoreCase),

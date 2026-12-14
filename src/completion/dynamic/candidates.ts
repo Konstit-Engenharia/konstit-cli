@@ -1,4 +1,7 @@
-import type { ArgumentDefinition } from '../../argument/types.js';
+import {
+  compoundOf,
+  type ValueParser,
+} from '../../parser/core.js';
 import {
   builtinOptions,
   defaultOptions,
@@ -19,8 +22,45 @@ import type {
   ValueTarget,
 } from './types.js';
 
-interface CompletionEnabledArgument extends ArgumentDefinition {
-  readonly completion?: DynamicCompletionProvider;
+// Match list and pair splitting without executing application parsers on incomplete input.
+function componentTarget(target: ValueTarget) {
+  let { current, outputPrefix } = target;
+  let parser = target.argument.parser;
+  const separators: string[] = [];
+  while (parser !== undefined) {
+    const compound = compoundOf(parser);
+    if (compound === undefined) {
+      break;
+    }
+    const { separator } = compound;
+    let start = 0;
+    let split = current.indexOf(separator);
+    if (compound.kind === 'list') {
+      let count = 1;
+      while (split !== -1) {
+        if (split === start || count === compound.maxItems) {
+          return undefined;
+        }
+        count += 1;
+        start = split + separator.length;
+        split = current.indexOf(separator, start);
+      }
+      separators.push(separator);
+      parser = compound.item;
+    } else if (split === -1) {
+      separators.push(separator);
+      parser = compound.key;
+    } else {
+      if (split === 0) {
+        return undefined;
+      }
+      start = split + separator.length;
+      parser = compound.value;
+    }
+    outputPrefix += current.slice(0, start);
+    current = current.slice(start);
+  }
+  return { current, outputPrefix, parser, separators };
 }
 
 export async function completeArgument(
@@ -30,47 +70,50 @@ export async function completeArgument(
   cursor: number,
   filter: boolean,
 ): Promise<DynamicCompletionResult> {
-  const context: DynamicCompletionContext = Object.freeze({
-    argv,
-    cursor,
-    current: target.current,
-    commandPath: Object.freeze([...state.active.commandPath]),
-    command: state.active.command,
-    argument: target.argument,
-    values: freezeValues(state.values),
-    rawValues: freezeRawValues(state.rawValues),
-  });
-  const provider = (target.argument as CompletionEnabledArgument).completion;
+  const { argument } = target;
+  const provider = argument.completion;
+  const component = provider === undefined ? componentTarget(target) : { ...target, parser: argument.parser, separators: [] };
+  if (component === undefined) {
+    return freezeResult({ candidates: [], commandPath: state.active.commandPath, current: target.current, argument });
+  }
+  const { parser, current, outputPrefix, separators } = component;
   const inputs = provider === undefined
-    ? parserCompletionCandidates(target.argument)
-    : await collectProvider(provider, context);
-  const candidates = normalizeCandidates(inputs).map((candidate) =>
-    Object.freeze({
-      ...candidate,
-      value: `${target.outputPrefix}${candidate.value}`,
-    })
-  );
-  const hint = target.argument.completionHint
-    ?? target.argument.parser?.completionHint;
+    ? parserCompletionCandidates(parser)
+    : await collectProvider(
+      provider,
+      Object.freeze({
+        argv,
+        cursor,
+        current,
+        commandPath: Object.freeze([...state.active.commandPath]),
+        command: state.active.command,
+        argument,
+        values: freezeValues(state.values),
+        rawValues: freezeRawValues(state.rawValues),
+      }),
+    );
+  const candidates = normalizeCandidates(inputs)
+    .filter(({ value }) => !separators.some((separator) => value.includes(separator)))
+    .map((candidate) => ({ ...candidate, value: outputPrefix + candidate.value }));
+  const hint = argument.completionHint ?? argument.parser?.completionHint ?? parser?.completionHint;
 
   return freezeResult({
     candidates: filterAndDedupe(
       candidates,
-      `${target.outputPrefix}${target.current}`,
+      outputPrefix + current,
       filter,
-      provider === undefined && target.argument.parser?.ignoreCase === true,
+      provider === undefined && parser?.ignoreCase === true,
     ),
     commandPath: state.active.commandPath,
-    current: target.current,
-    argument: target.argument,
+    current,
+    argument,
     ...(hint === undefined ? {} : { valueHint: hint }),
   });
 }
 
 function parserCompletionCandidates(
-  argument: ArgumentDefinition,
+  parser: ValueParser<unknown> | undefined,
 ): readonly DynamicCompletionCandidateInput[] {
-  const parser = argument.parser;
   const choices = parser?.choices ?? [];
   const normalize = (value: string): string =>
     parser?.ignoreCase === true
