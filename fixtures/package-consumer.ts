@@ -33,6 +33,7 @@ import {
   type FileStyleOptions,
   type HandlerConsole,
   type Infer,
+  type InferConfig,
   type InferHandlerArgs,
   type KeyValuePair,
   type LinkStyleOptions,
@@ -282,7 +283,9 @@ function _checkConsumerMetadataTypes() {
     })],
     handler: ({ port: _port }) => {},
   });
-  const config: CommandConfig = { $schema: './serve.schema.json', values: { port: '8080' } };
+  const config: InferConfig<typeof app> = { $schema: './serve.schema.json', values: { port: '8080' } };
+  // @ts-expect-error config uses the raw token even for numeric parsers
+  const _invalid: InferConfig<typeof app> = { values: { port: 8080 } };
   option('header', parsers.keyValue, { repeatable: true, uniqueBy: ({ key }) => key.toLowerCase() });
   const result = app.tryParse([], { config });
   const _warnings: readonly DeprecationWarning[] = getWarnings(result);

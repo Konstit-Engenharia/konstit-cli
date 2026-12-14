@@ -83,7 +83,7 @@ type HandlerCasing<Options extends object, Default extends boolean> = 'camelCase
 /** Starts an immutable command definition. */
 export function command<const Name extends string>(
   name: Name,
-): HandledCommand<Name, EmptyObject, EmptyObject, false, never, EmptyObject, never, false>;
+): HandledCommand<Name, EmptyObject, EmptyObject, false, never, EmptyObject, never, false, never>;
 /** Starts an immutable command definition from tuple-based options. */
 export function command<
   const Name extends string,
@@ -117,7 +117,8 @@ export function command<
   GroupNamesFromTuple<Groups>,
   DirectFieldsFromArguments<Arguments>,
   ExternalSubcommand,
-  HandlerCasing<Casing, CamelCaseArgs>
+  HandlerCasing<Casing, CamelCaseArgs>,
+  Arguments[number]
 >;
 export function command(
   name: string,

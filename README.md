@@ -22,6 +22,7 @@ an independent TypeScript implementation inspired by clap. It is not a source po
 - Duplicate argument, subcommand, and group names fail during type checking.
 - Widened arrays and JavaScript input receive structural runtime validation.
 - Handler contexts preserve the exact type of each global argument.
+- `InferConfig<typeof cli>` checks raw configuration keys and value types across the command tree.
 
 ## Supported behavior
 
@@ -601,6 +602,46 @@ const result = cli.parse([], {
   },
 });
 ```
+
+### Typed configuration
+
+Use `satisfies InferConfig<typeof cli>` to check inline configuration while keeping its inferred
+literal types. All entries are optional. Each subcommand accepts its own arguments and the global
+arguments of its ancestors. Use canonical names even when the command defines aliases or uses
+`camelCaseArgs`. Only the root accepts `$schema`.
+
+```ts
+import {
+  command,
+  count,
+  flag,
+  option,
+  parsers,
+  type InferConfig,
+} from '@konstit/cli';
+
+const cli = command('tool', {
+  args: [count('verbose', { global: true })],
+  subcommands: [command('serve', {
+    args: [option('port', parsers.integer), flag('watch')],
+  })],
+});
+
+const config = {
+  values: { verbose: 1 },
+  subcommands: {
+    serve: { values: { verbose: 2, port: '8080', watch: true } },
+  },
+} satisfies InferConfig<typeof cli>;
+
+const result = cli.parse(['serve'], { config });
+```
+
+Flags take booleans and counters take numbers. Options and positionals take raw strings or readonly
+string arrays, including when the parser returns a number, a boolean, or an object. Runtime checks
+still enforce parser rules, counts and arity. Use `validateConfig()` for data loaded from files.
+
+### Configuration files
 
 Use `loadConfig(path)` to read a UTF-8 JSON file and pass its config to the runner. The helper
 accepts a path string or file `URL` and reports read, JSON syntax, and config structure errors with

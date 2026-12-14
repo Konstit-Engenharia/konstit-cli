@@ -10,7 +10,10 @@ import type {
   RequiredWithoutSubcommand,
   TrailingPositional,
 } from '../argument/types.js';
-import type { ParseOptions } from '../configuration/shape.js';
+import type {
+  CommandConfig,
+  ParseOptions,
+} from '../configuration/shape.js';
 import type { DeprecationWarning } from '../result/deprecation.js';
 import type {
   CliError,
@@ -258,6 +261,7 @@ type CasedHandlerArguments<Arguments extends object, CamelCaseArgs extends boole
 export declare const commandTypeKey: unique symbol;
 export declare const externalSubcommandTypeKey: unique symbol;
 declare const camelCaseArgsTypeKey: unique symbol;
+declare const configArgumentsKey: unique symbol;
 
 /** The covariant type surface used to inspect any configured command. */
 export interface CommandType<
@@ -292,7 +296,10 @@ export interface HandledCommand<
   out DirectFields extends object = EmptyObject,
   out ExternalSubcommand extends AnyCommand = AnyCommand,
   out CamelCaseArgs extends boolean = boolean,
+  out ConfigArguments extends AnyArgument = AnyArgument,
 > extends CommandType<Name, Fields, Subcommands, SubcommandRequired, Groups, DirectFields> {
+  /** Preserves argument kinds and global scope for raw config inference. */
+  readonly [configArgumentsKey]?: ConfigArguments;
   /** Preserves the handler naming policy for type inference only. */
   readonly [camelCaseArgsTypeKey]?: CamelCaseArgs;
   /** Carries the inferred external command type without adding runtime state. */
@@ -328,6 +335,32 @@ export type Infer<ConfiguredCommand extends AnyCommand> = ConfiguredCommand exte
   infer DirectFields
 > ? CommandArguments<Fields, Subcommands, Required, DirectFields, ExternalSubcommandOf<ConfiguredCommand>>
   : never;
+
+type RawConfigValue<Argument> = Argument extends ArgumentType<string, unknown, unknown, infer Kind> ? Kind extends 'flag' ? boolean
+  : Kind extends 'count' ? number
+  : string | readonly string[]
+  : never;
+
+type ConfigFields<Arguments extends AnyArgument> = [Arguments] extends [never] ? Readonly<Record<string, never>>
+  : { readonly [Arg in Arguments as ArgumentName<Arg>]?: RawConfigValue<Arg>; };
+
+type ConfigNode<
+  Cli extends AnyCommand,
+  Inherited extends AnyArgument = never,
+  Local extends AnyArgument = Cli extends { readonly [configArgumentsKey]?: infer Args extends AnyArgument; } ? Args : AnyArgument,
+  Children = Cli[typeof commandTypeKey][2],
+> = {
+  readonly values?: ConfigFields<Local | Inherited>;
+  readonly subcommands?: [keyof Children] extends [never] ? Readonly<Record<string, never>>
+    : {
+      readonly [Name in keyof Children]?: Children[Name] extends AnyCommand
+        ? ConfigNode<Children[Name], Inherited | Extract<Local, AnyGlobalArgument>>
+        : Omit<CommandConfig, '$schema'>;
+    };
+};
+
+/** Raw configuration accepted by a command tree, including inherited global arguments. */
+export type InferConfig<Cli extends AnyCommand> = Pick<CommandConfig, '$schema'> & ConfigNode<Cli>;
 
 /** Gets the contextual argument type of the command's own handler. */
 export type InferHandlerArgs<ConfiguredCommand extends HandledCommand> = ConfiguredCommand extends HandledCommand<
