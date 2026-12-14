@@ -46,6 +46,8 @@ export interface ValueParserOptions {
 }
 
 type CompoundParser =
+  | { readonly kind: 'union'; readonly alternatives: readonly ValueParser<unknown>[]; }
+  | { readonly kind: 'tuple'; readonly separator: string; readonly fields: readonly ValueParser<unknown>[]; }
   | { readonly kind: 'list'; readonly separator: string; readonly item: ValueParser<unknown>; readonly maxItems: number | undefined; }
   | { readonly kind: 'pair'; readonly separator: string; readonly key: ValueParser<unknown>; readonly value: ValueParser<unknown>; };
 

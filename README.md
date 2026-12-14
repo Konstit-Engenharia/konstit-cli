@@ -8,6 +8,7 @@ an independent TypeScript implementation inspired by clap. It is not a source po
 ## Type safety
 
 - Value parsers determine the returned TypeScript type.
+- `parsers.union()` infers the union of its alternatives. `parsers.tuple()` infers a readonly tuple.
 - `required: true` removes `undefined` when the configured arity guarantees a value.
 - `required: 'without-subcommand'` narrows the value in direct invocations.
 - `default` keeps a value present.
@@ -1184,6 +1185,44 @@ parsers.json(isMyConfig);
 parsers.custom('PORT', parsePort);
 ```
 
+### Unions and tuples
+
+Use `parsers.union(...alternatives)` when one token can have several forms. Supply at least two
+parsers. The first one that returns a defined value wins, so put broad fallbacks such as
+`parsers.string` last. A thrown error or an `undefined` result advances to the next parser. If every
+alternative fails, the error lists the parser labels and omits individual error messages.
+
+```ts
+const workers = parsers.union(
+  parsers.enum(['auto']),
+  parsers.range(1, 128, { integer: true }),
+);
+// ValueParser<'auto' | number>
+workers.parse('auto'); // 'auto'
+workers.parse('4'); // 4
+```
+
+Use `parsers.tuple(fields, options?)` when a single token has a fixed number of fields with
+different parsers. The field array must be non-empty. The literal separator defaults to a comma. The
+parser checks the exact field count before converting any fields, preserves whitespace and lets each
+parser decide whether an empty field is valid. The result is a frozen readonly tuple.
+
+```ts
+const queue = parsers.tuple([parsers.string, workers], { separator: ':' });
+// ValueParser<readonly [string, 'auto' | number]>
+queue.parse('web:4'); // ['web', 4]
+
+const jobs = command('jobs', {
+  args: [option('queue', queue, { repeatable: true, uniqueBy: ([name,]) => name })],
+});
+const result = jobs.parse(['--queue', 'web:4', '--queue', 'cron:auto']);
+// result.value.queue after narrowing to type 'value' is [['web', 4], ['cron', 'auto']].
+```
+
+Each occurrence consumes one token. Use `numArgs` to consume multiple tokens. Tuple errors use
+one-based positions in `valuePath`, including the first missing or extra field. For example, `web:0`
+fails at position 2 and `web:4:extra` fails at position 3.
+
 ### Lists and pairs
 
 Use `list` for a non-empty sequence inside one token. A following positional argument stays
@@ -1659,7 +1698,7 @@ const config = option('config', parsers.string, { valueHint: 'file' });
 const output = positional('output', parsers.string, { valueHint: 'directory' });
 ```
 
-### Completing lists and pairs
+### Completing compound values
 
 Generate a script with `{ dynamic: true }` for component-aware suggestions. For example, the
 [structured values example](examples/structured-values.ts) accepts a pair of lists.
@@ -1675,11 +1714,16 @@ const result = await resolveDynamicCompletion(plan, ['--transform=1,2=trim,u']);
 // result.current is 'u' and the candidate is '--transform=1,2=trim,upper'.
 ```
 
-Completion follows literal separators through nested lists and pairs. It completes a pair's key
-until the first separator and its value afterwards. Lists complete the last item up to `maxItems`.
-Suggestions preserve the existing prefix, use the active parser's case matching and descriptions,
-and omit hidden enum choices. The resolver uses parser metadata without running transformations or
-predicates on the unfinished token. Parsing the finished value still applies those checks.
+Completion follows literal separators through nested lists, pairs and tuples. It completes a pair's
+key until the first separator and its value afterwards. Lists complete the last item up to
+`maxItems`. Suggestions preserve the existing prefix, use the active parser's case matching and
+descriptions, and omit hidden enum choices. The resolver uses parser metadata without running
+transformations or predicates on the unfinished token. Parsing the finished value still applies
+those checks.
+
+Tuples suggest values for the current field. Unions combine suggestions in declaration order and
+remove duplicates. For the queue example above, typing `--queue=web:a` suggests `--queue=web:auto`.
+The union also exposes visible whole-token suggestions to static scripts.
 
 `map` and `refine` preserve component completion unless you supply explicit whole-value
 `completions`. An argument's `complete` callback takes precedence and receives the full value after

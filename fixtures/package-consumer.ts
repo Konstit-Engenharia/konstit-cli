@@ -49,6 +49,7 @@ import {
   type Style,
   type StyleOptions,
   type SyncOutputWriter,
+  type TupleParserOptions,
   type ValueParser,
   type ValuePathSegment,
   type ValueSource,
@@ -72,6 +73,9 @@ type Expect<Value extends true> = Value;
 
 const filter = parsers.map(parsers.pair(parsers.integer, parsers.string), ({ key, value }) => ({ column: key, value }));
 const targets: ListParserOptions = { maxItems: 2025 };
+const tupleOptions: TupleParserOptions = { separator: ':' };
+const workers = parsers.union(parsers.enum(['auto']), parsers.integer);
+const _queue: ValueParser<readonly [string, 'auto' | number]> = parsers.tuple([parsers.string, workers], tupleOptions);
 const separator: PairParserOptions = { separator: '=' };
 const transform = parsers.pair(parsers.list(parsers.integer, targets), parsers.list(parsers.enum(['trim', 'upper'])), separator);
 const lines = command('lines', {

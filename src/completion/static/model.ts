@@ -1,5 +1,6 @@
 import type { ArgumentDefinition } from '../../argument/types.js';
 import type { CommandDefinition } from '../../command/schema.js';
+import { parserCompletionCandidates } from '../../parser/completions.js';
 import type { CompletionValueHint } from '../../parser/index.js';
 import {
   builtinOptions,
@@ -136,7 +137,7 @@ export function completionForArguments(
   argumentsToCombine: readonly ArgumentDefinition[],
 ): Omit<ValueCompletion, 'tokens'> {
   const values = uniqueBy(
-    argumentsToCombine.flatMap((argument) => parserCompletionValues(argument)),
+    argumentsToCombine.flatMap((argument) => parserCompletionCandidates(argument.parser)),
     ({ value }) => value,
   );
   const hints = unique(
@@ -152,55 +153,6 @@ export function completionForArguments(
       ? { ignoreCase: true }
       : {}),
   };
-}
-
-function parserCompletionValues(
-  argument: ArgumentDefinition,
-): readonly CompletionValue[] {
-  const parser = argument.parser;
-  const choices = parser?.choices ?? [];
-  const normalize = (value: string): string =>
-    parser?.ignoreCase === true
-      ? value.toLowerCase()
-      : value;
-  const hiddenSpellings = new Set(
-    choices
-      .filter(({ hide }) => hide === true)
-      .flatMap(({ value, aliases }) => [value, ...(aliases ?? [])])
-      .map(normalize),
-  );
-  const aliases = new Set(
-    choices.flatMap(({ aliases: choiceAliases }) => choiceAliases ?? []).map(normalize),
-  );
-  const descriptions = new Map(
-    choices
-      .filter(({ hide }) => hide !== true)
-      .map(({ value, describe }) => [value, describe] as const),
-  );
-  const values = new Map<string, CompletionValue>();
-  for (const value of parser?.completions ?? []) {
-    const normalized = normalize(value);
-    if (hiddenSpellings.has(normalized) || aliases.has(normalized)) {
-      continue;
-    }
-    if (!values.has(value)) {
-      const description = descriptions.get(value);
-      values.set(value, {
-        value,
-        ...(description === undefined ? {} : { description }),
-      });
-    }
-  }
-  for (const choice of choices) {
-    if (choice.hide === true || values.has(choice.value)) {
-      continue;
-    }
-    values.set(choice.value, {
-      value: choice.value,
-      ...(choice.describe === undefined ? {} : { description: choice.describe }),
-    });
-  }
-  return [...values.values()];
 }
 
 export function valueCompletions(node: CompletionNode): readonly ValueCompletion[] {

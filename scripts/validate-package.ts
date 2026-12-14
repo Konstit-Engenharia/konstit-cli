@@ -33,6 +33,11 @@ assert.deepEqual(cli.parsers.keyValue.parse('MODE=safe'), {
   key: 'MODE',
   value: 'safe',
 });
+const workers = cli.parsers.union(cli.parsers.enum(['auto']), cli.parsers.integer);
+const queue = cli.parsers.tuple([cli.parsers.string, workers], { separator: ':' });
+assert.deepEqual(queue.parse('jobs:4'), ['jobs', 4]);
+const queues = cli.command('queues', { args: [cli.option('queue', queue)] });
+assert.deepEqual((await completion.resolveDynamicCompletion(queues, ['--queue=jobs:a'])).candidates, [{ value: '--queue=jobs:auto' }]);
 const transform = cli.parsers.pair(cli.parsers.integer, cli.parsers.list(cli.parsers.enum(['trim', 'upper'])));
 assert.deepEqual(transform.parse('1=trim,upper'), { key: 1, value: ['trim', 'upper'] });
 const plan = cli.command('plan', { args: [cli.option('transform', transform, { repeatable: true })] });

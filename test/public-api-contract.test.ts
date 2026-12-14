@@ -65,6 +65,8 @@ test('keeps the parser namespace explicit', () => {
     'refine',
     'regex',
     'string',
+    'tuple',
+    'union',
     'url',
   ]);
 });

@@ -1,5 +1,7 @@
+import { parserCompletionCandidates } from '../../parser/completions.js';
 import {
   compoundOf,
+  type CompletionValueHint,
   type ValueParser,
 } from '../../parser/core.js';
 import {
@@ -22,45 +24,85 @@ import type {
   ValueTarget,
 } from './types.js';
 
-// Match list and pair splitting without executing application parsers on incomplete input.
-function componentTarget(target: ValueTarget) {
-  let { current, outputPrefix } = target;
-  let parser = target.argument.parser;
-  const separators: string[] = [];
-  while (parser !== undefined) {
-    const compound = compoundOf(parser);
-    if (compound === undefined) {
-      break;
-    }
-    const { separator } = compound;
-    let start = 0;
-    let split = current.indexOf(separator);
-    if (compound.kind === 'list') {
-      let count = 1;
-      while (split !== -1) {
-        if (split === start || count === compound.maxItems) {
-          return undefined;
-        }
-        count += 1;
-        start = split + separator.length;
-        split = current.indexOf(separator, start);
-      }
-      separators.push(separator);
-      parser = compound.item;
-    } else if (split === -1) {
-      separators.push(separator);
-      parser = compound.key;
-    } else {
-      if (split === 0) {
-        return undefined;
-      }
-      start = split + separator.length;
-      parser = compound.value;
-    }
-    outputPrefix += current.slice(0, start);
-    current = current.slice(start);
+interface ParserSuggestions {
+  readonly current: string;
+  readonly candidates: readonly DynamicCompletionCandidate[];
+  readonly hint?: CompletionValueHint | undefined;
+}
+
+// Follow the same literal separators as parsing without executing application callbacks.
+function suggestValues(
+  parser: ValueParser<unknown> | undefined,
+  current: string,
+  filter: boolean,
+  allowed?: ReadonlySet<string>,
+): ParserSuggestions {
+  const compound = parser === undefined ? undefined : compoundOf(parser);
+  if (compound === undefined) {
+    const candidates = parserCompletionCandidates(parser);
+    return {
+      current,
+      candidates: filterAndDedupe(
+        normalizeCandidates(allowed === undefined ? candidates : candidates.filter(({ value }) => allowed.has(value))),
+        current,
+        filter,
+        parser?.ignoreCase,
+      ),
+      hint: parser?.completionHint,
+    };
   }
-  return { current, outputPrefix, parser, separators };
+
+  if (compound.kind === 'union') {
+    // Preserve outer refinements for whole tokens. Component suggestions have their own domains.
+    const visible = new Set(parser?.completions?.filter((value) => allowed === undefined || allowed.has(value)));
+    const suggestions = compound.alternatives.map((alternative) => suggestValues(alternative, current, filter, visible));
+    const hints = new Set(suggestions.map(({ hint }) => hint).filter((hint) => hint !== undefined));
+    const fragments = new Set(suggestions.filter(({ candidates }) => candidates.length > 0).map((suggestion) => suggestion.current));
+    return {
+      current: fragments.size === 1 ? [...fragments][0] as string : current,
+      candidates: filterAndDedupe(suggestions.flatMap(({ candidates }) => candidates), '', false),
+      hint: hints.size === 1 ? [...hints][0] : undefined,
+    };
+  }
+
+  const { separator } = compound;
+  let start = 0;
+  let split = current.indexOf(separator);
+  let child: ValueParser<unknown>;
+  if (compound.kind === 'pair') {
+    if (split === 0) {
+      return { current, candidates: [] };
+    }
+    if (split === -1) {
+      child = compound.key;
+    } else {
+      child = compound.value;
+      start = split + separator.length;
+    }
+  } else {
+    const limit = compound.kind === 'list' ? compound.maxItems : compound.fields.length;
+    let index = 0;
+    while (split !== -1) {
+      if ((split === start && compound.kind === 'list') || index + 1 === limit) {
+        return { current, candidates: [] };
+      }
+      index += 1;
+      start = split + separator.length;
+      split = current.indexOf(separator, start);
+    }
+    child = compound.kind === 'list' ? compound.item : compound.fields[index] as ValueParser<unknown>;
+  }
+
+  const nested = suggestValues(child, current.slice(start), filter);
+  const prefix = current.slice(0, start);
+  const allowSeparator = compound.kind === 'pair' && start > 0;
+  return {
+    current: nested.current,
+    candidates: nested.candidates
+      .filter(({ value }) => allowSeparator || !value.includes(separator))
+      .map((candidate) => ({ ...candidate, value: prefix + candidate.value })),
+    hint: child.completionHint ?? nested.hint,
+  };
 }
 
 export async function completeArgument(
@@ -70,21 +112,18 @@ export async function completeArgument(
   cursor: number,
   filter: boolean,
 ): Promise<DynamicCompletionResult> {
-  const { argument } = target;
+  const { argument, outputPrefix } = target;
   const provider = argument.completion;
-  const component = provider === undefined ? componentTarget(target) : { ...target, parser: argument.parser, separators: [] };
-  if (component === undefined) {
-    return freezeResult({ candidates: [], commandPath: state.active.commandPath, current: target.current, argument });
-  }
-  const { parser, current, outputPrefix, separators } = component;
-  const inputs = provider === undefined
-    ? parserCompletionCandidates(parser)
-    : await collectProvider(
+  let suggestions: ParserSuggestions;
+  if (provider === undefined) {
+    suggestions = suggestValues(argument.parser, target.current, filter);
+  } else {
+    const inputs = await collectProvider(
       provider,
       Object.freeze({
         argv,
         cursor,
-        current,
+        current: target.current,
         commandPath: Object.freeze([...state.active.commandPath]),
         command: state.active.command,
         argument,
@@ -92,71 +131,17 @@ export async function completeArgument(
         rawValues: freezeRawValues(state.rawValues),
       }),
     );
-  const candidates = normalizeCandidates(inputs)
-    .filter(({ value }) => !separators.some((separator) => value.includes(separator)))
-    .map((candidate) => ({ ...candidate, value: outputPrefix + candidate.value }));
-  const hint = argument.completionHint ?? argument.parser?.completionHint ?? parser?.completionHint;
-
+    suggestions = { current: target.current, candidates: filterAndDedupe(normalizeCandidates(inputs), target.current, filter) };
+  }
+  const candidates = suggestions.candidates.map((candidate) => Object.freeze({ ...candidate, value: outputPrefix + candidate.value }));
+  const hint = argument.completionHint ?? argument.parser?.completionHint ?? suggestions.hint;
   return freezeResult({
-    candidates: filterAndDedupe(
-      candidates,
-      outputPrefix + current,
-      filter,
-      provider === undefined && parser?.ignoreCase === true,
-    ),
+    candidates,
     commandPath: state.active.commandPath,
-    current,
+    current: suggestions.current,
     argument,
     ...(hint === undefined ? {} : { valueHint: hint }),
   });
-}
-
-function parserCompletionCandidates(
-  parser: ValueParser<unknown> | undefined,
-): readonly DynamicCompletionCandidateInput[] {
-  const choices = parser?.choices ?? [];
-  const normalize = (value: string): string =>
-    parser?.ignoreCase === true
-      ? value.toLowerCase()
-      : value;
-  const hiddenSpellings = new Set(
-    choices
-      .filter(({ hide }) => hide === true)
-      .flatMap(({ value, aliases }) => [value, ...(aliases ?? [])])
-      .map(normalize),
-  );
-  const aliases = new Set(
-    choices.flatMap(({ aliases: choiceAliases }) => choiceAliases ?? []).map(normalize),
-  );
-  const descriptions = new Map(
-    choices
-      .filter(({ hide }) => hide !== true)
-      .map(({ value, describe }) => [value, describe] as const),
-  );
-  const values = new Map<string, DynamicCompletionCandidate>();
-  for (const value of parser?.completions ?? []) {
-    const normalized = normalize(value);
-    if (hiddenSpellings.has(normalized) || aliases.has(normalized)) {
-      continue;
-    }
-    if (!values.has(value)) {
-      const description = descriptions.get(value);
-      values.set(value, {
-        value,
-        ...(description === undefined ? {} : { description }),
-      });
-    }
-  }
-  for (const choice of choices) {
-    if (choice.hide === true || values.has(choice.value)) {
-      continue;
-    }
-    values.set(choice.value, {
-      value: choice.value,
-      ...(choice.describe === undefined ? {} : { description: choice.describe }),
-    });
-  }
-  return [...values.values()];
 }
 
 async function collectProvider(

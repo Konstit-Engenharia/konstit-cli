@@ -2,6 +2,8 @@ import { statSync } from 'node:fs';
 import {
   listParser,
   pairParser,
+  tupleParser,
+  unionParser,
 } from './compound.js';
 import {
   createEnumParser,
@@ -142,6 +144,12 @@ export const parsers = Object.freeze({
 
   /** Parses each side of the first separator independently. */
   pair: pairParser,
+
+  /** Parses a fixed sequence of differently typed fields within one token. */
+  tuple: tupleParser,
+
+  /** Tries parsers in order and returns the first successful value. */
+  union: unionParser,
 
   /** Parses KEY=VALUE, splitting only at the first equals sign. */
   keyValue: createValueParser('key=value', (input): KeyValuePair => {
