@@ -78,6 +78,21 @@ describe('argument files', () => {
     });
   });
 
+  test('resumes each enclosing file and argv after a nested include closes', async () => {
+    const file = join(directory, 'run.txt');
+    await Bun.write(file, 'send\n--\nstart\n@child.txt\nmiddle\n@child.txt\nend\n');
+    await Bun.write(join(directory, 'child.txt'), 'before\n@leaf.txt\nafter\n');
+    await Bun.write(join(directory, 'leaf.txt'), '@@literal\n');
+    const result = cli.parse([`@${file}`, 'last'], { argumentFiles: true });
+    expect(result).toMatchObject({
+      value: {
+        subcommand: {
+          args: { items: ['start', 'before', '@literal', 'after', 'middle', 'before', '@literal', 'after', 'end', 'last'] },
+        },
+      },
+    });
+  });
+
   test('keeps the original argv index and identifies the source line in diagnostics', async () => {
     const badValue = join(directory, '$&-bad-value.txt');
     await Bun.write(badValue, 'send\n--count\nwrong\n');
@@ -161,6 +176,35 @@ describe('argument files', () => {
       })],
     });
     await assert.rejects(invoke(failedProvider, ['--option', ''], { env }), /completion failed/);
+  });
+
+  test('keeps a clustered global override through file expansion and child prompt replay', async () => {
+    const file = join(directory, 'run.txt');
+    await Bun.write(file, '-p=prod\n@deploy.txt\n');
+    await Bun.write(join(directory, 'deploy.txt'), '-rm=fast\n');
+    const profile = option('profile', parsers.string, { global: true, short: 'p', prompt: true });
+    const deploy = command('tool', {
+      args: [profile, flag('reset', { global: true, short: 'r' })],
+      overrides: [['reset', 'profile']],
+      defaultSubcommand: 'deploy',
+      subcommands: [command('deploy', {
+        args: [
+          option('mode', parsers.enum(['fast', 'safe']), { short: 'm' }),
+          option('region', parsers.string, { prompt: true }),
+        ],
+        handler: async ({ mode, region }, context) => context.stdout(JSON.stringify({ mode, region, profile: context.global(profile) })),
+      })],
+    });
+    const asked: string[] = [];
+    const result = await invoke(deploy, [`@${file}`], {
+      argumentFiles: true,
+      prompt: ({ argumentName }) => {
+        asked.push(argumentName);
+        return 'eu';
+      },
+    });
+    expect(asked).toEqual(['region']);
+    expect(result).toMatchObject({ exitCode: 0, stdout: '{"mode":"fast","region":"eu"}', stderr: '' });
   });
 
   test('runs default commands with file arguments, prompt answers, and JSON output', async () => {

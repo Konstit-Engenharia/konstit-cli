@@ -28,69 +28,109 @@ interface ArgumentOrigin {
   readonly argumentFile?: NonNullable<CliErrorDetails['argumentFile']>;
 }
 
+interface ArgumentFileFrame {
+  readonly path: string;
+  readonly canonicalPath: string;
+  readonly directory: string;
+  readonly tokenIndex: number;
+  readonly lines: ArrayIterator<[number, string]>;
+}
+
+type ArgumentFileTransition =
+  | { readonly kind: 'emit'; readonly token: string; readonly origin: ArgumentOrigin; }
+  | { readonly kind: 'open'; readonly path: string; readonly origin: ArgumentOrigin; }
+  | { readonly kind: 'close' | 'done'; };
+
 export function expandArgumentFiles(
   definition: CommandDefinition,
   argv: readonly string[],
 ): { readonly tokens: string[]; readonly origins: readonly ArgumentOrigin[]; } {
   const tokens: string[] = [];
   const origins: ArgumentOrigin[] = [];
-  const activeFiles = new Set<string>();
+  const cwd = process.cwd();
+  const input = argv.entries();
+  const files: ArgumentFileFrame[] = [];
 
-  function fail(message: string, origin: ArgumentOrigin): never {
+  // Each include suspends the enclosing iterator until all its nested files have closed.
+  while (true) {
+    const step = nextArgumentFileTransition(files.at(-1), input, cwd);
+    switch (step.kind) {
+      case 'emit':
+        tokens.push(step.token);
+        origins.push(step.origin);
+        break;
+      case 'open':
+        files.push(openArgumentFile(definition, files, step.path, step.origin));
+        break;
+      case 'close':
+        files.pop();
+        break;
+      case 'done':
+        return { tokens, origins };
+    }
+  }
+}
+
+function nextArgumentFileTransition(
+  frame: ArgumentFileFrame | undefined,
+  input: ArrayIterator<[number, string]>,
+  cwd: string,
+): ArgumentFileTransition {
+  const next = (frame?.lines ?? input).next();
+  if (next.done) {
+    return { kind: frame === undefined ? 'done' : 'close' };
+  }
+  const [index, token,] = next.value;
+  const origin: ArgumentOrigin = frame === undefined
+    ? { tokenIndex: index }
+    : { tokenIndex: frame.tokenIndex, argumentFile: { path: frame.path, line: index + 1 } };
+  if (token.length < 2 || !token.startsWith('@') || token.startsWith('@@')) {
+    return { kind: 'emit', token: token.startsWith('@@') ? token.slice(1) : token, origin };
+  }
+  return { kind: 'open', path: resolve(frame?.directory ?? cwd, token.slice(1)), origin };
+}
+
+function openArgumentFile(
+  definition: CommandDefinition,
+  files: readonly ArgumentFileFrame[],
+  path: string,
+  origin: ArgumentOrigin,
+): ArgumentFileFrame {
+  function fail(message: string): never {
     throw commandError(ErrorKind.InvalidArgumentFile, `${message}${fileLocation(origin)}`, definition, [definition.name], [], origin);
   }
-
-  function expand(token: string, directory: string, origin: ArgumentOrigin): void {
-    if (token.length < 2 || !token.startsWith('@') || token.startsWith('@@')) {
-      tokens.push(token.startsWith('@@') ? token.slice(1) : token);
-      origins.push(origin);
-      return;
-    }
-
-    const path = resolve(directory, token.slice(1));
-    if (activeFiles.size >= maxDepth) {
-      fail(`argument file '${path}' exceeds the maximum nesting depth of ${maxDepth}`, origin);
-    }
-    let canonicalPath: string;
-    try {
-      canonicalPath = realpathSync(path);
-    } catch {
-      fail(`could not resolve argument file '${path}'`, origin);
-    }
-    if (activeFiles.has(canonicalPath)) {
-      fail(`argument file '${path}' includes itself`, origin);
-    }
-
-    let bytes: Uint8Array;
-    try {
-      bytes = readArgumentFile(canonicalPath);
-    } catch {
-      fail(`could not read argument file '${path}' as a regular file`, origin);
-    }
-    let contents: string;
-    try {
-      contents = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    } catch {
-      fail(`argument file '${path}' is not valid UTF-8`, origin);
-    }
-
-    const lines = contents.split(/\r\n|\n|\r/u);
-    if (lines.at(-1) === '') {
-      lines.pop();
-    }
-    const fileDirectory = dirname(path);
-    activeFiles.add(canonicalPath);
-    for (const [index, line,] of lines.entries()) {
-      expand(line, fileDirectory, { tokenIndex: origin.tokenIndex, argumentFile: { path, line: index + 1 } });
-    }
-    activeFiles.delete(canonicalPath);
+  if (files.length >= maxDepth) {
+    fail(`argument file '${path}' exceeds the maximum nesting depth of ${maxDepth}`);
+  }
+  let canonicalPath: string;
+  try {
+    canonicalPath = realpathSync(path);
+  } catch {
+    fail(`could not resolve argument file '${path}'`);
+  }
+  // Only active ancestors count as cycles. A sibling may include the same file again.
+  if (files.some((file) => file.canonicalPath === canonicalPath)) {
+    fail(`argument file '${path}' includes itself`);
   }
 
-  const cwd = process.cwd();
-  for (const [tokenIndex, token,] of argv.entries()) {
-    expand(token, cwd, { tokenIndex });
+  let bytes: Uint8Array;
+  try {
+    bytes = readArgumentFile(canonicalPath);
+  } catch {
+    fail(`could not read argument file '${path}' as a regular file`);
   }
-  return { tokens, origins };
+  let contents: string;
+  try {
+    contents = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    fail(`argument file '${path}' is not valid UTF-8`);
+  }
+
+  const lines = contents.split(/\r\n|\n|\r/u);
+  if (lines.at(-1) === '') {
+    lines.pop();
+  }
+  return { path, canonicalPath, directory: dirname(path), tokenIndex: origin.tokenIndex, lines: lines.entries() };
 }
 
 function readArgumentFile(path: string): Uint8Array {
