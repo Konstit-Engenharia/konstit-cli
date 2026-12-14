@@ -301,6 +301,7 @@ export async function runConfiguredHandler<Args extends object>(
   await writeWarnings(result, options);
   const mode = outputColorModes.get(result);
   const jsonOutput = jsonOutputModes.get(result) === true;
+  const consoleWriters = jsonOutput ? { ...options.output, stdout: () => {} } : options.output;
   const colors = {
     stdout: resolveOutputColor('stdout', mode, options.color, options.stdout, options.env),
     stderr: resolveOutputColor('stderr', mode, options.color, options.stderr, options.env),
@@ -321,12 +322,10 @@ export async function runConfiguredHandler<Args extends object>(
         : writeOutput('stdout', chunk, options.stdout),
     stderr: (chunk: string) => writeOutput('stderr', chunk, options.stderr),
     style: createStyle(colors, lsColors),
-    output: createConsole(
-      jsonOutput
-        ? { ...options.output, stdout: () => {} }
-        : options.output,
-      resolveOutputColor('stderr', mode, options.color, options.output?.stderr, options.env),
-    ),
+    output: createConsole(consoleWriters, {
+      stdout: resolveOutputColor('stdout', mode, options.color, consoleWriters?.stdout, options.env),
+      stderr: resolveOutputColor('stderr', mode, options.color, consoleWriters?.stderr, options.env),
+    }),
     get<Value>(token: HookToken<Value>): Value {
       if (!providedValues.has(token)) {
         const label = token.description === undefined ? 'requested hook value' : `hook value '${token.description}'`;

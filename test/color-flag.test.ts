@@ -104,6 +104,7 @@ describe('color flag', () => {
   test('resolves handler styling and synchronous console colors against their own sinks', async () => {
     const native = spyOn(fs, 'writeSync').mockReturnValue(1000);
     const errors: string[] = [];
+    const value = { hello: 'world' };
     try {
       for (const depth of [4, 8, 24]) {
         await withColorEnvironment({
@@ -121,15 +122,18 @@ describe('color flag', () => {
               expect(errorStyle).toBe(
                 depth === 24 ? '\x1b[38;2;255;0;0merr\x1b[0m' : depth === 8 ? '\x1b[38;5;196merr\x1b[0m' : '\x1b[91merr\x1b[0m',
               );
-              output.info('message');
+              output.info('message', value);
+              output.warn(value);
               output.error('failure');
             },
           });
           expect(await cli.run({ argv: [], stdout: () => {}, output: { stderr: (text) => errors.push(text) } })).toBe(0);
         });
       }
-      expect(errors).toEqual(['failure\n', 'failure\n', 'failure\n']);
-      expect(native.mock.calls.map((call) => String(call[1]))).toEqual(['message\n', 'message\n', 'message\n']);
+      const warning = `${Bun.inspect(value)}\n`;
+      const message = `message ${Bun.inspect(value, { colors: true })}\n`;
+      expect(errors).toEqual([warning, 'failure\n', warning, 'failure\n', warning, 'failure\n']);
+      expect(native.mock.calls.map((call) => String(call[1]))).toEqual([message, message, message]);
     } finally {
       native.mockRestore();
     }

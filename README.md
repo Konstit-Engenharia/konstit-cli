@@ -400,11 +400,12 @@ const importer = command('import', {
 });
 ```
 
-The `output` methods format their arguments with `node:util`'s `format`, write synchronously, return
-`void`, and append one newline. `log`, `debug`, and `info` use stdout. `warn` and `error` use
-stderr. Defaults write directly to the standard stream, completing partial writes before returning.
-Write failures throw during the call. `error` uses red (`#dc2626`) when color is enabled. The other
-methods write plain text.
+The `output` methods print strings verbatim and pretty-print other values with `Bun.inspect`. If the
+first argument is a format string, it can use `%s`, `%d`, `%i`, `%f`, `%j`, `%o`, `%O`, `%c`, and
+`%%`. Each call writes synchronously, appends one newline, and returns `void`. `log`, `debug`, and
+`info` use stdout. `warn` and `error` use stderr. Defaults write directly to the standard stream,
+completing partial writes before returning. Write failures throw during the call. When color is
+enabled, `Bun.inspect` highlights values and `error` also styles the message in red (`#dc2626`).
 
 Use the runner's `output` option to configure synchronous output sinks.
 
@@ -431,10 +432,10 @@ disabled styling returns the input verbatim.
 
 Color precedence is `NO_COLOR`, an explicit parsed color mode, the runner's `color` option, then the
 destination's TTY status and `TERM`. Injected writers default to plain output. Raw styling uses the
-selected awaitable writer's policy. `output.error()` detects color against its synchronous stderr
-sink. Forced color uses truecolor; automatic styling uses the destination's color depth.
-`runParsed()` retains explicit color switches from the stored result and resolves automatic styling
-against the execution's destinations.
+selected awaitable writer's policy. The `output` methods detect color independently for their
+synchronous stdout and stderr sinks. Forced color uses truecolor; automatic styling uses the
+destination's color depth. `runParsed()` retains explicit color switches from the stored result and
+resolves automatic styling against the execution's destinations.
 
 `style.link(url, options?)` formats an absolute URL as a clickable link in terminals that support
 OSC 8. Pass a URL string or a `URL` object. The visible text defaults to the URL. Set `label` to

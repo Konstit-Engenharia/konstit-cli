@@ -72,6 +72,7 @@ const commit = command('commit', {
     if (amend) {
       output.log('amend previous commit');
     }
+    output.log({ hello: 'world' });
   },
 });
 

@@ -1,5 +1,4 @@
 import { writeSync } from 'node:fs';
-import { format } from 'node:util';
 import type { OutputColor } from './color.js';
 import type { OutputChannel } from './output.js';
 import { styleText } from './style.js';
@@ -24,18 +23,62 @@ export interface ConsoleOptions {
   readonly lsColors?: string | false;
 }
 
-/** Synchronous line-oriented output. Each call formats its arguments, appends a newline, and can throw a write error. */
+/** Synchronous line-oriented output. Inspected values use the destination's color settings. */
 export interface HandlerConsole {
-  /** Writes an unstyled line to standard output. */
+  /** Writes a line to standard output. */
   log(...data: unknown[]): void;
-  /** Writes an unstyled debug line to standard output. */
+  /** Writes a debug line to standard output. */
   debug(...data: unknown[]): void;
-  /** Writes an unstyled informational line to standard output. */
+  /** Writes an informational line to standard output. */
   info(...data: unknown[]): void;
-  /** Writes an unstyled warning line to standard error. */
+  /** Writes a warning line to standard error. */
   warn(...data: unknown[]): void;
   /** Writes an error line to standard error, using red when styling is enabled. */
   error(...data: unknown[]): void;
+}
+
+function formatConsole(data: readonly unknown[], colors: boolean): string {
+  const inspect = (value: unknown) => Bun.inspect(value, { colors });
+  const inspectValue = (value: unknown) => typeof value === 'string' ? value : inspect(value);
+  const first = data[0];
+  if (data.length < 2 || typeof first !== 'string' || !first.includes('%')) {
+    return data.map(inspectValue).join(' ');
+  }
+
+  let next = 1;
+  const text = first.replace(/%[%sdifjoOc]/g, (token) => {
+    if (token === '%%') {
+      return '%';
+    }
+    if (next === data.length) {
+      return token;
+    }
+    const value = data[next++];
+    switch (token) {
+      case '%s':
+        return inspectValue(value);
+      case '%d':
+        return inspect(typeof value === 'bigint' ? value : typeof value === 'symbol' ? NaN : Number(value));
+      case '%i':
+        return inspect(typeof value === 'bigint' ? value : Number.parseInt(String(value)));
+      case '%f':
+        return inspect(Number.parseFloat(String(value)));
+      case '%j':
+        try {
+          return JSON.stringify(value) ?? 'undefined';
+        } catch (error) {
+          if (error instanceof TypeError && error.message.includes('cyclic')) {
+            return '[Circular]';
+          }
+          throw error;
+        }
+      case '%c':
+        return '';
+      default:
+        return inspect(value);
+    }
+  });
+  return [text, ...data.slice(next).map(inspectValue)].join(' ');
 }
 
 function writeConsole(channel: OutputChannel, text: string, writer: SyncOutputWriter | undefined): void {
@@ -57,18 +100,18 @@ function writeConsole(channel: OutputChannel, text: string, writer: SyncOutputWr
 
 export function createConsole(
   writers: ConsoleWriters = {},
-  stderrColor: OutputColor,
+  colors: Readonly<Record<OutputChannel, OutputColor>>,
 ): HandlerConsole {
   const stdout = writers.stdout;
   const stderr = writers.stderr;
-  const log = (...data: unknown[]): void => writeConsole('stdout', `${format(...data)}\n`, stdout);
+  const log = (...data: unknown[]): void => writeConsole('stdout', `${formatConsole(data, colors.stdout.enabled)}\n`, stdout);
   return Object.freeze({
     log,
     debug: log,
     info: log,
-    warn: (...data: unknown[]) => writeConsole('stderr', `${format(...data)}\n`, stderr),
+    warn: (...data: unknown[]) => writeConsole('stderr', `${formatConsole(data, colors.stderr.enabled)}\n`, stderr),
     error: (...data: unknown[]) => {
-      const text = styleText(format(...data), { color: '#dc2626' }, stderrColor);
+      const text = styleText(formatConsole(data, colors.stderr.enabled), { color: '#dc2626' }, colors.stderr);
       writeConsole('stderr', `${text}\n`, stderr);
     },
   });

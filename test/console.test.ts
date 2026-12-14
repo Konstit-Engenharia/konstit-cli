@@ -5,11 +5,13 @@ import {
 } from 'bun:test';
 import * as fs from 'node:fs';
 import {
+  colorFlag,
   command,
   type ConsoleWriters,
   type HandlerConsole,
   type SyncOutputWriter,
 } from '../src';
+import { invoke } from '../src/testing';
 
 test('console methods finish synchronously and use independent sinks for nested handlers', async () => {
   const events: string[] = [];
@@ -51,7 +53,7 @@ test('console methods finish synchronously and use independent sinks for nested 
   expect(events).toEqual([
     'console out one  \n',
     'console out files: 2\n',
-    'console out debug { ready: true }\n',
+    'console out debug {\n  ready: true,\n}\n',
     'console out \n',
     'console err warning false\n',
     'console err failure\n\n',
@@ -62,6 +64,59 @@ test('console methods finish synchronously and use independent sinks for nested 
   events.length = 0;
   expect(await cli.run({ ...options, argv: ['--help'] })).toBe(0);
   expect(events).toEqual([`async out ${cli.renderHelp()}`]);
+});
+
+test('console pretty-prints values with Bun.inspect and leaves text unquoted', async () => {
+  const value = { files: ['a', 'b'], status: { ready: true } };
+  const cli = command('tool', {
+    handler: (_args, { output }) => {
+      output.log(value, 'done', undefined);
+      output.warn('result: %o', value, 'end');
+      output.error(value);
+    },
+  });
+  const { stdout, stderr } = await invoke(cli, []);
+  const pretty = Bun.inspect(value);
+  expect(stdout).toBe(`${pretty} done undefined\n`);
+  expect(stderr).toBe(`result: ${pretty} end\n${pretty}\n`);
+});
+
+test('console inspection respects color flags and NO_COLOR on both streams', async () => {
+  const value = { hello: 'world' };
+  const cli = command('tool', {
+    args: [colorFlag('color')],
+    handler: (_args, { output }) => {
+      output.log(value);
+      output.warn('warning: %o', value);
+      output.error('failure', value);
+    },
+  });
+  const colored = await invoke(cli, ['--color'], { env: {} });
+  const pretty = Bun.inspect(value, { colors: true });
+  expect(colored.stdout).toBe(`${pretty}\n`);
+  expect(colored.writes[1]?.chunk).toBe(`warning: ${pretty}\n`);
+  expect(colored.writes[2]?.chunk).toStartWith('\x1b[38;2;220;38;38mfailure ');
+  const plain = Bun.inspect(value);
+  for (const result of [
+    await invoke(cli, ['--no-color'], { env: {} }),
+    await invoke(cli, ['--color'], { env: { NO_COLOR: '' } }),
+  ]) {
+    expect(result.stdout).toBe(`${plain}\n`);
+    expect(result.stderr).toBe(`warning: ${plain}\nfailure ${plain}\n`);
+  }
+});
+
+test('console substitutes format specifiers only in the first argument', async () => {
+  const cycle: unknown[] = [];
+  cycle.push(cycle);
+  const cli = command('tool', {
+    handler: (_args, { output }) => {
+      output.log('%s %% %d %i %f %c%j %s', '%d', '2', '3px', '4.5px', 'color:red', { ok: true });
+      output.log('%d %i %d %j %j', 1n, 2n, Symbol(), cycle, undefined);
+      expect(() => output.log('%j', 1n)).toThrow(TypeError);
+    },
+  });
+  expect((await invoke(cli, [])).stdout).toBe('%d % 2 3 4.5 {"ok":true} %s\n1n 2n NaN [Circular] undefined\n');
 });
 
 test('console failures throw at the call site and escape the runner when uncaught', async () => {
