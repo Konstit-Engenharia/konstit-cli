@@ -16,6 +16,7 @@ test('keeps the runtime package exports explicit', () => {
     'completionShells',
     'count',
     'describeCommand',
+    'diffCommands',
     'flag',
     'generateConfigSchema',
     'getConfigValueFile',

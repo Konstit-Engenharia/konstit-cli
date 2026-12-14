@@ -6,6 +6,7 @@ import {
   completionShells,
   count,
   describeCommand,
+  diffCommands,
   flag,
   generateConfigSchema,
   getValueSource,
@@ -17,6 +18,8 @@ import {
   renderManPage,
   renderMarkdown,
   writeBatches,
+  type CommandChange,
+  type CommandChangeKind,
   type CommandConfig,
   type CommandConfigSchema,
   type CommandExample,
@@ -316,6 +319,15 @@ function _checkConsumerMetadataTypes() {
     const _path: readonly string[] = result.error.commandPath;
   }
   const _metadata: CommandMetadata = describeCommand(app);
+  const changes: readonly CommandChange[] = diffCommands(_metadata, app, { includeHidden: true });
+  const _changeKind: CommandChangeKind | undefined = changes[0]?.kind;
+  for (const change of changes) {
+    if (change.kind === 'arity-changed') {
+      const _max: number | null = change.current.max;
+    }
+    // @ts-expect-error diff results are immutable
+    change.commandPath.push('extra');
+  }
   const serverParser = describeCommand(command('tool', { args: [option('server', server)] })).arguments[0]?.parser;
   const _fields: readonly ObjectFieldMetadata[] | undefined = serverParser?.fields;
   const _fallback: MetadataValue | undefined = _fields?.[1]?.defaultValue;

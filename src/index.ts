@@ -47,7 +47,9 @@ export {
   type ConfigValidationIssueKind,
   type ConfigValidationResult,
 } from './configuration/validation.js';
+export type { CommandChange, CommandChangeKind } from './metadata/changes.js';
 export { describeCommand } from './metadata/describe.js';
+export { diffCommands } from './metadata/diff.js';
 export { renderManPage, type ManPageOptions } from './metadata/man-page.js';
 export { renderMarkdown, type MarkdownOptions } from './metadata/markdown.js';
 export type {

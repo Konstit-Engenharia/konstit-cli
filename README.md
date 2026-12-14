@@ -39,6 +39,7 @@ an independent TypeScript implementation inspired by clap. It is not a source po
 - Requirements, conflicts, exclusivity, overrides, and argument groups
 - Automatic help, version, usage, and close-name suggestions
 - Static and dynamic completion for Bash, Zsh, Fish, and PowerShell
+- [CLI compatibility checks](#cli-compatibility-checks) against saved release metadata
 
 ## Install
 
@@ -2041,6 +2042,85 @@ copied into `defaultValue`. Field defaults use the same `MetadataValue` rules as
 The object parser also reports `separator`, `keyValueSeparator`, and `ignoreCase` for field names.
 Each field's `parser` contains its own metadata, including `fields` for a nested object, `choices`
 for an enum, or any of the [compound parser structures](#compound-parser-metadata).
+
+## CLI compatibility checks
+
+Use `diffCommands(previous, current)` to find changes that could affect existing scripts. Either
+input can be a live command or a `CommandMetadata` snapshot from `describeCommand()`.
+
+```ts
+import {
+  command,
+  diffCommands,
+  option,
+  parsers,
+} from '@konstit/cli';
+
+const previous = command('export', {
+  args: [option('format', parsers.enum(['csv', 'json']), { short: 'f' })],
+});
+const current = command('export', {
+  args: [option('format', parsers.enum(['json']), { required: true })],
+});
+
+const changes = diffCommands(previous, current);
+changes.map(({ kind }) => kind); // ['alias-removed', 'choice-removed', 'argument-required']
+```
+
+### Comparing releases in CI
+
+Save the public interface of the released command with `await Bun.write('cli.json',
+JSON.stringify(describeCommand(cli), null, 2))`. Keep that snapshot under version control. Compare
+it with the current command before updating the baseline.
+
+```ts
+import {
+  diffCommands,
+  type CommandMetadata,
+} from '@konstit/cli';
+import { cli } from './cli';
+
+const previous: CommandMetadata = await Bun.file('cli.json').json();
+const changes = diffCommands(previous, cli);
+for (const change of changes) {
+  const path = [...change.commandPath, change.argumentName, ...(change.parserPath ?? [])];
+  console.error(path.filter((part) => part !== undefined).join(' '), change.kind, change.message);
+}
+if (changes.length > 0) {
+  process.exitCode = 1;
+}
+```
+
+The result is a frozen, JSON-serializable `readonly CommandChange[]`. An empty array means no
+tracked change was found. Use `kind` (`CommandChangeKind`) to select which findings should fail CI.
+For example, a wider arity or a new default may warrant review even if old inputs still parse.
+
+| Kind                                 | Details                                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `command-removed`                    | The previous `commandPath`, once for the removed subtree                                         |
+| `argument-removed`, `global-removed` | A declared argument disappeared or lost global scope                                             |
+| `alias-removed`                      | A lost command, option, field or enum spelling in `alias`, including option prefixes             |
+| `argument-required`                  | A new or stricter `presence`, including `without-subcommand`                                     |
+| `arity-changed`                      | `previous` and `current` each contain `min`, `max` and `repeatable`. A null maximum is unbounded |
+| `choice-removed`                     | A previously declared enum or literal spelling in `choice`                                       |
+| `field-removed`, `field-required`    | An object field disappeared or became required                                                   |
+| `default-changed`                    | `defaultKind` is `value` (including collections and fields), `missing` or `conditional`          |
+| `conflict-added`                     | A newly forbidden pair in `arguments`, or an empty array for conflicts with subcommands          |
+| `requirement-added`                  | The new `rule` and its `arguments`, including conditional, group and command requirements        |
+
+Commands are matched by name, including a previous name retained as an alias. Arguments are matched
+by declared name. Globals are compared once where declared. Conflicts are compared as pairs across
+groups, `exclusive` and `conflicts`. Conditional defaults keep their priority within each target.
+Findings omit default values and comparison values.
+
+Nested findings use `parserPath` with canonical field names and zero-based tuple or union positions.
+Union alternatives share accepted choice spellings. Compound branches of the same kind are paired in
+declaration order. Only declared metadata is compared. Custom parser behavior, validators, inferred
+prefixes and changes between two redacted values cannot be determined from a snapshot.
+
+Live commands use the same visibility rules as `describeCommand()`. To include hidden declarations,
+use `{ includeHidden: true }` when saving the baseline and as the third argument to
+`diffCommands()`. Saved snapshots keep their original visibility.
 
 ## Deprecation warnings
 
