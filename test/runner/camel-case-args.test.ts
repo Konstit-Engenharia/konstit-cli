@@ -8,6 +8,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
 import {
   command,
   flag,
@@ -22,15 +23,17 @@ import {
 } from '../../src';
 import { invoke } from '../../src/testing';
 
-type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends (<Value>() => Value extends Right ? 1 : 2) ? true
-  : false;
+type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends <Value>() => Value extends Right ? 1 : 2 ? true : false;
 type Expect<Value extends true> = Value;
 
 export type _CasingOption = Expect<Equal<CommandOptions['camelCaseArgs'], boolean | undefined>>;
 
 test('camelCases handler keys and keeps parsed and validated arguments canonical', async () => {
   const maximum = option('max-value', parsers.integer, { required: true });
-  const payload = option('raw_payload', parsers.map(parsers.string, (text) => ({ inner_key: text })));
+  const payload = option(
+    'raw_payload',
+    parsers.map(parsers.string, (text) => ({ inner_key: text })),
+  );
   const observed: object[] = [];
   const cli = command('tool', {
     camelCaseArgs: true,
@@ -50,14 +53,24 @@ test('camelCases handler keys and keeps parsed and validated arguments canonical
       observed.push(args);
     },
   });
-  true satisfies Expect<Equal<keyof Infer<typeof cli>, 'max-value' | 'raw_payload' | 'dry_run' | 'mixed-_name' | 'plain'>>;
+  true satisfies Expect<
+    Equal<keyof Infer<typeof cli>, 'max-value' | 'raw_payload' | 'dry_run' | 'mixed-_name' | 'plain'>
+  >;
   const argv = ['--max-value', '5', '--raw-payload', 'data', '--dry-run'];
   const parsed = cli.tryParse(argv);
-  const expectedParsed = { 'max-value': 5, 'raw_payload': { inner_key: 'data' }, 'dry_run': true, 'mixed-_name': false, 'plain': false };
+  const expectedParsed = {
+    'max-value': 5,
+    'raw_payload': { inner_key: 'data' },
+    'dry_run': true,
+    'mixed-_name': false,
+    'plain': false,
+  };
   expect(parsed).toMatchObject({ type: 'value', value: expectedParsed });
   expect(await cli.runParsed(parsed)).toBe(0);
   expect(await cli.run(argv)).toBe(0);
-  expect(observed).toEqual(Array(2).fill({ maxValue: 5, rawPayload: { inner_key: 'data' }, dryRun: true, mixedName: false, plain: false }));
+  expect(observed).toEqual(
+    Array(2).fill({ maxValue: 5, rawPayload: { inner_key: 'data' }, dryRun: true, mixedName: false, plain: false }),
+  );
   expect(parsed).toMatchObject({ type: 'value', value: expectedParsed });
   expect(cli.renderHelp()).toContain('--max-value');
 });
@@ -119,7 +132,7 @@ test('infers the direct handler signature separately from subcommand parse resul
     subcommands: [child],
     handler(args): void {
       true satisfies Expect<Equal<typeof args, InferHandlerArgs<typeof root>>>;
-      true satisfies Expect<Equal<typeof args.inputIds[0], number>>;
+      true satisfies Expect<Equal<(typeof args.inputIds)[0], number>>;
       expect(args.subcommand).toBeUndefined();
     },
   });
@@ -134,7 +147,7 @@ test('keeps both handler shapes when a true casing option can be omitted', async
       args: [option('select-ids', parsers.list(parsers.integer), { required: true })],
       handler(args): number {
         true satisfies Expect<Equal<typeof args, InferHandlerArgs<typeof cli>>>;
-        return 'selectIds' in args ? args.selectIds[0] : args['select-ids'][1] ?? 0;
+        return 'selectIds' in args ? args.selectIds[0] : (args['select-ids'][1] ?? 0);
       },
     });
     return cli;

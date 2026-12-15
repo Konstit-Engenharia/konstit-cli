@@ -1,5 +1,6 @@
 import type { ArgumentDefinition } from '../argument/index.js';
 import type { CommandDefinition } from '../command/schema.js';
+
 import {
   DisplayKind,
   type ParseDisplay,
@@ -124,10 +125,9 @@ function renderHelpDocument(
   }
   appendFirstLineRole(lines, renderUsage(definition, path, inheritedArguments, hideStandardFlags), { kind: 'usage' });
 
-  const argumentsToRender = [
-    ...definition.arguments,
-    ...inheritedArguments,
-  ].filter(({ hidden, color }) => !hidden && (!hideStandardFlags || !color));
+  const argumentsToRender = [...definition.arguments, ...inheritedArguments].filter(
+    ({ hidden, color }) => !hidden && (!hideStandardFlags || !color),
+  );
   const builtInEntries: Array<readonly [string, string]> = [];
   if (!hideStandardFlags) {
     if (!definition.disableHelpFlag) {
@@ -140,20 +140,15 @@ function renderHelpDocument(
       builtInEntries.push(['  --json', 'Print handler result as JSON']);
     }
   }
-  const argumentGroups = groupHelpArguments(
-    argumentsToRender,
-    (argument) => argument.kind === 'positional' ? 'Arguments' : 'Options',
-  );
-  const groupsWithBuiltIns = builtInEntries.length === 0 || argumentGroups.some(
-      ({ heading }) => heading === 'Options',
-    )
+  const argumentGroups = groupHelpArguments(argumentsToRender, (argument) => argument.kind === 'positional' ? 'Arguments' : 'Options');
+  const groupsWithBuiltIns = builtInEntries.length === 0 || argumentGroups.some(({ heading }) => heading === 'Options')
     ? argumentGroups
     : [...argumentGroups, { heading: 'Options', arguments: [] }];
-  const positionalGroups = groupsWithBuiltIns.filter(
-    ({ arguments: groupArguments }) => groupArguments.some(({ kind }) => kind === 'positional'),
+  const positionalGroups = groupsWithBuiltIns.filter(({ arguments: groupArguments }) =>
+    groupArguments.some(({ kind }) => kind === 'positional')
   );
-  const optionGroups = groupsWithBuiltIns.filter(
-    ({ arguments: groupArguments }) => groupArguments.every(({ kind }) => kind !== 'positional'),
+  const optionGroups = groupsWithBuiltIns.filter(({ arguments: groupArguments }) =>
+    groupArguments.every(({ kind }) => kind !== 'positional')
   );
   for (const group of positionalGroups) {
     appendLine(lines, '', { kind: 'plain' });
@@ -174,7 +169,11 @@ function renderHelpDocument(
     if (definition.externalSubcommand !== undefined) {
       builtInCommands.push(['  <external-command>', 'Resolve an external subcommand']);
     }
-    if (!hideStandardFlags && !definition.disableVersionFlag && subcommands.some(({ disableHelpFlag }) => !disableHelpFlag)) {
+    if (
+      !hideStandardFlags
+      && !definition.disableVersionFlag
+      && subcommands.some(({ disableHelpFlag }) => !disableHelpFlag)
+    ) {
       const placeholder = '<command>';
       builtInCommands.push([`  ${placeholder} --help`, 'Print help text for command.', placeholder.length]);
     }
@@ -188,19 +187,15 @@ function renderHelpDocument(
         section: group.heading,
       });
       const commandEntries: HelpEntry[] = group.arguments.map((child) => {
-        const aliases = child.aliases
-          .filter(({ visible }) => visible)
-          .map(({ name }) => name);
-        const label = aliases.length === 0
-          ? child.name
-          : `${child.name} (aliases: ${aliases.join(', ')})`;
+        const aliases = child.aliases.filter(({ visible }) => visible).map(({ name }) => name);
+        const label = aliases.length === 0 ? child.name : `${child.name} (aliases: ${aliases.join(', ')})`;
         const description = [
           child.about,
           child.name === definition.defaultSubcommand ? '[default]' : undefined,
-          child.deprecated === undefined
-            ? undefined
-            : `[deprecated: ${sanitizeDiagnostic(child.deprecated)}]`,
-        ].filter((value): value is string => value !== undefined).join(' ');
+          child.deprecated === undefined ? undefined : `[deprecated: ${sanitizeDiagnostic(child.deprecated)}]`,
+        ]
+          .filter((value): value is string => value !== undefined)
+          .join(' ');
         return [`  ${label}`, description] as const;
       });
       if (group.heading === 'Commands') {
@@ -257,9 +252,7 @@ function renderHelpDocument(
   };
 }
 
-function helpArgumentEntries(
-  argumentsToRender: readonly ArgumentDefinition[],
-): Array<readonly [string, string]> {
+function helpArgumentEntries(argumentsToRender: readonly ArgumentDefinition[]): Array<readonly [string, string]> {
   return argumentsToRender.map((argument) => {
     if (argument.kind === 'positional') {
       const label = renderPositionalCount(argument, positionalValueName(argument));
@@ -289,10 +282,9 @@ function helpConstraintEntries(
   const alternativeList = new Intl.ListFormat('en', { type: 'disjunction' });
   const rendered = new Set(visibleArguments);
   const labels = new Map(
-    definition.arguments.filter((argument) => rendered.has(argument)).map((argument) => [
-      argument.name,
-      sanitizeDiagnostic(displayArgument(argument)),
-    ]),
+    definition.arguments
+      .filter((argument) => rendered.has(argument))
+      .map((argument) => [argument.name, sanitizeDiagnostic(displayArgument(argument))]),
   );
   const groups = definition.groups.filter(({ members }) => members.every((name) => labels.has(name)));
   const entries: HelpEntry[] = [];
@@ -301,9 +293,7 @@ function helpConstraintEntries(
       continue;
     }
     const alternatives = alternativeList.format(group.members.map((name) => labels.get(name) ?? name));
-    const cardinality = group.required
-      ? group.multiple ? 'at least one' : 'exactly one'
-      : 'at most one';
+    const cardinality = group.required ? (group.multiple ? 'at least one' : 'exactly one') : 'at most one';
     const description = group.members.length === 1 ? `Provide ${alternatives}.` : `Choose ${cardinality} of ${alternatives}.`;
     entries.push([`  ${sanitizeDiagnostic(group.name)}`, description]);
   }
@@ -312,7 +302,10 @@ function helpConstraintEntries(
     const target = groups.find(({ name }) => name === group);
     if (label !== undefined && target !== undefined) {
       const alternatives = alternativeList.format(target.members.map((name) => labels.get(name) ?? name));
-      entries.push([`  ${label}`, `Requires an argument from the ${sanitizeDiagnostic(group)} group (${alternatives}).`]);
+      entries.push([
+        `  ${label}`,
+        `Requires an argument from the ${sanitizeDiagnostic(group)} group (${alternatives}).`,
+      ]);
     }
   }
   for (const name of definition.exclusiveArguments) {
@@ -345,7 +338,9 @@ function annotateHelp(argument: ArgumentDefinition): string {
   }
   if (argument.kind === 'option') {
     const { deprecatedAliases } = argument;
-    const aliases = argument.aliases.filter((alias) => deprecatedAliases === undefined || !Object.hasOwn(deprecatedAliases, alias));
+    const aliases = argument.aliases.filter(
+      (alias) => deprecatedAliases === undefined || !Object.hasOwn(deprecatedAliases, alias),
+    );
     if (aliases.length > 0) {
       annotations.push(`[aliases: ${aliases.map((alias) => `--${alias}`).join(', ')}]`);
     }
@@ -377,12 +372,7 @@ function annotateHelp(argument: ArgumentDefinition): string {
   if (parser?.ignoreCase) {
     annotations.push('[case-insensitive values]');
   }
-  if (
-    !argument.sensitive
-    && argument.presence === 'default'
-    && argument.kind !== 'flag'
-    && argument.kind !== 'count'
-  ) {
+  if (!argument.sensitive && argument.presence === 'default' && argument.kind !== 'flag' && argument.kind !== 'count') {
     annotations.push(`[default: ${String(argument.defaultValues ?? argument.defaultValue)}]`);
   }
   return annotations.join(' ');
@@ -406,11 +396,7 @@ function appendFirstLineRole(lines: HelpLine[], text: string, role: HelpLineRole
   }
 }
 
-function pushAligned(
-  lines: HelpLine[],
-  entries: readonly HelpEntry[],
-  section: GeneratedHelpSection,
-): void {
+function pushAligned(lines: HelpLine[], entries: readonly HelpEntry[], section: GeneratedHelpSection): void {
   const width = Math.max(0, ...entries.map(([label,]) => Bun.stringWidth(label)));
   for (const [label, description, placeholderLength,] of entries) {
     const padding = ' '.repeat(width - Bun.stringWidth(label));

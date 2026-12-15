@@ -4,6 +4,7 @@ import {
   spyOn,
   test,
 } from 'bun:test';
+
 import {
   command,
   flag,
@@ -61,9 +62,7 @@ describe('dynamic completion output', () => {
   });
 });
 
-async function withDynamicCompletion<Result>(
-  callback: () => Promise<Result>,
-): Promise<Result> {
+async function withDynamicCompletion<Result>(callback: () => Promise<Result>): Promise<Result> {
   const previous = Bun.env[dynamicCompletionEnvironment];
   Bun.env[dynamicCompletionEnvironment] = '1';
   try {

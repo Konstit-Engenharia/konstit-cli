@@ -1,3 +1,5 @@
+import type { CommandDefinition } from '../schema.js';
+
 import {
   validateConfigShape,
   type CommandConfig,
@@ -25,7 +27,6 @@ import {
   setValueSources,
   type TrackedValueSource,
 } from '../../result/value-source.js';
-import type { CommandDefinition } from '../schema.js';
 import { getCommandDefinition } from '../store.js';
 import { validateBuiltInCollisions } from '../validation/definition.js';
 import {
@@ -131,9 +132,7 @@ export function parseConfigured<Value>(
     setWarnings(outcome, session.warnings);
     return outcome;
   } catch (error) {
-    const failure = error instanceof CliError && expanded !== undefined
-      ? locateArgumentFileError(error, expanded.origins)
-      : error;
+    const failure = error instanceof CliError && expanded !== undefined ? locateArgumentFileError(error, expanded.origins) : error;
     if (session.colorMode !== undefined) {
       const target = failure instanceof DisplayRequest ? failure.outcome : failure;
       if (typeof target === 'object' && target !== null) {
@@ -206,13 +205,7 @@ function parseDefinition(
   config: CommandConfig | undefined,
   hideStandardFlags = false,
 ): Record<string, unknown> {
-  collectDeprecation(
-    session.warnings,
-    'command',
-    definition.name,
-    definition.deprecated,
-    path,
-  );
+  collectDeprecation(session.warnings, 'command', definition.name, definition.deprecated, path);
   const state: ParseState = {
     values: {},
     argumentStates: new Map(),
@@ -234,15 +227,15 @@ function parseDefinition(
   const scope = wordScope(definition, inheritedArguments, defaultChild);
   function selectChild(child: CommandDefinition, spelling?: string): void {
     const childPath = [...path, child.name];
-    collectDeprecation(
-      session.warnings,
-      'command',
-      child.name,
-      child.deprecated,
-      childPath,
-    );
+    collectDeprecation(session.warnings, 'command', child.name, child.deprecated, childPath);
     if (spelling !== undefined) {
-      collectDeprecation(session.warnings, 'alias', spelling, deprecatedAliasMessage(child.deprecatedAliases, spelling), childPath);
+      collectDeprecation(
+        session.warnings,
+        'alias',
+        spelling,
+        deprecatedAliasMessage(child.deprecatedAliases, spelling),
+        childPath,
+      );
     }
     state.subcommand = Object.freeze({
       name: child.name,
@@ -267,7 +260,10 @@ function parseDefinition(
     if (definition.subcommands.some(({ name }) => name === child.name)) {
       throw new TypeError(`External subcommand '${token}' resolved to declared subcommand '${child.name}'`);
     }
-    validateBuiltInCollisions(child, globals.map(({ argument }) => argument));
+    validateBuiltInCollisions(
+      child,
+      globals.map(({ argument }) => argument),
+    );
     session.externalCommands ??= new Map();
     session.externalCommands.set([...path, child.name].join('\u0000'), child);
     return child;
@@ -293,14 +289,9 @@ function parseDefinition(
           output: `${definition.name} ${definition.version}\n`,
         });
       case 'subcommand-help':
-        throw new DisplayRequest(renderSubcommandHelp(
-          definition,
-          cursor.remaining(),
-          index + 1,
-          path,
-          inheritedGlobals,
-          hideStandardFlags,
-        ));
+        throw new DisplayRequest(
+          renderSubcommandHelp(definition, cursor.remaining(), index + 1, path, inheritedGlobals, hideStandardFlags),
+        );
       case 'long-option':
         parseLongOption(definition, cursor, index, token, path, state, inheritedGlobals);
         break;
@@ -336,15 +327,7 @@ function parseDefinition(
       case 'positional': {
         const { argument } = step;
         collectDeprecation(session.warnings, 'argument', argument.name, argument.deprecated, path, argument.name);
-        storePositionalValue(
-          argument,
-          step.values,
-          index,
-          definition,
-          path,
-          state,
-          inheritedArguments,
-        );
+        storePositionalValue(argument, step.values, index, definition, path, state, inheritedArguments);
         break;
       }
     }
@@ -357,38 +340,25 @@ function parseDefinition(
   const conflictingArgument = definition.argsConflictWithSubcommands && state.subcommand !== undefined
     ? definition.arguments.find((argument) => !argument.global && hasCommandLineInput(state, argument.name))
     : undefined;
-  const subcommandConflict = conflictingArgument === undefined ? undefined : {
-    argument: conflictingArgument,
-    tokenIndex: suppliedArgument(state, conflictingArgument.name)?.tokenIndex,
-  };
+  const subcommandConflict = conflictingArgument === undefined
+    ? undefined
+    : {
+      argument: conflictingArgument,
+      tokenIndex: suppliedArgument(state, conflictingArgument.name)?.tokenIndex,
+    };
   const overriddenTargets = collectOverrideTargets(definition, state);
   if (overriddenTargets.size > 0) {
     // A cleared value looks absent to prompt discovery, even when its source was also cleared.
     session.overrideTargets ??= new Map();
     session.overrideTargets.set(path.join('\u0000'), overriddenTargets);
   }
-  applyEnvironmentFallbacks(
-    definition,
-    state,
-    path,
-    inheritedArguments,
-    overriddenTargets,
-  );
+  applyEnvironmentFallbacks(definition, state, path, inheritedArguments, overriddenTargets);
   applyConfigValues(definition, config, path, state, inheritedGlobals);
   applyPromptValues(definition, session.promptValues, path, state, inheritedGlobals);
   applyValueRelations(definition, state, session.env, overriddenTargets);
   refreshInheritedSources(state.subcommand, localGlobals);
-  validateParsedValues(
-    definition,
-    path,
-    state,
-    inheritedArguments,
-    subcommandConflict,
-  );
-  if (
-    definition.subcommands.length > 0
-    || definition.externalSubcommand !== undefined
-  ) {
+  validateParsedValues(definition, path, state, inheritedArguments, subcommandConflict);
+  if (definition.subcommands.length > 0 || definition.externalSubcommand !== undefined) {
     state.values['subcommand'] = state.subcommand;
   }
   for (const value of Object.values(state.values)) {

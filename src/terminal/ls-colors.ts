@@ -1,10 +1,12 @@
 import { constants } from 'node:fs';
 import { basename } from 'node:path';
-import { isSgrSequence } from './ansi.js';
+
 import type {
   FileStat,
   FileStyleOptions,
 } from './style.js';
+
+import { isSgrSequence } from './ansi.js';
 
 interface SuffixRule {
   readonly suffix: string;
@@ -23,10 +25,10 @@ interface ParsedSuffixRule {
 
 type SuffixResolution = 'case-insensitive' | 'case-sensitive' | 'shadowed';
 
-type FileStatState =
-  | { readonly kind: 'unknown'; }
-  | { readonly kind: 'missing'; }
-  | { readonly kind: 'present'; readonly value: FileStat; };
+type FileStatState = { readonly kind: 'unknown'; } | { readonly kind: 'missing'; } | {
+  readonly kind: 'present';
+  readonly value: FileStat;
+};
 
 export interface LsColors {
   readonly indicators: ReadonlyMap<string, string>;
@@ -39,7 +41,25 @@ export interface LsColors {
 export const DEFAULT_LS_COLORS =
   'rs=0:lc=\x1b[:rc=m:cl=\x1b[K:ex=01;32:sg=30;43:su=37;41:di=01;34:st=37;44:ow=34;42:tw=30;42:ln=01;36:bd=01;33:cd=01;33:do=01;35:pi=33:so=01;35:';
 
-const indicatorNames = new Set(['no', 'fi', 'di', 'ln', 'pi', 'so', 'bd', 'cd', 'or', 'mi', 'ex', 'su', 'sg', 'st', 'ow', 'tw', 'mh']);
+const indicatorNames = new Set([
+  'no',
+  'fi',
+  'di',
+  'ln',
+  'pi',
+  'so',
+  'bd',
+  'cd',
+  'or',
+  'mi',
+  'ex',
+  'su',
+  'sg',
+  'st',
+  'ow',
+  'tw',
+  'mh',
+]);
 // These POSIX file types can appear in supplied FileStat values on any platform.
 const S_IFSOCK = 0o140000;
 const S_IFBLK = 0o060000;
@@ -72,23 +92,22 @@ function splitEscaped(input: string, separator: string): string[] {
 }
 
 function decodeToken(input: string): string {
-  return input.replace(/\\(x[0-9a-fA-F]{1,2}|[0-7]{1,3}|[\s\S])|\^([@-~?])/g, (
-    _match: string,
-    escaped: string | undefined,
-    control: string | undefined,
-  ) => {
-    if (control !== undefined) {
-      return String.fromCharCode(control === '?' ? 127 : control.charCodeAt(0) & 31);
-    }
-    const value = escaped as string;
-    if (value.startsWith('x') && value.length > 1) {
-      return String.fromCharCode(Number.parseInt(value.slice(1), 16));
-    }
-    if (/^[0-7]+$/.test(value)) {
-      return String.fromCharCode(Number.parseInt(value, 8) & 255);
-    }
-    return escapes[value] ?? value;
-  });
+  return input.replace(
+    /\\(x[0-9a-fA-F]{1,2}|[0-7]{1,3}|[\s\S])|\^([@-~?])/g,
+    (_match: string, escaped: string | undefined, control: string | undefined) => {
+      if (control !== undefined) {
+        return String.fromCharCode(control === '?' ? 127 : control.charCodeAt(0) & 31);
+      }
+      const value = escaped as string;
+      if (value.startsWith('x') && value.length > 1) {
+        return String.fromCharCode(Number.parseInt(value.slice(1), 16));
+      }
+      if (/^[0-7]+$/.test(value)) {
+        return String.fromCharCode(Number.parseInt(value, 8) & 255);
+      }
+      return escapes[value] ?? value;
+    },
+  );
 }
 
 function foldAscii(value: string): string {
@@ -173,8 +192,9 @@ export function parseLsColors(input: string): LsColors {
   return {
     indicators,
     suffixes: orderedSuffixes,
-    active: [...indicators.values(), ...orderedSuffixes.map(({ sequence }) => sequence)]
-      .some((sequence) => sequence !== 'target' && isColored(sequence)),
+    active: [...indicators.values(), ...orderedSuffixes.map(({ sequence }) => sequence)].some(
+      (sequence) => sequence !== 'target' && isColored(sequence),
+    ),
     followSymlinks,
     inspectSymlinks: followSymlinks || isColored(indicators.get('or')),
   };

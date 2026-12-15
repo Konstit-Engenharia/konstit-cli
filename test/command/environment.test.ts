@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   count,
@@ -63,9 +64,7 @@ describe('environment values and CLI precedence', () => {
         error: { kind: ErrorKind.InvalidValue },
       });
       if (!negativeCount.ok) {
-        expect(negativeCount.error.message).toContain(
-          'env:KONSTIT_CLI_TEST_COUNT',
-        );
+        expect(negativeCount.error.message).toContain('env:KONSTIT_CLI_TEST_COUNT');
         expect(negativeCount.error.message).not.toContain('-3');
         expect(negativeCount.error.output).not.toContain('-3');
       }
@@ -100,20 +99,24 @@ describe('environment values and CLI precedence', () => {
     Bun.env[names.scalar] = 'left,right';
     try {
       const pairCli = command('tool', {
-        args: [option('pair', parsers.integer, {
-          numArgs: 2,
-          valueDelimiter: ',',
-          env: names.pair,
-          required: true,
-        })],
+        args: [
+          option('pair', parsers.integer, {
+            numArgs: 2,
+            valueDelimiter: ',',
+            env: names.pair,
+            required: true,
+          }),
+        ],
       });
       expect(parse(pairCli, []).pair).toEqual([10, 20]);
 
       const scalarCli = command('tool', {
-        args: [option('value', parsers.string, {
-          valueDelimiter: ',',
-          env: names.scalar,
-        })],
+        args: [
+          option('value', parsers.string, {
+            valueDelimiter: ',',
+            env: names.scalar,
+          }),
+        ],
       });
       expect(scalarCli.tryParse([])).toMatchObject({
         ok: false,
@@ -195,10 +198,7 @@ describe('environment values and CLI precedence', () => {
     Bun.env[names.target] = 'secret-environment-value';
     try {
       const cli = command('tool', {
-        args: [
-          option('port', parsers.integer, { env: names.target }),
-          flag('offline', { env: names.source }),
-        ],
+        args: [option('port', parsers.integer, { env: names.target }), flag('offline', { env: names.source })],
         overrides: [['offline', 'port']],
       });
 

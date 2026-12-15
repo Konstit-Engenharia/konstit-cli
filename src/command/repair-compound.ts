@@ -1,7 +1,10 @@
 import type { ArgumentDefinition } from '../argument/types.js';
+import type { ValuePathSegment } from '../parser/compound.js';
+import type { InputSite } from './repair-inputs.js';
+import type { RepairInput } from './repair.js';
+
 import { parsers } from '../parser/builtins.js';
 import { parserCompletionCandidates } from '../parser/completions.js';
-import type { ValuePathSegment } from '../parser/compound.js';
 import {
   compoundOf,
   type CompoundParser,
@@ -11,13 +14,11 @@ import {
   objectMember,
   type ObjectSchema,
 } from '../parser/object.js';
-import type { InputSite } from './repair-inputs.js';
 import {
   mergeRanked,
   rankSpellings,
   type Spelling,
 } from './repair-spelling.js';
-import type { RepairInput } from './repair.js';
 
 type Parser = ValueParser<unknown>;
 
@@ -65,7 +66,11 @@ function objectParts(
   const add = (name: string, value?: string) => {
     let member = objectMember(schema, name);
     if (!member && name) {
-      const [match,] = rankSpellings(name, fields.map((field) => field.name), true);
+      const [match,] = rankSpellings(
+        name,
+        fields.map((field) => field.name),
+        true,
+      );
       if (!match) {
         return false;
       }
@@ -82,14 +87,26 @@ function objectParts(
   };
   for (const entry of entries) {
     const split = entry.indexOf(keyValueSeparator);
-    if (!entry || !add(split < 0 ? entry : entry.slice(0, split), split < 0 ? undefined : entry.slice(split + keyValueSeparator.length))) {
+    if (
+      !entry
+      || !add(
+        split < 0 ? entry : entry.slice(0, split),
+        split < 0 ? undefined : entry.slice(split + keyValueSeparator.length),
+      )
+    ) {
       return false;
     }
   }
   return fields.every((field) => !field.required || supplied.has(field.name) || add(field.name));
 }
 
-function collect(plan: Plan, parser: Parser, raw: string | undefined, path: Path, separators: readonly string[]): boolean {
+function collect(
+  plan: Plan,
+  parser: Parser,
+  raw: string | undefined,
+  path: Path,
+  separators: readonly string[],
+): boolean {
   const { pieces, fields } = plan;
   if (raw !== undefined && accepts(parser, raw)) {
     pieces.push(raw);
@@ -99,10 +116,15 @@ function collect(plan: Plan, parser: Parser, raw: string | undefined, path: Path
   if (schema?.kind === 'union' && !schema.wholeTokenCompletions && raw) {
     // A structural delimiter can identify a single alternative even though
     // the union deliberately omits its individual errors.
-    const matches = schema.alternatives.map(repairSchema).filter((item) =>
-      item && !item.wholeTokenCompletions && item.kind !== 'union'
-      && (raw.includes(item.separator) || ('keyValueSeparator' in item && raw.includes(item.keyValueSeparator)))
-    );
+    const matches = schema.alternatives
+      .map(repairSchema)
+      .filter(
+        (item) =>
+          item
+          && !item.wholeTokenCompletions
+          && item.kind !== 'union'
+          && (raw.includes(item.separator) || ('keyValueSeparator' in item && raw.includes(item.keyValueSeparator))),
+      );
     if (matches.length === 1) {
       schema = matches[0];
     }
@@ -111,7 +133,8 @@ function collect(plan: Plan, parser: Parser, raw: string | undefined, path: Path
     if (fields.length === 6) {
       return false;
     }
-    const choices = parserCompletionCandidates(parser).map(({ value }) => value)
+    const choices = parserCompletionCandidates(parser)
+      .map(({ value }) => value)
       .filter((value) => !separators.some((separator) => value.includes(separator)));
     const field = { parser, path, separators, choices: rankSpellings(raw, choices) };
     pieces.push(field);

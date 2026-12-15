@@ -18,10 +18,9 @@ function argumentScenario(count: number): TypecheckScenario {
     { length: count },
     (_, index) => `    option('arg${index}', parsers.string),`,
   ).join('\n');
-  const properties = Array.from(
-    { length: count },
-    (_, index) => `  readonly arg${index}: string | undefined;`,
-  ).join('\n');
+  const properties = Array.from({ length: count }, (_, index) => `  readonly arg${index}: string | undefined;`).join(
+    '\n',
+  );
   return {
     name: `args-${count}`,
     source: `${header}
@@ -54,10 +53,7 @@ ${childArguments}
   ],
 });`;
   }).join('\n');
-  const childNames = Array.from(
-    { length: 12 },
-    (_, index) => `child${index}`,
-  ).join(', ');
+  const childNames = Array.from({ length: 12 }, (_, index) => `child${index}`).join(', ');
   return {
     name: 'subcommands',
     source: `${header}
@@ -98,9 +94,7 @@ void first;
 function complexScenario(): TypecheckScenario {
   const argumentCount = 100;
   const argumentsSource = Array.from({ length: argumentCount }, (_, index) => {
-    return index % 5 === 0
-      ? `    flag('arg${index}'),`
-      : `    option('arg${index}', parsers.string),`;
+    return index % 5 === 0 ? `    flag('arg${index}'),` : `    option('arg${index}', parsers.string),`;
   }).join('\n');
   const requires = Array.from(
     { length: argumentCount - 1 },

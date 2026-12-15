@@ -1,4 +1,10 @@
 import type { CommandType } from '../command/types.js';
+import type {
+  ArgumentMetadata,
+  CommandMetadata,
+  CommandMetadataOptions,
+} from './types.js';
+
 import { describeCommand } from './describe.js';
 import {
   argumentDescription,
@@ -8,11 +14,6 @@ import {
   relationDescriptions,
   usageText,
 } from './documentation.js';
-import type {
-  ArgumentMetadata,
-  CommandMetadata,
-  CommandMetadataOptions,
-} from './types.js';
 
 /** Options for a man page rendered with standard roff macros. */
 export interface ManPageOptions extends CommandMetadataOptions {
@@ -35,16 +36,10 @@ export interface ManPageOptions extends CommandMetadataOptions {
  * @param {ManPageOptions} [options] - Manual page settings.
  * @returns {string} Section 1 manual page source.
  */
-export function renderManPage(
-  command: CommandType,
-  options: ManPageOptions = {},
-): string {
+export function renderManPage(command: CommandType, options: ManPageOptions = {}): string {
   const metadata = describeCommand(command, options);
   const title = options.title ?? metadata.name;
-  const headerFields = [
-    roffQuote(title.toUpperCase()),
-    roffQuote(options.section ?? '1'),
-  ];
+  const headerFields = [roffQuote(title.toUpperCase()), roffQuote(options.section ?? '1')];
   if (options.date !== undefined || options.source !== undefined || options.manual !== undefined) {
     headerFields.push(roffQuote(options.date ?? ''));
     if (options.source !== undefined || options.manual !== undefined) {
@@ -60,12 +55,11 @@ export function renderManPage(
   return `${lines.join('\n')}\n`;
 }
 
-function appendManCommand(
-  command: CommandMetadata,
-  lines: string[],
-  root: boolean,
-): void {
-  lines.push('.SH NAME', `${roffText(command.path.join(' '))} \\- ${roffText(command.about ?? 'command-line interface')}`);
+function appendManCommand(command: CommandMetadata, lines: string[], root: boolean): void {
+  lines.push(
+    '.SH NAME',
+    `${roffText(command.path.join(' '))} \\- ${roffText(command.about ?? 'command-line interface')}`,
+  );
   lines.push('.SH SYNOPSIS', `.B ${roffText(command.overrideUsage ?? usageText(command))}`);
   if (command.deprecated !== undefined) {
     lines.push('.PP', `.B Deprecated: ${roffText(command.deprecated)}`);
@@ -83,22 +77,18 @@ function appendManCommand(
       if (description !== '') {
         lines.push(roffText(description.replace(/\r\n?/g, '\n')));
       }
-      lines.push(
-        '.RS',
-        '.nf',
-        roffText(invocation.replace(/\r\n?/g, '\n')),
-        '.fi',
-        '.RE',
-      );
+      lines.push('.RS', '.nf', roffText(invocation.replace(/\r\n?/g, '\n')), '.fi', '.RE');
     }
   }
   if (command.author !== undefined || command.version !== undefined) {
     lines.push(
       '.SH INFO',
-      roffText([
-        ...(command.author === undefined ? [] : [`Author: ${command.author}`]),
-        ...(command.version === undefined ? [] : [`Version: ${command.version}`]),
-      ].join('\n')),
+      roffText(
+        [
+          ...(command.author === undefined ? [] : [`Author: ${command.author}`]),
+          ...(command.version === undefined ? [] : [`Version: ${command.version}`]),
+        ].join('\n'),
+      ),
     );
   }
   if (command.beforeHelp !== undefined) {
@@ -126,10 +116,7 @@ function appendManArguments(command: CommandMetadata, lines: string[]): void {
   }
 }
 
-function appendManArgumentEntries(
-  argumentsToRender: readonly ArgumentMetadata[],
-  lines: string[],
-): void {
+function appendManArgumentEntries(argumentsToRender: readonly ArgumentMetadata[], lines: string[]): void {
   for (const argument of argumentsToRender) {
     lines.push('.TP', `.B ${roffText(argumentDisplay(argument))}`, roffText(argumentDescription(argument)));
   }
@@ -166,9 +153,7 @@ function roffQuote(value: string): string {
 
 function roffSectionHeading(title: string): string {
   const heading = title.toUpperCase();
-  return /[\s"]/u.test(heading)
-    ? `.SH ${roffQuote(heading)}`
-    : `.SH ${roffText(heading)}`;
+  return /[\s"]/u.test(heading) ? `.SH ${roffQuote(heading)}` : `.SH ${roffText(heading)}`;
 }
 
 function roffText(value: string): string {
@@ -176,6 +161,6 @@ function roffText(value: string): string {
     .replaceAll('\\', '\\e')
     .replaceAll('-', '\\-')
     .split('\n')
-    .map((line) => /^[.'"]/.test(line) ? `\\&${line}` : line)
+    .map((line) => (/^[.'"]/.test(line) ? `\\&${line}` : line))
     .join('\n');
 }

@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   colorFlag,
   command,
@@ -42,7 +43,9 @@ test('compares saved snapshots with live commands and reports removals at the de
   ]);
   expect(changes[1]).toMatchObject({ alias: 'copy' });
   expect(diffCommands(previous, current, { includeHidden: true })).toHaveLength(6);
-  expect(diffCommands(previous, command('renamed'))).toMatchObject([{ kind: 'command-removed', commandPath: ['tool'] }]);
+  expect(diffCommands(previous, command('renamed'))).toMatchObject([
+    { kind: 'command-removed', commandPath: ['tool'] },
+  ]);
   expect(Object.isFrozen(changes)).toBe(true);
   expect(Object.isFrozen(changes[0])).toBe(true);
   expect(Object.isFrozen(changes[0]?.commandPath)).toBe(true);
@@ -76,7 +79,9 @@ test('checks accepted spellings, global scope and requiredness, including direct
     '--color',
     '--no-color',
   ]);
-  expect(changes).toContainEqual(expect.objectContaining({ kind: 'global-removed', argumentName: 'port', severity: 'breaking' }));
+  expect(changes).toContainEqual(
+    expect.objectContaining({ kind: 'global-removed', argumentName: 'port', severity: 'breaking' }),
+  );
   expect(changes.filter(({ kind }) => kind === 'argument-required')).toMatchObject([
     { argumentName: 'port', presence: 'without-subcommand', severity: 'breaking' },
     { argumentName: 'token', presence: 'required', severity: 'breaking' },
@@ -89,7 +94,10 @@ test('checks accepted spellings, global scope and requiredness, including direct
 test('compares arity and repeatability independently of requiredness', () => {
   const previous = command('app', { args: [option('pair', parsers.string, { numArgs: 2 }), option('tag')] });
   const current = command('app', {
-    args: [option('pair', parsers.string, { numArgs: { min: 1 } }), option('tag', parsers.string, { repeatable: true })],
+    args: [
+      option('pair', parsers.string, { numArgs: { min: 1 } }),
+      option('tag', parsers.string, { repeatable: true }),
+    ],
   });
   const changes = diffCommands(previous, current);
   expect(changes).toMatchObject([
@@ -160,7 +168,10 @@ test('lets CI select breaking findings from a mixed release without changing the
 test('compares nested choices, aliases, field defaults and requirements by accepted spelling', () => {
   const modes = parsers.enum([{ value: 'dev', aliases: ['local'] }, 'prod', { value: 'secret', hide: true }]);
   const previous = parsers.object({
-    settings: { parser: parsers.record(modes, parsers.list(parsers.tuple([modes, parsers.integer]))), aliases: ['s', 'config'] },
+    settings: {
+      parser: parsers.record(modes, parsers.list(parsers.tuple([modes, parsers.integer]))),
+      aliases: ['s', 'config'],
+    },
     port: { parser: parsers.integer, default: 0 },
     legacy: parsers.string,
     token: { parser: parsers.string, required: false },
@@ -198,22 +209,27 @@ test('compares nested choices, aliases, field defaults and requirements by accep
 test('compares choices across reordered union branches including nested literals', () => {
   const previous = parsers.union(parsers.literal('auto'), parsers.union(parsers.literal('legacy'), parsers.integer));
   const current = parsers.union(parsers.integer, parsers.enum(['auto', 'new']));
-  expect(diffCommands(command('app', { args: [option('jobs', previous)] }), command('app', { args: [option('jobs', current)] })))
-    .toMatchObject([{ kind: 'choice-removed', choice: 'legacy', parserPath: ['alternatives', 1, 'alternatives', 0] }]);
+  expect(
+    diffCommands(
+      command('app', { args: [option('jobs', previous)] }),
+      command('app', { args: [option('jobs', current)] }),
+    ),
+  ).toMatchObject([{ kind: 'choice-removed', choice: 'legacy', parserPath: ['alternatives', 1, 'alternatives', 0] }]);
 });
 
 test('detects ordered collection, scalar, missing, removed and conditional defaults without disclosing values', () => {
-  const app = (changed: boolean) => command('app', {
-    args: [
-      option('mode', parsers.string, { default: changed ? 'new' : 'old' }),
-      option('tag', parsers.string, { repeatable: true, defaultValues: changed ? ['a', 'b'] : ['b', 'a'] }),
-      option('format', parsers.string, { defaultMissing: changed ? 'json' : 'text' }),
-      option('data', parsers.json(), { default: changed ? { x: [1, 2], y: 3 } : { y: 3, x: [1, 2] } }),
-      option('secret', parsers.string, { sensitive: true, default: changed ? 'private2' : 'private1' }),
-      option('count', parsers.integer, changed ? {} : { default: 0 }),
-    ],
-    defaultIf: [{ source: 'mode', equals: 'dev', target: 'format', value: changed ? 'csv' : 'json' }],
-  });
+  const app = (changed: boolean) =>
+    command('app', {
+      args: [
+        option('mode', parsers.string, { default: changed ? 'new' : 'old' }),
+        option('tag', parsers.string, { repeatable: true, defaultValues: changed ? ['a', 'b'] : ['b', 'a'] }),
+        option('format', parsers.string, { defaultMissing: changed ? 'json' : 'text' }),
+        option('data', parsers.json(), { default: changed ? { x: [1, 2], y: 3 } : { y: 3, x: [1, 2] } }),
+        option('secret', parsers.string, { sensitive: true, default: changed ? 'private2' : 'private1' }),
+        option('count', parsers.integer, changed ? {} : { default: 0 }),
+      ],
+      defaultIf: [{ source: 'mode', equals: 'dev', target: 'format', value: changed ? 'csv' : 'json' }],
+    });
   const changes = diffCommands(app(false), app(true));
   expect(changes.every(({ severity }) => severity === 'behavioral')).toBe(true);
   expect(changes).toMatchObject([
@@ -228,7 +244,13 @@ test('detects ordered collection, scalar, missing, removed and conditional defau
 
 test('compares conflicts by pair across groups, exclusive arguments and direct declarations', () => {
   const args = [flag('a'), flag('b'), flag('c'), flag('d')] as const;
-  const previous = command('app', { args, conflicts: [['b', 'a'], ['c', 'b']] });
+  const previous = command('app', {
+    args,
+    conflicts: [
+      ['b', 'a'],
+      ['c', 'b'],
+    ],
+  });
   const current = command('app', {
     args,
     conflicts: [['a', 'b', 'c']],
@@ -246,17 +268,42 @@ test('compares conflicts by pair across groups, exclusive arguments and direct d
 });
 
 test('compares conditional requirements, group dependencies and command-level rules', () => {
-  const args = [option('mode'), option('input', parsers.string, { repeatable: true }), flag('a'), flag('b'), flag('c')] as const;
+  const args = [
+    option('mode'),
+    option('input', parsers.string, { repeatable: true }),
+    flag('a'),
+    flag('b'),
+    flag('c'),
+  ] as const;
   const subcommands = [command('run')] as const;
   const previous = command('app', { args, subcommands, requiresIf: [['mode', 'old', 'a']] });
   const current = command('app', {
     args,
     subcommands,
     requires: [['mode', 'a']],
-    requiresIf: [['mode', 'new', 'a'], ['mode', 'pair', 'input', { exactValues: 2 }]],
+    requiresIf: [
+      ['mode', 'new', 'a'],
+      ['mode', 'pair', 'input', { exactValues: 2 }],
+    ],
     requiresValue: [['b', 'mode', 'preview']],
-    requiredIfAny: [{ conditions: [['a', true], ['b', true]], target: 'mode' }],
-    requiredIfAll: [{ conditions: [['b', true], ['c', true]], target: 'input' }],
+    requiredIfAny: [
+      {
+        conditions: [
+          ['a', true],
+          ['b', true],
+        ],
+        target: 'mode',
+      },
+    ],
+    requiredIfAll: [
+      {
+        conditions: [
+          ['b', true],
+          ['c', true],
+        ],
+        target: 'input',
+      },
+    ],
     requiredUnlessPresent: [{ target: 'input', alternatives: ['a', 'b'] }],
     requiredUnlessAll: [{ target: 'mode', alternatives: ['a', 'c'] }],
     groups: [{ name: 'group', members: ['b', 'c'], required: true, multiple: true, requires: ['a'] }],
@@ -321,14 +368,30 @@ test('ignores presentation, additions and reordered conditions without calling p
   const args = [option('mode', custom), flag('a'), flag('b')] as const;
   const previous = command('tool', {
     args,
-    requiredIfAny: [{ conditions: [['a', true], ['b', true]], target: 'mode' }],
+    requiredIfAny: [
+      {
+        conditions: [
+          ['a', true],
+          ['b', true],
+        ],
+        target: 'mode',
+      },
+    ],
     requiredUnlessAll: [{ alternatives: ['a', 'b'], target: 'mode' }],
   });
   const current = command('tool', {
     about: 'New description',
     version: '2.0.0',
     args: [...args, flag('new')],
-    requiredIfAny: [{ conditions: [['b', true], ['a', true]], target: 'mode' }],
+    requiredIfAny: [
+      {
+        conditions: [
+          ['b', true],
+          ['a', true],
+        ],
+        target: 'mode',
+      },
+    ],
     requiredUnlessAll: [{ alternatives: ['b', 'a'], target: 'mode' }],
   });
   expect(diffCommands(previous, current)).toEqual([]);

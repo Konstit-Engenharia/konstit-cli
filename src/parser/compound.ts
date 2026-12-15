@@ -35,7 +35,7 @@ export interface RecordParserOptions extends ListParserOptions {
 }
 
 export function formatValueLocation(path: readonly ValuePathSegment[], occurrence?: number): string {
-  const parts = path.map((part) => typeof part === 'number' ? `item ${part}` : part);
+  const parts = path.map((part) => (typeof part === 'number' ? `item ${part}` : part));
   if (occurrence !== undefined) {
     parts.unshift(`occurrence ${occurrence}`);
   }
@@ -65,11 +65,12 @@ export function separatorFor(
   if (options === null || typeof options !== 'object' || Array.isArray(options)) {
     throw new TypeError('Parser options must be an object');
   }
-  const unsupported = Object.keys(options).find((key) =>
-    key !== 'separator'
-    && !((kind === 'list' || kind === 'record') && key === 'maxItems')
-    && !((kind === 'record' || kind === 'object') && key === 'keyValueSeparator')
-    && !(kind === 'object' && key === 'ignoreCase')
+  const unsupported = Object.keys(options).find(
+    (key) =>
+      key !== 'separator'
+      && !((kind === 'list' || kind === 'record') && key === 'maxItems')
+      && !((kind === 'record' || kind === 'object') && key === 'keyValueSeparator')
+      && !(kind === 'object' && key === 'ignoreCase'),
   );
   if (unsupported !== undefined) {
     throw new TypeError(`Unknown ${kind} parser option '${unsupported}'`);
@@ -81,7 +82,12 @@ export function separatorFor(
   return separator;
 }
 
-export function parsePart<Value>(parser: ValueParser<Value>, input: string, segment: ValuePathSegment, allowEmpty = true): Value {
+export function parsePart<Value>(
+  parser: ValueParser<Value>,
+  input: string,
+  segment: ValuePathSegment,
+  allowEmpty = true,
+): Value {
   try {
     if (!allowEmpty && input === '') {
       throw new Error('expected a non-empty list item');
@@ -157,7 +163,10 @@ export function pairParser<Key, Value>(
     (input) => {
       const split = input.indexOf(separator);
       if (split < 1) {
-        throw new CompoundValueError(split === 0 ? 'key' : undefined, `expected KEY${separator}VALUE with a non-empty key`);
+        throw new CompoundValueError(
+          split === 0 ? 'key' : undefined,
+          `expected KEY${separator}VALUE with a non-empty key`,
+        );
       }
       return Object.freeze({
         key: parsePart(key, input.slice(0, split), 'key'),
@@ -225,7 +234,10 @@ export function tupleParser<const Fields extends readonly [Parser, ...Parser[]]>
       const parts = input.split(separator, members.length + 1);
       if (parts.length !== members.length) {
         const position = Math.min(parts.length, members.length) + 1;
-        throw new CompoundValueError(position, `expected exactly ${members.length} tuple ${members.length === 1 ? 'field' : 'fields'}`);
+        throw new CompoundValueError(
+          position,
+          `expected exactly ${members.length} tuple ${members.length === 1 ? 'field' : 'fields'}`,
+        );
       }
       const values = members.map((member, index) => parsePart(member, parts[index] as string, index + 1));
       return Object.freeze(values) as ParsedTuple<Fields>;
@@ -245,7 +257,9 @@ export function unionParser<const Alternatives extends readonly [Parser, Parser,
     validateValueParser(alternative);
   }
   const labels = [...new Set(alternatives.map(({ label }) => label))];
-  const completions = [...new Set(alternatives.flatMap((parser) => parserCompletionCandidates(parser).map(({ value }) => value)))];
+  const completions = [
+    ...new Set(alternatives.flatMap((parser) => parserCompletionCandidates(parser).map(({ value }) => value))),
+  ];
   return createValueParser(
     labels.join('|'),
     (input) => {

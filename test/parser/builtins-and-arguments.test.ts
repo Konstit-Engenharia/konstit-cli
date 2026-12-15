@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   count,
   flag,
@@ -64,10 +65,14 @@ describe('built-in parsers on configured arguments', () => {
       parser: parsers.integer,
       presence: 'optional',
     });
-    expect(getArgumentDefinition(option('optional-default', parsers.string, {
-      default: 'value',
-      numArgs: { min: 0, max: 1 },
-    }))).toMatchObject({
+    expect(
+      getArgumentDefinition(
+        option('optional-default', parsers.string, {
+          default: 'value',
+          numArgs: { min: 0, max: 1 },
+        }),
+      ),
+    ).toMatchObject({
       defaultValue: 'value',
       minValues: 0,
       maxValues: 1,
@@ -79,10 +84,14 @@ describe('built-in parsers on configured arguments', () => {
       help: 'Verbosity',
       global: true,
     });
-    expect(getArgumentDefinition(positional('input', parsers.string, {
-      required: true,
-      valueName: 'SOURCE',
-    }))).toMatchObject({
+    expect(
+      getArgumentDefinition(
+        positional('input', parsers.string, {
+          required: true,
+          valueName: 'SOURCE',
+        }),
+      ),
+    ).toMatchObject({
       presence: 'required',
       valueName: 'SOURCE',
     });
@@ -109,14 +118,7 @@ describe('built-in parsers on configured arguments', () => {
   });
 
   test('does not expose fluent methods on configured arguments', () => {
-    for (
-      const argument of [
-        option('value'),
-        positional('input'),
-        flag('enabled'),
-        count('verbose'),
-      ]
-    ) {
+    for (const argument of [option('value'), positional('input'), flag('enabled'), count('verbose')]) {
       expect(Reflect.ownKeys(argument)).toEqual([]);
       expect('required' in argument).toBe(false);
       expect('short' in argument).toBe(false);

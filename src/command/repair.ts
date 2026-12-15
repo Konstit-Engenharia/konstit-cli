@@ -1,6 +1,8 @@
 import type { ParseOptions } from '../configuration/shape.js';
-import { sanitizeDiagnostic } from '../help/diagnostics.js';
 import type { ValuePathSegment } from '../parser/compound.js';
+import type { CommandDefinition } from './schema.js';
+
+import { sanitizeDiagnostic } from '../help/diagnostics.js';
 import {
   ErrorKind,
   type CliError,
@@ -26,7 +28,6 @@ import {
   mergeRanked,
   rankSpellings,
 } from './repair-spelling.js';
-import type { CommandDefinition } from './schema.js';
 
 /** Indices apply in sequence. 'replace' preserves an inline suffix. 'set' replaces the whole token. */
 export interface RepairEdit {
@@ -93,7 +94,14 @@ function createTemplate<Value>(
     }
     return argv;
   };
-  return { argv: repair.argv, edits: repair.edits, inputs, input: inputs[0]!, fill, validate: (answers) => parse(fill(answers)) };
+  return {
+    argv: repair.argv,
+    edits: repair.edits,
+    inputs,
+    input: inputs[0]!,
+    fill,
+    validate: (answers) => parse(fill(answers)),
+  };
 }
 
 function* editsFor(
@@ -143,7 +151,9 @@ function* editsFor(
   // A list of missing mandatory arguments is conjunctive. Expand it in declaration
   // order so permutations cannot consume the search budget or swap positionals.
   const mandatory = kind === ErrorKind.MissingRequiredArgument
-    && args.some((arg) => arg.name === error.argumentName && (arg.presence === 'required' || arg.presence === 'without-subcommand'));
+    && args.some(
+      (arg) => arg.name === error.argumentName && (arg.presence === 'required' || arg.presence === 'without-subcommand'),
+    );
   const separator = argv.indexOf('--');
   const index = separator < 0 ? argv.length : separator;
   for (const name of mandatory ? names.slice(0, 1) : names) {
@@ -167,8 +177,11 @@ function* editsFor(
         yield { type: site.type, index: site.index, token: site.prefix + value, distance };
       }
       if (
-        values.length === 0 && !required
-        && (kind === ErrorKind.MissingRequiredArgument || kind === ErrorKind.MissingDependency || kind === ErrorKind.TooFewValues
+        values.length === 0
+        && !required
+        && (kind === ErrorKind.MissingRequiredArgument
+          || kind === ErrorKind.MissingDependency
+          || kind === ErrorKind.TooFewValues
           || kind === ErrorKind.NoEquals)
       ) {
         const placeholder = '<' + (arg.valueName ?? arg.name.toUpperCase()) + '>';
@@ -176,7 +189,15 @@ function* editsFor(
           type: site.type,
           index: site.index,
           token: site.prefix + placeholder,
-          inputs: [{ argumentName: arg.name, index: site.index, prefix: site.prefix, placeholder, parse: (raw) => arg.parser!.parse(raw) }],
+          inputs: [
+            {
+              argumentName: arg.name,
+              index: site.index,
+              prefix: site.prefix,
+              placeholder,
+              parse: (raw) => arg.parser!.parse(raw),
+            },
+          ],
         };
       }
       continue;
@@ -196,7 +217,8 @@ function* editsFor(
  * @param {ParseResult<Value>} initial - Original parse result.
  * @param {boolean} color - Color preference for diagnostics.
  * @param {ParseOptions} options - Settings for replaying candidate invocations.
- * @returns {{ verified: Candidate<Value>[]; templates: RepairTemplate<Value>[]; }} Verified corrections and templates requiring input.
+ * @returns {{ verified: Candidate<Value>[]; templates: RepairTemplate<Value>[] }} Verified corrections and templates
+ *   requiring input.
  */
 export function findRepairs<Value>(
   root: CommandDefinition,
@@ -210,12 +232,14 @@ export function findRepairs<Value>(
   if (initial.type !== 'error' || options.argumentFiles) {
     return { verified, templates };
   }
-  let queue: { repair: CommandRepair; error: CliError; inputs: readonly RepairInput[]; distance: number; }[] = [{
-    repair: { argv, edits: [], cost: 0 },
-    error: initial.error,
-    inputs: [],
-    distance: 0,
-  }];
+  let queue: { repair: CommandRepair; error: CliError; inputs: readonly RepairInput[]; distance: number; }[] = [
+    {
+      repair: { argv, edits: [], cost: 0 },
+      error: initial.error,
+      inputs: [],
+      distance: 0,
+    },
+  ];
   const seen = new Set([JSON.stringify([argv, []])]);
   for (let depth = 0; depth < 6 && queue.length; depth++) {
     // Compare all branches at this edit count before spending the parse budget.
@@ -245,8 +269,9 @@ export function findRepairs<Value>(
       }
       const edits = [...repair.edits, edit];
       const delta = edit.type === 'insert' ? 1 : edit.type === 'remove' ? -1 : 0;
-      const slots = inputs.filter((slot) => edit.type === 'insert' || slot.index !== edit.index)
-        .map((slot) => slot.index >= edit.index ? { ...slot, index: slot.index + delta } : slot);
+      const slots = inputs
+        .filter((slot) => edit.type === 'insert' || slot.index !== edit.index)
+        .map((slot) => (slot.index >= edit.index ? { ...slot, index: slot.index + delta } : slot));
       slots.push(...added);
       const key = JSON.stringify([next, slots.map((slot) => [slot.index, slot.offset])]);
       if (seen.has(key)) {
@@ -262,7 +287,9 @@ export function findRepairs<Value>(
         if (!locations) {
           verified.push({ repair: candidate, result: parsed });
         } else if (templates.length < 5) {
-          templates.push(createTemplate(candidate, slots, (filled) => tryParseConfigured<Value>(root, filled, color, options)));
+          templates.push(
+            createTemplate(candidate, slots, (filled) => tryParseConfigured<Value>(root, filled, color, options)),
+          );
         }
       }
       if (verified.length >= 5 || seen.size > 64) {
@@ -274,14 +301,16 @@ export function findRepairs<Value>(
 }
 
 export function describeRepairs(repairs: readonly (CommandRepair | RepairTemplate)[]): string {
-  return repairs.map((repair, i) => {
-    const changes = repair.edits.map((edit) =>
-      edit.type === 'remove'
-        ? 'remove ' + edit.token
-        : edit.type === 'insert'
-        ? 'add ' + edit.token
-        : 'replace argument ' + (edit.index + 1) + ' with ' + edit.token
-    );
-    return '  ' + (i + 1) + '. ' + ('input' in repair ? '[edit] ' : '') + sanitizeDiagnostic(changes.join(', '));
-  }).join('\n');
+  return repairs
+    .map((repair, i) => {
+      const changes = repair.edits.map((edit) =>
+        edit.type === 'remove'
+          ? 'remove ' + edit.token
+          : edit.type === 'insert'
+          ? 'add ' + edit.token
+          : 'replace argument ' + (edit.index + 1) + ' with ' + edit.token
+      );
+      return '  ' + (i + 1) + '. ' + ('input' in repair ? '[edit] ' : '') + sanitizeDiagnostic(changes.join(', '));
+    })
+    .join('\n');
 }

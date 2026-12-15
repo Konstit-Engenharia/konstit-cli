@@ -5,6 +5,7 @@ import {
   spyOn,
   test,
 } from 'bun:test';
+
 import {
   CliError,
   colorFlag,
@@ -21,19 +22,20 @@ import {
 describe('runner exit codes', () => {
   test('rejects unknown subcommands returned by a custom parser', async () => {
     const invalidSubcommand = command('root', {
-      args: [option(
-        'subcommand',
-        parsers.custom('SUBCOMMAND', () => ({
-          name: 'missing',
-          args: {},
-        })),
-        { required: true },
-      )],
+      args: [
+        option(
+          'subcommand',
+          parsers.custom('SUBCOMMAND', () => ({
+            name: 'missing',
+            args: {},
+          })),
+          { required: true },
+        ),
+      ],
       handler: () => 0,
     });
     // oxlint-disable-next-line typescript/await-thenable -- Bun async matchers must be awaited.
-    await expect(invalidSubcommand.run(['--subcommand', 'value']))
-      .rejects.toThrow('unknown subcommand \'missing\'');
+    await expect(invalidSubcommand.run(['--subcommand', 'value'])).rejects.toThrow('unknown subcommand \'missing\'');
   });
 
   test('formats a text parse failure once and awaits the injected writer', async () => {
@@ -92,10 +94,12 @@ describe('runner exit codes', () => {
       argsConflictWithSubcommands: true,
       args: [flag('dryRun', { long: 'dry-run', short: 'n' })],
       handler: build,
-      subcommands: [command('clean', {
-        args: [flag('dryRun', { long: 'dry-run', short: 'n' })],
-        handler: clean,
-      })],
+      subcommands: [
+        command('clean', {
+          args: [flag('dryRun', { long: 'dry-run', short: 'n' })],
+          handler: clean,
+        }),
+      ],
     });
     const stderr = mock((_output: string) => {});
     const stdout = mock(() => {});
@@ -150,7 +154,9 @@ describe('runner exit codes', () => {
       const options = { parseErrorExitCode: code, stdout, stderr };
       for (const argv of [[], ['--help'], ['--unknown']]) {
         // oxlint-disable-next-line typescript/await-thenable -- Bun async matchers must be awaited.
-        await expect(cli.run({ ...options, argv })).rejects.toThrow('parseErrorExitCode must be an integer from 1 to 255');
+        await expect(cli.run({ ...options, argv })).rejects.toThrow(
+          'parseErrorExitCode must be an integer from 1 to 255',
+        );
         // oxlint-disable-next-line typescript/await-thenable -- Bun async matchers must be awaited.
         await expect(cli.runParsed(cli.tryParse(argv), options)).rejects.toThrow(RangeError);
       }
@@ -216,12 +222,7 @@ describe('runner writers', () => {
       expect(write).toHaveBeenCalledWith(Bun.stdout, 'Custom help\n');
 
       expect(await cli.run(['--unknown'])).toBe(2);
-      expect(write).toHaveBeenCalledWith(
-        Bun.stderr,
-        expect.stringContaining(
-          'unexpected argument \'--unknown\'',
-        ),
-      );
+      expect(write).toHaveBeenCalledWith(Bun.stderr, expect.stringContaining('unexpected argument \'--unknown\''));
       expect(await cli.run([])).toBe(0);
       expect(write).toHaveBeenCalledWith(Bun.stdout, 'a  ');
       expect(write).toHaveBeenCalledWith(Bun.stderr, '\n\n');
@@ -261,104 +262,125 @@ describe('runner writers', () => {
     expect(await cli.run({ argv: [], stdout: () => Promise.reject(brokenPipe) })).toBe(0);
   });
 
-  test.each(['run', 'runParsed'] as const)('%s awaits writes in order for nested handlers and parse failures', async (method) => {
-    const events: string[] = [];
-    const cli = command('tool', {
-      subcommands: [command('read', {
-        deprecated: 'Use show.',
-        args: [flag('old', { deprecated: 'Use --new.' })],
-        handler: async (_args, { stdout, stderr }) => {
-          events.push('handler');
-          await stdout('first ');
-          await stdout('\n\n');
-          await stderr('last');
-          return 7;
-        },
-      })],
-    });
-    const write = async (channel: string, chunk: string) => {
-      await Bun.sleep(1);
-      events.push(`${channel} ${chunk}`);
-      return chunk.length;
-    };
-    const options = {
-      color: false,
-      stdout: (chunk: string) => write('out', chunk),
-      stderr: (chunk: string) => write('err', chunk),
-    };
-    const run = (argv: readonly string[]) => method === 'run' ? cli.run({ ...options, argv }) : cli.runParsed(cli.tryParse(argv), options);
-    const warnings = [
-      'err warning: command \'read\' is deprecated: Use show.\n',
-      'err warning: argument \'old\' is deprecated: Use --new.\n',
-    ];
-    expect(await run(['read', '--old'])).toBe(7);
-    expect(events).toEqual([...warnings, 'handler', 'out first ', 'out \n\n', 'err last']);
-    events.length = 0;
-    expect(await run(['read', '--old', '--unknown'])).toBe(2);
-    expect(events).toEqual([...warnings, expect.stringContaining('err error: unexpected argument \'--unknown\'')]);
-    events.length = 0;
-    expect(await run(['--help'])).toBe(0);
-    expect(events).toEqual([`out ${cli.renderHelp()}`]);
-  });
+  test.each(['run', 'runParsed'] as const)(
+    '%s awaits writes in order for nested handlers and parse failures',
+    async (method) => {
+      const events: string[] = [];
+      const cli = command('tool', {
+        subcommands: [
+          command('read', {
+            deprecated: 'Use show.',
+            args: [flag('old', { deprecated: 'Use --new.' })],
+            handler: async (_args, { stdout, stderr }) => {
+              events.push('handler');
+              await stdout('first ');
+              await stdout('\n\n');
+              await stderr('last');
+              return 7;
+            },
+          }),
+        ],
+      });
+      const write = async (channel: string, chunk: string) => {
+        await Bun.sleep(1);
+        events.push(`${channel} ${chunk}`);
+        return chunk.length;
+      };
+      const options = {
+        color: false,
+        stdout: (chunk: string) => write('out', chunk),
+        stderr: (chunk: string) => write('err', chunk),
+      };
+      const run = (argv: readonly string[]) =>
+        method === 'run' ? cli.run({ ...options, argv }) : cli.runParsed(cli.tryParse(argv), options);
+      const warnings = [
+        'err warning: command \'read\' is deprecated: Use show.\n',
+        'err warning: argument \'old\' is deprecated: Use --new.\n',
+      ];
+      expect(await run(['read', '--old'])).toBe(7);
+      expect(events).toEqual([...warnings, 'handler', 'out first ', 'out \n\n', 'err last']);
+      events.length = 0;
+      expect(await run(['read', '--old', '--unknown'])).toBe(2);
+      expect(events).toEqual([...warnings, expect.stringContaining('err error: unexpected argument \'--unknown\'')]);
+      events.length = 0;
+      expect(await run(['--help'])).toBe(0);
+      expect(events).toEqual([`out ${cli.renderHelp()}`]);
+    },
+  );
 
-  test.each(['run', 'runParsed'] as const)('%s propagates writer failures before returning or dispatching', async (method) => {
-    const failure = new Error('write failed');
-    const handler = mock(() => 0);
-    const cli = command('tool', { version: '1', args: [flag('old', { deprecated: 'Use --new.' })], handler });
-    const write = () => Promise.reject(failure);
-    const options = { stdout: write, stderr: write };
-    for (const argv of [['--version'], ['--unknown'], ['--old']]) {
-      const result = method === 'run' ? cli.run({ ...options, argv }) : cli.runParsed(cli.tryParse(argv), options);
-      // oxlint-disable-next-line typescript/await-thenable -- Bun async matchers must be awaited.
-      await expect(result).rejects.toBe(failure);
-    }
-    expect(handler).not.toHaveBeenCalled();
-  });
+  test.each(['run', 'runParsed'] as const)(
+    '%s propagates writer failures before returning or dispatching',
+    async (method) => {
+      const failure = new Error('write failed');
+      const handler = mock(() => 0);
+      const cli = command('tool', { version: '1', args: [flag('old', { deprecated: 'Use --new.' })], handler });
+      const write = () => Promise.reject(failure);
+      const options = { stdout: write, stderr: write };
+      for (const argv of [['--version'], ['--unknown'], ['--old']]) {
+        const result = method === 'run' ? cli.run({ ...options, argv }) : cli.runParsed(cli.tryParse(argv), options);
+        // oxlint-disable-next-line typescript/await-thenable -- Bun async matchers must be awaited.
+        await expect(result).rejects.toBe(failure);
+      }
+      expect(handler).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('reusable parse results', () => {
-  test.each(['run', 'parse', 'tryParse'] as const)('%s parses each supplied value once for root and nested handlers', async (method) => {
-    const parseValue = mock((input: string) => input);
-    const parser = parsers.custom('VALUE', parseValue);
-    const profile = option('profile', parser, { global: true });
-    const region = option('region', parser, { global: true });
-    const build = mock(() => 2);
-    const received: unknown[] = [];
-    const cli = command('tool', {
-      argsConflictWithSubcommands: true,
-      args: [profile, option('target', parser)],
-      handler: build,
-      subcommands: [command('cache', {
-        args: [region],
-        subcommands: [command('clean', {
-          aliases: ['prune'],
-          args: [option('target', parser)],
-          handler: async (args, context) => {
-            await Promise.resolve();
-            received.push({ args, path: context.commandPath, profile: context.global(profile), region: context.global(region) });
-            return 2;
-          },
-        })],
-      })],
-    });
-    const options = { parseErrorExitCode: 1 };
-    const rootArgv = ['--target', 'all'];
-    const childArgv = ['--profile', 'dev', 'cache', 'prune', '--region', 'us', '--target', 'old'];
-    for (const argv of [rootArgv, childArgv]) {
-      const result = method === 'run'
-        ? await cli.run({ ...options, argv })
-        : await cli.runParsed(cli[method](argv), options);
-      expect(result).toBe(2);
-    }
-    expect(parseValue.mock.calls).toEqual([['all'], ['dev'], ['us'], ['old']]);
-    expect(build).toHaveBeenCalledTimes(1);
-    expect(received).toEqual([{
-      args: { target: 'old' },
-      path: ['tool', 'cache', 'clean'],
-      profile: 'dev',
-      region: 'us',
-    }]);
-  });
+  test.each(['run', 'parse', 'tryParse'] as const)(
+    '%s parses each supplied value once for root and nested handlers',
+    async (method) => {
+      const parseValue = mock((input: string) => input);
+      const parser = parsers.custom('VALUE', parseValue);
+      const profile = option('profile', parser, { global: true });
+      const region = option('region', parser, { global: true });
+      const build = mock(() => 2);
+      const received: unknown[] = [];
+      const cli = command('tool', {
+        argsConflictWithSubcommands: true,
+        args: [profile, option('target', parser)],
+        handler: build,
+        subcommands: [
+          command('cache', {
+            args: [region],
+            subcommands: [
+              command('clean', {
+                aliases: ['prune'],
+                args: [option('target', parser)],
+                handler: async (args, context) => {
+                  await Promise.resolve();
+                  received.push({
+                    args,
+                    path: context.commandPath,
+                    profile: context.global(profile),
+                    region: context.global(region),
+                  });
+                  return 2;
+                },
+              }),
+            ],
+          }),
+        ],
+      });
+      const options = { parseErrorExitCode: 1 };
+      const rootArgv = ['--target', 'all'];
+      const childArgv = ['--profile', 'dev', 'cache', 'prune', '--region', 'us', '--target', 'old'];
+      for (const argv of [rootArgv, childArgv]) {
+        const result = method === 'run' ? await cli.run({ ...options, argv }) : await cli.runParsed(cli[method](argv), options);
+        expect(result).toBe(2);
+      }
+      expect(parseValue.mock.calls).toEqual([['all'], ['dev'], ['us'], ['old']]);
+      expect(build).toHaveBeenCalledTimes(1);
+      expect(received).toEqual([
+        {
+          args: { target: 'old' },
+          path: ['tool', 'cache', 'clean'],
+          profile: 'dev',
+          region: 'us',
+        },
+      ]);
+    },
+  );
 
   test('passes the original parsed object and keeps its resolved color value', async () => {
     const handler = mock((_args: object) => {});
@@ -393,7 +415,9 @@ describe('reusable parse results', () => {
     expect(await cli.runParsed(cli.tryParse([switchName, '--help']), options)).toBe(0);
     expect(await cli.runParsed(cli.tryParse([switchName, '--unknown']), options)).toBe(2);
     for (const output of [stdout, stderr]) {
-      expect(output.mock.calls[0]?.[0].includes('\x1b[')).toBe(switchName === '--color' && Bun.env['NO_COLOR'] === undefined);
+      expect(output.mock.calls[0]?.[0].includes('\x1b[')).toBe(
+        switchName === '--color' && Bun.env['NO_COLOR'] === undefined,
+      );
     }
   });
 
@@ -403,7 +427,9 @@ describe('reusable parse results', () => {
     await expect(missing.runParsed(missing.parse([]))).rejects.toThrow('No handler is configured');
     const invalid = command('tool', { handler: () => 256 });
     // oxlint-disable-next-line typescript/await-thenable -- Bun async matchers must be awaited.
-    await expect(invalid.runParsed(invalid.parse([]), { parseErrorExitCode: 1 })).rejects.toThrow('A command handler exit code');
+    await expect(invalid.runParsed(invalid.parse([]), { parseErrorExitCode: 1 })).rejects.toThrow(
+      'A command handler exit code',
+    );
   });
 });
 
@@ -411,12 +437,14 @@ describe('handler stdin', () => {
   test('passes separate input streams to concurrent run and runParsed invocations', async () => {
     const received = new Set<ReadableStream<Uint8Array>>();
     const cli = command('tool', {
-      subcommands: [command('read', {
-        handler: async (_args, { stdin, stdout }) => {
-          received.add(stdin);
-          await stdout(await new Response(stdin).text());
-        },
-      })],
+      subcommands: [
+        command('read', {
+          handler: async (_args, { stdin, stdout }) => {
+            received.add(stdin);
+            await stdout(await new Response(stdin).text());
+          },
+        }),
+      ],
       subcommandRequired: true,
     });
     const argv = ['read'];

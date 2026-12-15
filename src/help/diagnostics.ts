@@ -1,6 +1,7 @@
 import type { ArgumentDefinition } from '../argument/index.js';
-import { argumentLongNames } from '../command/parsing/recognition.js';
 import type { CommandDefinition } from '../command/schema.js';
+
+import { argumentLongNames } from '../command/parsing/recognition.js';
 import {
   CliError,
   type CliErrorDetails,
@@ -23,7 +24,10 @@ export function commandError(
     safeMessage,
     `error: ${safeMessage}\n\n${usage}\n\nFor more information, try '--help'.\n`,
     2,
-    { ...details, commandPath: path },
+    {
+      ...details,
+      commandPath: path,
+    },
   );
 }
 
@@ -53,10 +57,7 @@ export function suggestTokenCandidates(
       ...argumentLongNames(argument).map((name) => `--${name}`),
       ...(argument.short === undefined ? [] : [`-${argument.short}`]),
     ]),
-    ...definition.subcommands.flatMap((child) => [
-      child.name,
-      ...child.aliases.map(({ name }) => name),
-    ]),
+    ...definition.subcommands.flatMap((child) => [child.name, ...child.aliases.map(({ name }) => name)]),
   ];
   let best: string | undefined;
   let bestDistance = Number.POSITIVE_INFINITY;
@@ -80,7 +81,11 @@ export function suggestToken(
   return suggestion === undefined ? '' : `; a similar argument exists: '${suggestion}'`;
 }
 
-export function editDistance(left: string | readonly string[], right: string | readonly string[], swaps = false): number {
+export function editDistance(
+  left: string | readonly string[],
+  right: string | readonly string[],
+  swaps = false,
+): number {
   let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
   let older: number[] = [];
   for (let leftIndex = 1; leftIndex <= left.length; leftIndex += 1) {
@@ -89,12 +94,13 @@ export function editDistance(left: string | readonly string[], right: string | r
       const substitution = previous[rightIndex - 1] ?? 0;
       const deletion = previous[rightIndex] ?? 0;
       const insertion = current[rightIndex - 1] ?? 0;
-      current[rightIndex] = left[leftIndex - 1] === right[rightIndex - 1]
-        ? substitution
-        : 1 + Math.min(substitution, deletion, insertion);
+      current[rightIndex] = left[leftIndex - 1] === right[rightIndex - 1] ? substitution : 1 + Math.min(substitution, deletion, insertion);
       if (
-        swaps && leftIndex > 1 && rightIndex > 1
-        && left[leftIndex - 1] === right[rightIndex - 2] && left[leftIndex - 2] === right[rightIndex - 1]
+        swaps
+        && leftIndex > 1
+        && rightIndex > 1
+        && left[leftIndex - 1] === right[rightIndex - 2]
+        && left[leftIndex - 2] === right[rightIndex - 1]
       ) {
         current[rightIndex] = Math.min(current[rightIndex]!, older[rightIndex - 2]! + 1);
       }

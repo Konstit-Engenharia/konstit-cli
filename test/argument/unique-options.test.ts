@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   describeCommand,
@@ -16,16 +17,18 @@ import {
 
 const modeParser = parsers.enum([{ value: 'fast', aliases: ['f'] }, 'safe'], { ignoreCase: true });
 const cli = command('tool', {
-  args: [option('mode', modeParser, {
-    short: 'm',
-    repeatable: true,
-    unique: true,
-    valueDelimiter: ',',
-    env: 'TEST_UNIQUE_MODES',
-  })],
+  args: [
+    option('mode', modeParser, {
+      short: 'm',
+      repeatable: true,
+      unique: true,
+      valueDelimiter: ',',
+      env: 'TEST_UNIQUE_MODES',
+    }),
+  ],
 });
 
-type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends (<T>() => T extends Right ? 1 : 2) ? true : false;
+type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends <T>() => T extends Right ? 1 : 2 ? true : false;
 type Expect<Value extends true> = Value;
 export type _UniqueModeIsReadonlyArray = Expect<Equal<Infer<typeof cli>['mode'], readonly ('fast' | 'safe')[]>>;
 
@@ -50,18 +53,25 @@ export function _checkUniqueOptionTypes(first: 'fast' | 'safe', second: 'fast' |
 
 test('compares selected keys across resolved values without modifying the parsed output', () => {
   const headers = command('fetch', {
-    args: [option('header', parsers.keyValue, {
-      repeatable: true,
-      valueDelimiter: ',',
-      env: 'HEADERS',
-      global: true,
-      uniqueBy: ({ key }) => key.toLowerCase(),
-      defaultValues: [{ key: 'a', value: '1' }, { key: 'A', value: '2' }],
-    })],
+    args: [
+      option('header', parsers.keyValue, {
+        repeatable: true,
+        valueDelimiter: ',',
+        env: 'HEADERS',
+        global: true,
+        uniqueBy: ({ key }) => key.toLowerCase(),
+        defaultValues: [
+          { key: 'a', value: '1' },
+          { key: 'A', value: '2' },
+        ],
+      }),
+    ],
     subcommands: [command('child')],
   });
   const config = { values: { header: ['A=1', 'a=2'] } };
-  true satisfies Expect<Equal<Infer<typeof headers>['header'], readonly { readonly key: string; readonly value: string; }[]>>;
+  true satisfies Expect<
+    Equal<Infer<typeof headers>['header'], readonly { readonly key: string; readonly value: string; }[]>
+  >;
   const failure = {
     error: {
       kind: ErrorKind.InvalidValue,
@@ -75,7 +85,12 @@ test('compares selected keys across resolved values without modifying the parsed
   expect(headers.tryParse(['--header=A=1', 'child', '--header=a=2'])).toMatchObject(failure);
   expect(validateConfig(headers, config).issues).toMatchObject([{ kind: 'invalid-value', argumentName: 'header' }]);
   expect(headers.parse(['--header=A=1,b=2'], { config })).toMatchObject({
-    value: { header: [{ key: 'A', value: '1' }, { key: 'b', value: '2' }] },
+    value: {
+      header: [
+        { key: 'A', value: '1' },
+        { key: 'b', value: '2' },
+      ],
+    },
   });
   const metadata = describeCommand(headers).arguments[0];
   expect(metadata?.unique).toBe(true);
@@ -85,12 +100,20 @@ test('compares selected keys across resolved values without modifying the parsed
 test('validates uniqueBy declarations and redacts selector failures', () => {
   const uniqueBy = (value: string) => value;
   expect(() => option('x', parsers.string, { uniqueBy } as never)).toThrow('requires a repeatable option');
-  expect(() => option('x', parsers.string, { repeatable: true, uniqueBy: true } as never)).toThrow('must be a function');
-  expect(() => option('x', parsers.string, { repeatable: true, unique: true, uniqueBy } as never)).toThrow('Cannot combine');
+  expect(() => option('x', parsers.string, { repeatable: true, uniqueBy: true } as never)).toThrow(
+    'must be a function',
+  );
+  expect(() => option('x', parsers.string, { repeatable: true, unique: true, uniqueBy } as never)).toThrow(
+    'Cannot combine',
+  );
   expect(() => positional('x', parsers.string, { uniqueBy } as never)).toThrow('cannot configure uniqueBy');
-  for (const selector of [() => ({}), () => {
-    throw new Error('private');
-  }, () => null]) {
+  for (const selector of [
+    () => ({}),
+    () => {
+      throw new Error('private');
+    },
+    () => null,
+  ]) {
     const app = command('tool', {
       args: [option('secret', parsers.string, { repeatable: true, sensitive: true, uniqueBy: selector } as never)],
     });
@@ -115,7 +138,11 @@ test('rejects duplicate parsed values across occurrences and within an occurrenc
   for (const argv of [['--mode', 'F', '-m', 'fast'], ['--mode=fast,F']]) {
     expect(cli.tryParse(argv, { env: {} })).toMatchObject({
       type: 'error',
-      error: { kind: ErrorKind.InvalidValue, argumentName: 'mode', message: 'invalid value for \'--mode\': values must be unique' },
+      error: {
+        kind: ErrorKind.InvalidValue,
+        argumentName: 'mode',
+        message: 'invalid value for \'--mode\': values must be unique',
+      },
     });
   }
 });
@@ -165,8 +192,12 @@ test('checks inherited values together and redacts sensitive diagnostics', () =>
 
 test('validates widened option definitions and leaves uniqueness opt-in', () => {
   expect(() => option('mode', modeParser, { unique: true } as never)).toThrow('unique requires a repeatable option');
-  expect(() => option('mode', modeParser, { repeatable: true, unique: 'yes' } as never)).toThrow('\'unique\' must be a boolean');
-  expect(() => positional('mode', modeParser, { repeatable: true, unique: true } as never)).toThrow('cannot configure unique');
+  expect(() => option('mode', modeParser, { repeatable: true, unique: 'yes' } as never)).toThrow(
+    '\'unique\' must be a boolean',
+  );
+  expect(() => positional('mode', modeParser, { repeatable: true, unique: true } as never)).toThrow(
+    'cannot configure unique',
+  );
   const repeated = command('tool', { args: [option('mode', modeParser, { repeatable: true, unique: false })] });
   expect(repeated.tryParse(['--mode', 'F', '--mode', 'fast'])).toMatchObject({
     type: 'value',

@@ -19,21 +19,15 @@ export interface DynamicCompletionCandidate {
 }
 
 /** A completion supplied as plain text or as a value with a description. */
-export type DynamicCompletionCandidateInput =
-  | string
-  | DynamicCompletionCandidate;
+export type DynamicCompletionCandidateInput = string | DynamicCompletionCandidate;
 
 /** Parsed values and defaults keyed by argument name. */
 export type DynamicCompletionValues = Readonly<Record<string, unknown>>;
 /** Unparsed values keyed by argument name, in the order they were collected. */
-export type DynamicCompletionRawValues = Readonly<
-  Record<string, readonly string[]>
->;
+export type DynamicCompletionRawValues = Readonly<Record<string, readonly string[]>>;
 
 /** Data available to an argument completion provider. */
-export interface DynamicCompletionContext<
-  out Values extends DynamicCompletionValues = DynamicCompletionValues,
-> {
+export interface DynamicCompletionContext<out Values extends DynamicCompletionValues = DynamicCompletionValues> {
   /** All words supplied to the resolver, excluding the executable. */
   readonly argv: readonly string[];
   /** Index of the word being completed. */
@@ -53,22 +47,18 @@ export interface DynamicCompletionContext<
 }
 
 /** Candidates yielded synchronously or asynchronously by a value completer. */
-export type DynamicCompletionIterable =
-  | Iterable<DynamicCompletionCandidateInput>
-  | AsyncIterable<DynamicCompletionCandidateInput>;
+export type DynamicCompletionIterable = Iterable<DynamicCompletionCandidateInput> | AsyncIterable<DynamicCompletionCandidateInput>;
 
 /** A synchronous, asynchronous, or async-iterable value completer. */
-export type DynamicCompletionProvider<
-  in Values extends DynamicCompletionValues = DynamicCompletionValues,
-> = (
+export type DynamicCompletionProvider<in Values extends DynamicCompletionValues = DynamicCompletionValues> = (
   context: DynamicCompletionContext<Values>,
 ) => DynamicCompletionIterable | PromiseLike<DynamicCompletionIterable>;
 
 /** Settings for resolving completions at a given word. */
 export interface DynamicCompletionOptions {
   /**
-   * Index of the word being completed. It can equal argv.length to represent
-   * a new empty word. The default is the final argv word, or zero for [].
+   * Index of the word being completed. It can equal argv.length to represent a new empty word. The default is the final
+   * argv word, or zero for [].
    */
   readonly cursor?: number;
   /** Prioritize dependency repairs and offer spelling corrections. */

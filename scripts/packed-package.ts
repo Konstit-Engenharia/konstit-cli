@@ -36,16 +36,12 @@ export async function createPackedPackage(root: string, temporaryRoot = tmpdir()
 
 async function packAndInstall(root: string, temporaryDirectory: string): Promise<string> {
   const pack = Bun.spawnSync(
-    [
-      process.execPath,
-      'pm',
-      'pack',
-      '--destination',
-      temporaryDirectory,
-      '--ignore-scripts',
-      '--quiet',
-    ],
-    { cwd: root, stdout: 'pipe', stderr: 'pipe' },
+    [process.execPath, 'pm', 'pack', '--destination', temporaryDirectory, '--ignore-scripts', '--quiet'],
+    {
+      cwd: root,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
   );
   assert.equal(
     pack.exitCode,
@@ -72,10 +68,11 @@ async function packAndInstall(root: string, temporaryDirectory: string): Promise
     }\n`,
   );
 
-  const install = Bun.spawnSync(
-    [process.execPath, 'install', '--ignore-scripts'],
-    { cwd: installDirectory, stdout: 'pipe', stderr: 'pipe' },
-  );
+  const install = Bun.spawnSync([process.execPath, 'install', '--ignore-scripts'], {
+    cwd: installDirectory,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
   assert.equal(
     install.exitCode,
     0,
@@ -85,7 +82,11 @@ async function packAndInstall(root: string, temporaryDirectory: string): Promise
   const directory = resolve(installDirectory, 'node_modules/@konstit/cli');
   for (const entry of ['index', 'completion', 'testing']) {
     const declaration = `dist/${entry}.d.ts`;
-    assert.equal(await Bun.file(resolve(directory, declaration)).exists(), true, `The package archive does not contain ${declaration}`);
+    assert.equal(
+      await Bun.file(resolve(directory, declaration)).exists(),
+      true,
+      `The package archive does not contain ${declaration}`,
+    );
   }
 
   return directory;

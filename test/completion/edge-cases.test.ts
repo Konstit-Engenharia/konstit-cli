@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   flag,
@@ -18,6 +19,14 @@ import {
 const bash = Bun.which('bash');
 
 describe('shell script registration and alias visibility', () => {
+  test('registers only declared Fish options when built-ins are disabled', () => {
+    const cli = command('tool', { disableHelpFlag: true, args: [flag('verbose')] });
+    const script = generateCompletion(cli, 'fish');
+    expect(script).toContain('-l \'verbose\'');
+    expect(script).not.toContain('-l \'help\'');
+    expect(script).not.toContain('-s \'h\'');
+  });
+
   test('registers dynamic fish completion for an executable path', () => {
     const script = generateCompletion(command('tool'), 'fish', { dynamic: true, executable: './bin/tool' });
     expect(script).toContain('complete -p \'./bin/tool\'');
@@ -63,11 +72,13 @@ describe('shell script registration and alias visibility', () => {
       return;
     }
     const cli = command('tool', {
-      subcommands: [command('run', {
-        aliases: ['legacy'],
-        visibleAliases: ['execute'],
-        args: [flag('child')],
-      })],
+      subcommands: [
+        command('run', {
+          aliases: ['legacy'],
+          visibleAliases: ['execute'],
+          args: [flag('child')],
+        }),
+      ],
     });
 
     const script = `${generateCompletion(cli, 'bash')}
@@ -86,19 +97,18 @@ printf 'HIDDEN_ALIAS:%s\\n' "\${COMPREPLY[*]}"
       stderr: 'pipe',
     });
     expect(result.exitCode).toBe(0);
-    const rootCandidates = result.stdout.toString().split('\n').find((line) => line.startsWith('ROOT:'));
+    const rootCandidates = result.stdout
+      .toString()
+      .split('\n')
+      .find((line) => line.startsWith('ROOT:'));
     expect(rootCandidates).toBeDefined();
     expect(rootCandidates).not.toContain('legacy');
     expect(result.stdout.toString()).toContain('HIDDEN_ALIAS:--child');
   });
 
   test('rejects an unsupported shell in dynamic mode', () => {
-    expect(() =>
-      generateCompletion(
-        command('tool'),
-        'nu' as 'bash',
-        { dynamic: true },
-      )
-    ).toThrow('Unsupported completion shell');
+    expect(() => generateCompletion(command('tool'), 'nu' as 'bash', { dynamic: true })).toThrow(
+      'Unsupported completion shell',
+    );
   });
 });

@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   generateCompletion,
   resolveDynamicCompletion,
@@ -20,13 +21,16 @@ import {
 } from '../../src/index.js';
 import { invoke } from '../../src/testing.js';
 
-type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends (<T>() => T extends Right ? 1 : 2) ? true : false;
+type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends <T>() => T extends Right ? 1 : 2 ? true : false;
 type Expect<Value extends true> = Value;
 
-const auto = parsers.enum([
-  { value: 'auto', aliases: ['a'], describe: 'Automatic' },
-  { value: 'internal', hide: true },
-], { ignoreCase: true });
+const auto = parsers.enum(
+  [
+    { value: 'auto', aliases: ['a'], describe: 'Automatic' },
+    { value: 'internal', hide: true },
+  ],
+  { ignoreCase: true },
+);
 const workers = parsers.union(auto, parsers.range(1, 128, { integer: true }));
 const queue = parsers.tuple([parsers.string, workers], { separator: ':' });
 const cli = command('jobs', {
@@ -67,19 +71,27 @@ test('tries alternatives in order, stops on success and accepts falsy values', (
   expect(parser.parse('')).toBe('');
   expect(seen).toEqual(['']);
   expect(parsers.union(parsers.boolean, parsers.integer).parse('1')).toBe(true);
-  expect(parsers.union(parsers.custom('missing', () => undefined), parsers.json()).parse('null')).toBeNull();
+  expect(
+    parsers
+      .union(
+        parsers.custom('missing', () => undefined),
+        parsers.json(),
+      )
+      .parse('null'),
+  ).toBeNull();
   expect(workers.parse('A')).toBe('auto');
   expect(workers.parse('internal')).toBe('internal');
   expect(() => workers.parse('129')).toThrow('expected one of: auto, 1..128');
   expect(() =>
-    parsers.union(
-      parsers.custom('bad', () => {
-        throw new Error('private');
-      }),
-      parsers.integer,
-    ).parse('x')
-  )
-    .toThrow(/^expected one of: bad, integer$/);
+    parsers
+      .union(
+        parsers.custom('bad', () => {
+          throw new Error('private');
+        }),
+        parsers.integer,
+      )
+      .parse('x')
+  ).toThrow(/^expected one of: bad, integer$/);
 });
 
 test('validates untyped parser declarations at construction', () => {
@@ -119,17 +131,38 @@ test('snapshots fields, checks exact arity before conversion and freezes tuple o
 
 test('treats each tuple as one value in argv, the environment and configuration', () => {
   expect(cli.parse(['--queue', 'web:4', 'file', '--queue=cron:A'])).toMatchObject({
-    value: { path: 'file', queue: [['web', 4], ['cron', 'auto']] },
+    value: {
+      path: 'file',
+      queue: [
+        ['web', 4],
+        ['cron', 'auto'],
+      ],
+    },
   });
   expect(cli.parse([], { env: { JOBS_QUEUE: 'web:2' } })).toMatchObject({ value: { queue: [['web', 2]] } });
   const config = { values: { queue: ['web:2', 'cron:auto'] } };
   expect(validateConfig(cli, config).valid).toBe(true);
-  expect(cli.parse([], { config, env: {} })).toMatchObject({ value: { queue: [['web', 2], ['cron', 'auto']] } });
-  expect(cli.tryParse(['--queue', 'web:4', '--queue=web:auto'])).toMatchObject({ error: { kind: ErrorKind.InvalidValue } });
+  expect(cli.parse([], { config, env: {} })).toMatchObject({
+    value: {
+      queue: [
+        ['web', 2],
+        ['cron', 'auto'],
+      ],
+    },
+  });
+  expect(cli.tryParse(['--queue', 'web:4', '--queue=web:auto'])).toMatchObject({
+    error: { kind: ErrorKind.InvalidValue },
+  });
 });
 
 test('reports nested tuple locations, arity and repeated occurrences with redaction', async () => {
-  for (const [input, position,] of [['q', 2], ['q:3:4', 3], ['q:bad', 2]] as const) {
+  for (
+    const [input, position,] of [
+      ['q', 2],
+      ['q:3:4', 3],
+      ['q:bad', 2],
+    ] as const
+  ) {
     expect(cli.tryParse(['--queue=x:1', '--queue', input])).toMatchObject({
       error: { kind: ErrorKind.InvalidValue, occurrence: 2, tokenIndex: 2, valuePath: [position] },
     });
@@ -156,7 +189,15 @@ test('reports nested tuple locations, arity and repeated occurrences with redact
 
 test('merges visible union suggestions in order without restricting the config schema to an enum', async () => {
   const combined = parsers.union(workers, parsers.enum(['auto', 'other']));
-  const app = command('tool', { args: [option('mode', combined), option('filtered', parsers.refine(combined, (v) => v !== 'auto'))] });
+  const app = command('tool', {
+    args: [
+      option('mode', combined),
+      option(
+        'filtered',
+        parsers.refine(combined, (v) => v !== 'auto'),
+      ),
+    ],
+  });
   expect(combined.completions).toEqual(['auto', 'other']);
   expect(Object.isFrozen(combined.completions)).toBe(true);
   expect(describeCommand(app).arguments[0]?.parser?.completions).toEqual(['auto', 'other']);

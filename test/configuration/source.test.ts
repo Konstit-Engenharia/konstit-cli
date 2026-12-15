@@ -3,6 +3,9 @@ import {
   expect,
   test,
 } from 'bun:test';
+
+import type { ParseOutcome } from '../../src/result/error';
+
 import {
   colorFlag,
   command,
@@ -13,7 +16,6 @@ import {
   parsers,
   positional,
 } from '../../src';
-import type { ParseOutcome } from '../../src/result/error';
 import { updateValueSource } from '../../src/result/value-source';
 
 (() => {
@@ -36,13 +38,13 @@ describe('caller supplied config and value sources', () => {
     const cli = command('tool', {
       args: [count('verbose'), option('name', parsers.string)],
     });
-    expect(() => cli.tryParse([], { config: { values: { verbose: 'two' } } }))
-      .toThrow('Config value for \'config:verbose\' must be a nonnegative integer');
-    expect(cli.tryParse([], { config: { values: { name: ['one', 'two'] } } }))
-      .toMatchObject({
-        type: 'error',
-        error: { kind: 'too-many-values', argumentName: 'name', commandPath: ['tool'] },
-      });
+    expect(() => cli.tryParse([], { config: { values: { verbose: 'two' } } })).toThrow(
+      'Config value for \'config:verbose\' must be a nonnegative integer',
+    );
+    expect(cli.tryParse([], { config: { values: { name: ['one', 'two'] } } })).toMatchObject({
+      type: 'error',
+      error: { kind: 'too-many-values', argumentName: 'name', commandPath: ['tool'] },
+    });
   });
 
   test('clears overridden repeatable values and their source metadata', () => {
@@ -106,9 +108,11 @@ describe('caller supplied config and value sources', () => {
     const cli = command('tool', {
       args: [option('value', parsers.integer)],
     });
-    const fromCli = unwrapValue(cli.parse(['--value', '42'], {
-      config: { values: { value: 'not-an-integer' } },
-    }));
+    const fromCli = unwrapValue(
+      cli.parse(['--value', '42'], {
+        config: { values: { value: 'not-an-integer' } },
+      }),
+    );
     expect(fromCli.value).toBe(42);
     expect(getValueSource(fromCli, 'value')).toBe('cli');
 
@@ -119,9 +123,11 @@ describe('caller supplied config and value sources', () => {
       const withEnvironment = command('tool', {
         args: [option('value', parsers.integer, { env: environmentName })],
       });
-      const fromEnvironment = unwrapValue(withEnvironment.parse([], {
-        config: { values: { value: 'not-an-integer' } },
-      }));
+      const fromEnvironment = unwrapValue(
+        withEnvironment.parse([], {
+          config: { values: { value: 'not-an-integer' } },
+        }),
+      );
       expect(fromEnvironment.value).toBe(43);
       expect(getValueSource(fromEnvironment, 'value')).toBe('env');
     } finally {
@@ -141,23 +147,29 @@ describe('caller supplied config and value sources', () => {
         option('tag', parsers.string, { repeatable: true }),
         positional('input', parsers.string),
       ],
-      subcommands: [command('child', {
-        args: [option('name', parsers.string, { global: true })],
-      })],
+      subcommands: [
+        command('child', {
+          args: [option('name', parsers.string, { global: true })],
+        }),
+      ],
     });
-    const result = unwrapValue(cli.parse([], {
-      config: {
-        values: { enabled: true, verbose: 2, tag: ['one', 'two'], input: 'file' },
-        subcommands: { child: { values: { name: 'nested' } } },
-      },
-    }));
+    const result = unwrapValue(
+      cli.parse([], {
+        config: {
+          values: { enabled: true, verbose: 2, tag: ['one', 'two'], input: 'file' },
+          subcommands: { child: { values: { name: 'nested' } } },
+        },
+      }),
+    );
     expect(result).toMatchObject({ enabled: true, verbose: 2, tag: ['one', 'two'], input: 'file' });
     expect(getValueSource(result, 'enabled')).toBe('config');
     expect(getValueSource(result, 'tag')).toBe('config');
 
-    const nested = unwrapValue(cli.parse(['child'], {
-      config: { subcommands: { child: { values: { name: 'nested' } } } },
-    }));
+    const nested = unwrapValue(
+      cli.parse(['child'], {
+        config: { subcommands: { child: { values: { name: 'nested' } } } },
+      }),
+    );
     if (nested.subcommand !== undefined) {
       expect(nested.subcommand.args.name).toBe('nested');
       expect(getValueSource(nested.subcommand.args, 'name')).toBe('config');
@@ -174,9 +186,11 @@ describe('caller supplied config and value sources', () => {
       });
       const cli = command('tool', {
         args: [globalValue],
-        subcommands: [command('child', {
-          args: [option('local', parsers.string)],
-        })],
+        subcommands: [
+          command('child', {
+            args: [option('local', parsers.string)],
+          }),
+        ],
       });
       const nested = unwrapValue(cli.parse(['child']));
       if (nested.subcommand !== undefined) {
@@ -198,13 +212,13 @@ describe('caller supplied config and value sources', () => {
     });
     const cli = command('tool', {
       args: [profile],
-      subcommands: [command('child', {
-        args: [option('profile', parsers.string, { long: 'local-profile' })],
-      })],
+      subcommands: [
+        command('child', {
+          args: [option('profile', parsers.string, { long: 'local-profile' })],
+        }),
+      ],
     });
-    expect(() => cli.parse(['child'])).toThrow(
-      'Argument \'profile\' conflicts with inherited global \'profile\'',
-    );
+    expect(() => cli.parse(['child'])).toThrow('Argument \'profile\' conflicts with inherited global \'profile\'');
   });
 
   test('requires complete occurrences for repeatable positional arity', () => {
@@ -227,9 +241,11 @@ describe('caller supplied config and value sources', () => {
     const profile = option('profile', parsers.string, { global: true, required: true });
     const cli = command('tool', {
       args: [profile],
-      subcommands: [command('child', {
-        args: [option('port', parsers.integer)],
-      })],
+      subcommands: [
+        command('child', {
+          args: [option('port', parsers.integer)],
+        }),
+      ],
     });
     const result = cli.tryParse(['child', '--port', 'invalid']);
     expect(result).toMatchObject({ ok: false, error: { kind: 'invalid-value' } });
@@ -242,17 +258,13 @@ describe('caller supplied config and value sources', () => {
     const profile = option('profile', parsers.string, { global: true, required: true });
     const duplicate = command('tool', {
       args: [profile],
-      subcommands: [command('child', {
-        args: [option('port', parsers.integer)],
-      })],
+      subcommands: [
+        command('child', {
+          args: [option('port', parsers.integer)],
+        }),
+      ],
     });
-    const duplicateResult = duplicate.tryParse([
-      'child',
-      '--port',
-      '1',
-      '--port',
-      '2',
-    ]);
+    const duplicateResult = duplicate.tryParse(['child', '--port', '1', '--port', '2']);
     expect(duplicateResult).toMatchObject({
       ok: false,
       error: { kind: 'argument-conflict' },
@@ -267,13 +279,17 @@ describe('caller supplied config and value sources', () => {
     try {
       const fromEnvironment = command('tool', {
         args: [profile],
-        subcommands: [command('child', {
-          args: [option('pair', parsers.string, {
-            numArgs: 2,
-            valueDelimiter: ',',
-            env: environmentName,
-          })],
-        })],
+        subcommands: [
+          command('child', {
+            args: [
+              option('pair', parsers.string, {
+                numArgs: 2,
+                valueDelimiter: ',',
+                env: environmentName,
+              }),
+            ],
+          }),
+        ],
       }).tryParse(['child']);
       expect(fromEnvironment).toMatchObject({
         ok: false,
@@ -295,12 +311,14 @@ describe('caller supplied config and value sources', () => {
     const profile = option('profile', parsers.string, { global: true, required: true });
     const cli = command('tool', {
       args: [profile],
-      subcommands: [command('child', {
-        args: [
-          positional('input', parsers.string, { valueDelimiter: ',' }),
-          option('port', parsers.integer, { short: 'p' }),
-        ],
-      })],
+      subcommands: [
+        command('child', {
+          args: [
+            positional('input', parsers.string, { valueDelimiter: ',' }),
+            option('port', parsers.integer, { short: 'p' }),
+          ],
+        }),
+      ],
     });
     const tooMany = cli.tryParse(['child', 'one,two']);
     expect(tooMany).toMatchObject({
@@ -338,12 +356,16 @@ describe('caller supplied config and value sources', () => {
     const profile = option('profile', parsers.string, { global: true, required: true });
     const longCli = command('tool', {
       args: [profile],
-      subcommands: [command('child', {
-        args: [option('mode', parsers.string, {
-          defaultMissing: 'auto',
-          requireEquals: false,
-        })],
-      })],
+      subcommands: [
+        command('child', {
+          args: [
+            option('mode', parsers.string, {
+              defaultMissing: 'auto',
+              requireEquals: false,
+            }),
+          ],
+        }),
+      ],
     });
     expect(unwrapValue(longCli.parse(['child', '--mode', '--profile', 'root']))).toMatchObject({
       profile: 'root',
@@ -352,11 +374,15 @@ describe('caller supplied config and value sources', () => {
 
     const longStrictCli = command('tool', {
       args: [profile],
-      subcommands: [command('child', {
-        args: [option('mode', parsers.string, {
-          defaultMissing: 'auto',
-        })],
-      })],
+      subcommands: [
+        command('child', {
+          args: [
+            option('mode', parsers.string, {
+              defaultMissing: 'auto',
+            }),
+          ],
+        }),
+      ],
     });
     expect(unwrapValue(longStrictCli.parse(['child', '--mode', '--profile', 'root']))).toMatchObject({
       profile: 'root',
@@ -365,13 +391,17 @@ describe('caller supplied config and value sources', () => {
 
     const shortCli = command('tool', {
       args: [profile],
-      subcommands: [command('child', {
-        args: [option('mode', parsers.string, {
-          short: 'm',
-          defaultMissing: 'auto',
-          requireEquals: false,
-        })],
-      })],
+      subcommands: [
+        command('child', {
+          args: [
+            option('mode', parsers.string, {
+              short: 'm',
+              defaultMissing: 'auto',
+              requireEquals: false,
+            }),
+          ],
+        }),
+      ],
     });
     expect(unwrapValue(shortCli.parse(['child', '-m', '--profile', 'root']))).toMatchObject({
       profile: 'root',
@@ -380,12 +410,16 @@ describe('caller supplied config and value sources', () => {
 
     const shortStrictCli = command('tool', {
       args: [profile],
-      subcommands: [command('child', {
-        args: [option('mode', parsers.string, {
-          short: 'm',
-          defaultMissing: 'auto',
-        })],
-      })],
+      subcommands: [
+        command('child', {
+          args: [
+            option('mode', parsers.string, {
+              short: 'm',
+              defaultMissing: 'auto',
+            }),
+          ],
+        }),
+      ],
     });
     expect(unwrapValue(shortStrictCli.parse(['child', '-m', '--profile', 'root']))).toMatchObject({
       profile: 'root',
@@ -395,20 +429,14 @@ describe('caller supplied config and value sources', () => {
 
   test('validates repeatable ranged arity for CLI and environment values', () => {
     const cli = command('tool', {
-      args: [option('chunk', parsers.string, {
-        repeatable: true,
-        numArgs: { min: 2, max: 3 },
-      })],
+      args: [
+        option('chunk', parsers.string, {
+          repeatable: true,
+          numArgs: { min: 2, max: 3 },
+        }),
+      ],
     });
-    expect(cli.tryParse([
-      '--chunk',
-      'one',
-      'two',
-      'three',
-      '--chunk',
-      'four',
-      'five',
-    ])).toMatchObject({
+    expect(cli.tryParse(['--chunk', 'one', 'two', 'three', '--chunk', 'four', 'five'])).toMatchObject({
       ok: true,
       type: 'value',
       value: { chunk: ['one', 'two', 'three', 'four', 'five'] },
@@ -423,12 +451,14 @@ describe('caller supplied config and value sources', () => {
     Bun.env[environmentName] = 'one,two';
     try {
       const fromEnvironment = command('tool', {
-        args: [option('chunk', parsers.string, {
-          repeatable: true,
-          numArgs: { min: 2, max: 3 },
-          valueDelimiter: ',',
-          env: environmentName,
-        })],
+        args: [
+          option('chunk', parsers.string, {
+            repeatable: true,
+            numArgs: { min: 2, max: 3 },
+            valueDelimiter: ',',
+            env: environmentName,
+          }),
+        ],
       });
       expect(fromEnvironment.parse([])).toMatchObject({
         type: 'value',
@@ -454,9 +484,11 @@ describe('caller supplied config and value sources', () => {
       args: [profile],
       subcommands: [command('child')],
     });
-    const result = unwrapValue(cli.parse(['--profile', 'cli', 'child'], {
-      config: { subcommands: { child: { values: { profile: 'config' } } } },
-    }));
+    const result = unwrapValue(
+      cli.parse(['--profile', 'cli', 'child'], {
+        config: { subcommands: { child: { values: { profile: 'config' } } } },
+      }),
+    );
     expect(result.profile).toBe('cli');
     expect(getValueSource(result, 'profile')).toBe('cli');
   });
@@ -467,12 +499,14 @@ describe('caller supplied config and value sources', () => {
       args: [profile],
       subcommands: [command('child')],
     });
-    const result = unwrapValue(cli.parse(['child'], {
-      config: {
-        values: { profile: 'root' },
-        subcommands: { child: { values: { profile: 'child' } } },
-      },
-    }));
+    const result = unwrapValue(
+      cli.parse(['child'], {
+        config: {
+          values: { profile: 'root' },
+          subcommands: { child: { values: { profile: 'child' } } },
+        },
+      }),
+    );
     expect(result.profile).toBe('child');
     expect(getValueSource(result, 'profile')).toBe('config');
   });
@@ -503,23 +537,24 @@ describe('caller supplied config and value sources', () => {
     const cli = command('tool', {
       args: [option('tag', parsers.string, { repeatable: true })],
     });
-    const result = unwrapValue(cli.parse(['--tag', 'cli'], {
-      config: { values: { tag: ['config'] } },
-    }));
+    const result = unwrapValue(
+      cli.parse(['--tag', 'cli'], {
+        config: { values: { tag: ['config'] } },
+      }),
+    );
     expect(result.tag).toEqual(['cli']);
   });
 
   test('CLI overrides keep config from restoring the overridden target', () => {
     const cli = command('tool', {
-      args: [
-        flag('offline'),
-        option('port', parsers.integer),
-      ],
+      args: [flag('offline'), option('port', parsers.integer)],
       overrides: [['offline', 'port']],
     });
-    const result = unwrapValue(cli.parse(['--offline'], {
-      config: { values: { port: 'not-an-integer' } },
-    }));
+    const result = unwrapValue(
+      cli.parse(['--offline'], {
+        config: { values: { port: 'not-an-integer' } },
+      }),
+    );
     expect(result).toEqual({ offline: true, port: undefined });
     expect(getValueSource(result, 'port')).toBeUndefined();
   });
@@ -531,11 +566,13 @@ describe('caller supplied config and value sources', () => {
       overrides: [['offline', 'profile']],
       subcommands: [command('child')],
     });
-    const result = unwrapValue(cli.parse(['--offline', 'child'], {
-      config: {
-        subcommands: { child: { values: { profile: 'not-an-integer' } } },
-      },
-    }));
+    const result = unwrapValue(
+      cli.parse(['--offline', 'child'], {
+        config: {
+          subcommands: { child: { values: { profile: 'not-an-integer' } } },
+        },
+      }),
+    );
     expect(result).toEqual({
       offline: true,
       profile: undefined,
@@ -548,15 +585,21 @@ describe('caller supplied config and value sources', () => {
   });
 
   test.each([
-    { overrides: [['a', 'b'], ['b', 'c']] as const },
-    { overrides: [['b', 'c'], ['a', 'b']] as const },
+    {
+      overrides: [
+        ['a', 'b'],
+        ['b', 'c'],
+      ] as const,
+    },
+    {
+      overrides: [
+        ['b', 'c'],
+        ['a', 'b'],
+      ] as const,
+    },
   ])('override chains clear original CLI targets in either declaration order: %j', ({ overrides }) => {
     const cli = command('tool', {
-      args: [
-        flag('a'),
-        flag('b'),
-        option('c', parsers.string, { default: 'default' }),
-      ],
+      args: [flag('a'), flag('b'), option('c', parsers.string, { default: 'default' })],
       overrides,
     });
     const result = unwrapValue(cli.parse(['--a', '--b', '--c', 'cli']));
@@ -611,31 +654,41 @@ describe('caller supplied config and value sources', () => {
     const cli = command('tool', {
       args: [option('pair', parsers.string, { repeatable: true, numArgs: 2 })],
     });
-    const accepted = unwrapValue(cli.parse([], {
-      config: { values: { pair: ['a', 'b', 'c', 'd'] } },
-    }));
+    const accepted = unwrapValue(
+      cli.parse([], {
+        config: { values: { pair: ['a', 'b', 'c', 'd'] } },
+      }),
+    );
     expect(accepted.pair).toEqual(['a', 'b', 'c', 'd']);
     expect(getValueSource(accepted, 'pair')).toBe('config');
-    expect(cli.tryParse([], {
-      config: { values: { pair: ['a', 'b', 'c'] } },
-    })).toMatchObject({ ok: false });
+    expect(
+      cli.tryParse([], {
+        config: { values: { pair: ['a', 'b', 'c'] } },
+      }),
+    ).toMatchObject({ ok: false });
   });
 
   test('config repeatable ranged arity requires a valid partition', () => {
     const cli = command('tool', {
-      args: [option('chunk', parsers.string, {
-        repeatable: true,
-        numArgs: { min: 4, max: 5 },
-      })],
+      args: [
+        option('chunk', parsers.string, {
+          repeatable: true,
+          numArgs: { min: 4, max: 5 },
+        }),
+      ],
     });
-    const accepted = unwrapValue(cli.parse([], {
-      config: { values: { chunk: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] } },
-    }));
+    const accepted = unwrapValue(
+      cli.parse([], {
+        config: { values: { chunk: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] } },
+      }),
+    );
     expect(accepted.chunk).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
     expect(getValueSource(accepted, 'chunk')).toBe('config');
-    expect(cli.tryParse([], {
-      config: { values: { chunk: ['a', 'b', 'c', 'd', 'e', 'f'] } },
-    })).toMatchObject({ ok: false });
+    expect(
+      cli.tryParse([], {
+        config: { values: { chunk: ['a', 'b', 'c', 'd', 'e', 'f'] } },
+      }),
+    ).toMatchObject({ ok: false });
   });
 
   test('rejects unknown and invalid config values', () => {
@@ -648,15 +701,9 @@ describe('caller supplied config and value sources', () => {
     expect(() => cli.parse([], { config: { subcommands: { missing: {} } } })).toThrow(
       'unknown config subcommand \'missing\'',
     );
-    expect(() => cli.parse([], { config: { values: { unknown: 'x' } } })).toThrow(
-      'unknown config argument \'unknown\'',
-    );
-    expect(() => cli.parse([], { config: { values: { value: 1 } } })).toThrow(
-      'must be a string or string array',
-    );
-    expect(() => cli.parse([], { config: { values: { enabled: 'true' } } })).toThrow(
-      'must be a boolean',
-    );
+    expect(() => cli.parse([], { config: { values: { unknown: 'x' } } })).toThrow('unknown config argument \'unknown\'');
+    expect(() => cli.parse([], { config: { values: { value: 1 } } })).toThrow('must be a string or string array');
+    expect(() => cli.parse([], { config: { values: { enabled: 'true' } } })).toThrow('must be a boolean');
     expect(() => cli.parse([], { config: { values: { verbose: -1 } } })).toThrow(
       'numbers must be nonnegative safe integers',
     );

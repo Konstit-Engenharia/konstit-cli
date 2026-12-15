@@ -3,10 +3,14 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import type {
   Infer,
   ParseOptions,
 } from '../../src';
+import type { CommandDefinition } from '../../src/command/schema';
+import type { ParseOutcome } from '../../src/result/error';
+
 import {
   colorFlag,
   command,
@@ -23,15 +27,8 @@ import {
   applyConditionalDefaults,
   type RelationState,
 } from '../../src/command/parsing/relations';
-import type { CommandDefinition } from '../../src/command/schema';
-import type { ParseOutcome } from '../../src/result/error';
 
-type Equal<Left, Right> = (
-  <Value>() => Value extends Left ? 1 : 2
-) extends (
-  <Value>() => Value extends Right ? 1 : 2
-) ? true
-  : false;
+type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends <Value>() => Value extends Right ? 1 : 2 ? true : false;
 type Expect<Value extends true> = Value;
 
 const repeatedDefaults = option('tags', parsers.string, {
@@ -45,28 +42,21 @@ const fixedDefaults = option('pair', parsers.string, {
 const typedDefaults = command('typed-defaults', {
   args: [repeatedDefaults, fixedDefaults],
 });
-export type _RepeatedDefaultsAreCollections = Expect<
-  Equal<Infer<typeof typedDefaults>['tags'], readonly string[]>
->;
-export type _FixedDefaultsAreTuples = Expect<
-  Equal<Infer<typeof typedDefaults>['pair'], readonly [string, string]>
->;
+export type _RepeatedDefaultsAreCollections = Expect<Equal<Infer<typeof typedDefaults>['tags'], readonly string[]>>;
+export type _FixedDefaultsAreTuples = Expect<Equal<Infer<typeof typedDefaults>['pair'], readonly [string, string]>>;
 
 const conditionalTyped = command('conditional-typed', {
-  args: [
-    option('mode', parsers.enum(['safe', 'fast'])),
-    option('tags', parsers.string, { repeatable: true }),
+  args: [option('mode', parsers.enum(['safe', 'fast'])), option('tags', parsers.string, { repeatable: true })],
+  defaultIf: [
+    {
+      source: 'mode',
+      equals: 'safe',
+      target: 'tags',
+      value: ['safe'],
+    },
   ],
-  defaultIf: [{
-    source: 'mode',
-    equals: 'safe',
-    target: 'tags',
-    value: ['safe'],
-  }],
 });
-export type _ConditionalDefaultTargetIsTyped = Expect<
-  Equal<Infer<typeof conditionalTyped>['tags'], readonly string[]>
->;
+export type _ConditionalDefaultTargetIsTyped = Expect<Equal<Infer<typeof conditionalTyped>['tags'], readonly string[]>>;
 
 export function _checkDefaultValueTypes() {
   // @ts-expect-error defaultValues requires a collection argument
@@ -179,16 +169,15 @@ describe('argument collection defaults', () => {
     ).toThrow('defaultValues requires a collection argument');
 
     const conditional = command('conditional-array', {
-      args: [
-        option('mode', parsers.string),
-        option('value', arrayParser),
+      args: [option('mode', parsers.string), option('value', arrayParser)],
+      defaultIf: [
+        {
+          source: 'mode',
+          equals: 'safe',
+          target: 'value',
+          value: ['safe'],
+        },
       ],
-      defaultIf: [{
-        source: 'mode',
-        equals: 'safe',
-        target: 'value',
-        value: ['safe'],
-      }],
     });
     expect(parse(conditional, ['--mode', 'safe'])).toEqual({
       mode: 'safe',
@@ -290,10 +279,7 @@ describe('conditional defaults', () => {
   test('copies collection rule values when the command is built', () => {
     const values = ['derived'];
     const cli = command('copy-rule-values', {
-      args: [
-        option('mode', parsers.string),
-        option('tags', parsers.string, { repeatable: true }),
-      ],
+      args: [option('mode', parsers.string), option('tags', parsers.string, { repeatable: true })],
       defaultIf: [{ source: 'mode', target: 'tags', value: values }],
     });
     values.push('mutated');
@@ -336,11 +322,7 @@ describe('conditional defaults', () => {
 
   test('resolves conditional-default chains and preserves explicit targets', () => {
     const cli = command('chain', {
-      args: [
-        option('mode', parsers.string),
-        option('middle', parsers.string),
-        option('output', parsers.string),
-      ],
+      args: [option('mode', parsers.string), option('middle', parsers.string), option('output', parsers.string)],
       defaultIf: [
         { source: 'middle', equals: 'derived', target: 'output', value: 'final' },
         { source: 'mode', equals: 'safe', target: 'middle', value: 'derived' },
@@ -394,27 +376,25 @@ describe('conditional defaults', () => {
           default: 'ordinary',
         }),
       ],
-      defaultIf: [{
-        source: 'mode',
-        equals: 'safe',
-        target: 'output',
-        value: 'conditional',
-      }],
+      defaultIf: [
+        {
+          source: 'mode',
+          equals: 'safe',
+          target: 'output',
+          value: 'conditional',
+        },
+      ],
     });
     try {
       Bun.env[environmentName] = 'safe';
-      expect(parse(cli, [], { config: { values: { mode: 'config' } } }).output)
-        .toBe('ordinary');
+      expect(parse(cli, [], { config: { values: { mode: 'config' } } }).output).toBe('ordinary');
 
       Bun.env['KONSTIT_CONDITIONAL_OUTPUT'] = 'environment-output';
-      expect(parse(cli, [], { config: { values: { mode: 'safe' } } }).output)
-        .toBe('environment-output');
+      expect(parse(cli, [], { config: { values: { mode: 'safe' } } }).output).toBe('environment-output');
       delete Bun.env['KONSTIT_CONDITIONAL_OUTPUT'];
 
-      expect(parse(cli, ['--mode', 'safe', '--output', 'cli']).output)
-        .toBe('cli');
-      expect(parse(cli, [], { config: { values: { mode: 'safe', output: 'config' } } }).output)
-        .toBe('config');
+      expect(parse(cli, ['--mode', 'safe', '--output', 'cli']).output).toBe('cli');
+      expect(parse(cli, [], { config: { values: { mode: 'safe', output: 'config' } } }).output).toBe('config');
     } finally {
       delete Bun.env['KONSTIT_CONDITIONAL_OUTPUT'];
       if (previous === undefined) {
@@ -427,10 +407,7 @@ describe('conditional defaults', () => {
 
   test('keeps conditional defaults separate from required presence', () => {
     const cli = command('required', {
-      args: [
-        flag('enabled'),
-        option('output', parsers.string, { required: true }),
-      ],
+      args: [flag('enabled'), option('output', parsers.string, { required: true })],
       defaultIf: [{ source: 'enabled', target: 'output', value: 'derived' }],
     });
     expect(cli.tryParse(['--enabled'])).toMatchObject({
@@ -441,11 +418,7 @@ describe('conditional defaults', () => {
 
   test('syncs conditional color defaults into run error output', async () => {
     const cli = command('conditional-color', {
-      args: [
-        option('mode', parsers.string),
-        colorFlag('color'),
-        option('output', parsers.string, { required: true }),
-      ],
+      args: [option('mode', parsers.string), colorFlag('color'), option('output', parsers.string, { required: true })],
       defaultIf: [
         { source: 'mode', equals: 'always', target: 'color', value: true },
         { source: 'mode', equals: 'never', target: 'color', value: false },
@@ -495,10 +468,7 @@ describe('conditional defaults', () => {
 
   test('supports global arguments in a root conditional relation', () => {
     const cli = command('root', {
-      args: [
-        option('mode', parsers.string, { global: true }),
-        option('output', parsers.string, { global: true }),
-      ],
+      args: [option('mode', parsers.string, { global: true }), option('output', parsers.string, { global: true })],
       defaultIf: [{ source: 'mode', target: 'output', value: 'derived' }],
       subcommands: [command('child', { args: [flag('run')] })],
     });
@@ -531,10 +501,7 @@ describe('conditional defaults', () => {
     ).toThrow('cannot target its source');
     expect(() =>
       command('cycle', {
-        args: [
-          option('first', parsers.string),
-          option('second', parsers.string),
-        ],
+        args: [option('first', parsers.string), option('second', parsers.string)],
         defaultIf: [
           { source: 'first', equals: 'one', target: 'second', value: 'two' },
           { source: 'second', equals: 'two', target: 'first', value: 'one' },
@@ -688,19 +655,26 @@ describe('conditional defaults', () => {
         { source: 'second', target: 'first', value: 'one', hasEquals: true, equals: 'two' },
       ],
     } as unknown as CommandDefinition;
-    expect(() => applyConditionalDefaults(definition, { values: { first: 'one', second: undefined }, argumentStates: new Map() }, {}))
-      .toThrow('dependency cycle');
+    expect(() =>
+      applyConditionalDefaults(
+        definition,
+        { values: { first: 'one', second: undefined }, argumentStates: new Map() },
+        {},
+      )
+    ).toThrow('dependency cycle');
 
     const color = colorFlag('color');
     const source = option('source', parsers.string);
     const colorDefinition = {
       arguments: [getArgumentDefinition(source), getArgumentDefinition(color)],
-      defaultIf: [{
-        source: 'source',
-        target: 'color',
-        value: true,
-        hasEquals: false,
-      }],
+      defaultIf: [
+        {
+          source: 'source',
+          target: 'color',
+          value: true,
+          hasEquals: false,
+        },
+      ],
     } as unknown as CommandDefinition;
     const state: RelationState = {
       values: { source: 'value', color: true },

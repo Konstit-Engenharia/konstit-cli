@@ -1,6 +1,7 @@
 import type { ArgumentDefinition } from '../../argument/types.js';
-import { argumentLongNames } from '../parsing/recognition.js';
 import type { CommandDefinition } from '../schema.js';
+
+import { argumentLongNames } from '../parsing/recognition.js';
 
 export function validateCommandName(name: unknown): void {
   if (typeof name !== 'string') {
@@ -17,10 +18,7 @@ export function validateCommandAlias(definition: CommandDefinition, alias: strin
   }
 }
 
-export function validateArgument(
-  commandDefinition: CommandDefinition,
-  argument: ArgumentDefinition,
-): void {
+export function validateArgument(commandDefinition: CommandDefinition, argument: ArgumentDefinition): void {
   const all = commandDefinition.arguments;
   if (all.some(({ name }) => name === argument.name)) {
     throw new TypeError(`Duplicate argument: ${argument.name}`);
@@ -37,13 +35,8 @@ export function validateArgument(
       throw new TypeError(`Positional '${argument.name}' must accept at least one value`);
     }
     const previous = positionals.at(-1);
-    if (
-      previous !== undefined
-      && (previous.repeatable || previous.trailingVarArg || previous.maxValues === null)
-    ) {
-      throw new TypeError(
-        `No positional can follow repeatable or unbounded '${previous.name}'`,
-      );
+    if (previous !== undefined && (previous.repeatable || previous.trailingVarArg || previous.maxValues === null)) {
+      throw new TypeError(`No positional can follow repeatable or unbounded '${previous.name}'`);
     }
     if (
       (argument.presence === 'required' || argument.presence === 'without-subcommand')
@@ -62,16 +55,12 @@ export function validateArgument(
 
   const reservedLongs = new Set([
     ...(commandDefinition.disableHelpFlag ? [] : ['help']),
-    ...(commandDefinition.version === undefined || commandDefinition.disableVersionFlag
-      ? []
-      : ['version']),
+    ...(commandDefinition.version === undefined || commandDefinition.disableVersionFlag ? [] : ['version']),
     ...(commandDefinition.enableJsonFlag ? ['json'] : []),
   ]);
   const reservedShorts = new Set([
     ...(commandDefinition.disableHelpFlag ? [] : ['h']),
-    ...(commandDefinition.version === undefined || commandDefinition.disableVersionFlag
-      ? []
-      : ['V']),
+    ...(commandDefinition.version === undefined || commandDefinition.disableVersionFlag ? [] : ['V']),
   ]);
   const argumentLongs = argumentLongNames(argument);
   if (new Set(argumentLongs).size !== argumentLongs.length) {
@@ -101,36 +90,23 @@ export function validateBuiltInCollisions(
 ): void {
   const available = [...definition.arguments, ...inheritedGlobals];
   if (
-    !definition.disableHelpFlag && available.some(
-      (argument) =>
-        argument.short === 'h'
-        || argumentLongNames(argument).includes('help'),
-    )
+    !definition.disableHelpFlag
+    && available.some((argument) => argument.short === 'h' || argumentLongNames(argument).includes('help'))
   ) {
     throw new TypeError('Help flags conflict with an existing argument');
   }
   if (
     definition.version !== undefined
     && !definition.disableVersionFlag
-    && available.some(
-      (argument) =>
-        argument.short === 'V'
-        || argumentLongNames(argument).includes('version'),
-    )
+    && available.some((argument) => argument.short === 'V' || argumentLongNames(argument).includes('version'))
   ) {
     throw new TypeError('Version flags conflict with an existing argument');
   }
-  if (
-    definition.enableJsonFlag
-    && available.some((argument) => argumentLongNames(argument).includes('json'))
-  ) {
+  if (definition.enableJsonFlag && available.some((argument) => argumentLongNames(argument).includes('json'))) {
     throw new TypeError('JSON flag conflicts with an existing argument');
   }
 
-  const globals = [
-    ...inheritedGlobals,
-    ...definition.arguments.filter(({ global }) => global),
-  ];
+  const globals = [...inheritedGlobals, ...definition.arguments.filter(({ global }) => global)];
   if (globals.filter(({ color }) => color).length > 1) {
     throw new TypeError('An active command path cannot contain more than one color flag');
   }

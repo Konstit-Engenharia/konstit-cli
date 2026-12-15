@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   CliError,
   command,
@@ -61,10 +62,7 @@ describe('command parsing', () => {
 
   test('clusters flags and counts occurrences', () => {
     const cli = command('app', {
-      args: [
-        flag('quiet', { short: 'q' }),
-        count('verbose', { short: 'v' }),
-      ],
+      args: [flag('quiet', { short: 'q' }), count('verbose', { short: 'v' })],
     });
 
     expect(parse(cli, ['-qvvv'])).toEqual({ quiet: true, verbose: 3 });
@@ -104,9 +102,7 @@ describe('command parsing', () => {
     Bun.env['TYPECLAP_TEST_PORT'] = '1000';
     try {
       const cli = command('serve', {
-        args: [
-          option('port', parsers.integer, { env: 'TYPECLAP_TEST_PORT' }),
-        ],
+        args: [option('port', parsers.integer, { env: 'TYPECLAP_TEST_PORT' })],
       });
       expect(parse(cli, []).port).toBe(1000);
       expect(parse(cli, ['--port', '2000']).port).toBe(2000);
@@ -257,10 +253,12 @@ describe('command parsing', () => {
     });
 
     const optionalRequiredCli = command('optional-required', {
-      args: [option('maybe', parsers.string, {
-        numArgs: { min: 0, max: 1 },
-        required: true,
-      })],
+      args: [
+        option('maybe', parsers.string, {
+          numArgs: { min: 0, max: 1 },
+          required: true,
+        }),
+      ],
     });
     expect(parse(optionalRequiredCli, ['--maybe'])).toEqual({ maybe: undefined });
     expect(optionalRequiredCli.tryParse([])).toMatchObject({
@@ -318,15 +316,7 @@ describe('command parsing', () => {
       ],
     });
 
-    expect(parse(cli, [
-      '--pattern',
-      '--literal',
-      '--offset',
-      '-10',
-      'node',
-      '--inspect',
-      'app.ts',
-    ])).toEqual({
+    expect(parse(cli, ['--pattern', '--literal', '--offset', '-10', 'node', '--inspect', 'app.ts'])).toEqual({
       pattern: '--literal',
       offset: -10,
       command: ['node', '--inspect', 'app.ts'],
@@ -360,11 +350,16 @@ describe('command parsing', () => {
 
   test('captures from the first token when the literal tail is the only positional', () => {
     const cli = command('wrap', {
-      args: [flag('verbose', { short: 'v' }), positional('args', parsers.string, { trailingVarArg: true, literal: true })],
+      args: [
+        flag('verbose', { short: 'v' }),
+        positional('args', parsers.string, { trailingVarArg: true, literal: true }),
+      ],
     });
     expect(parse(cli, ['-v', '--help'])).toEqual({ verbose: false, args: ['-v', '--help'] });
     expect(parse(cli, [])).toEqual({ verbose: false, args: [] });
-    expect(() => positional('args', parsers.string, { literal: true } as never)).toThrow('literal requires a trailing positional');
+    expect(() => positional('args', parsers.string, { literal: true } as never)).toThrow(
+      'literal requires a trailing positional',
+    );
     expect(() => positional('args', parsers.string, { trailingVarArg: true, literal: 'yes' } as never)).toThrow(
       'option \'literal\' must be a boolean',
     );
@@ -372,13 +367,15 @@ describe('command parsing', () => {
 
   test('joins literal CLI tokens once and applies regular splitting to fallbacks', () => {
     const cli = command('wrap', {
-      args: [positional('args', parsers.string, {
-        trailingVarArg: true,
-        literal: true,
-        joinWith: '',
-        valueDelimiter: ',',
-        env: 'TEST_JOINED_ARGS',
-      })],
+      args: [
+        positional('args', parsers.string, {
+          trailingVarArg: true,
+          literal: true,
+          joinWith: '',
+          valueDelimiter: ',',
+          env: 'TEST_JOINED_ARGS',
+        }),
+      ],
     });
     const result = cli.parse(['--', 'one,', '--help'], { env: {} });
     expect(result).toMatchObject({ type: 'value', value: { args: ['--one,--help'] } });
@@ -386,7 +383,10 @@ describe('command parsing', () => {
       expect(Object.isFrozen(result.value.args)).toBe(true);
     }
     expect(cli.parse([], { env: {} })).toMatchObject({ type: 'value', value: { args: [] } });
-    expect(cli.parse([], { env: { TEST_JOINED_ARGS: 'one,two' } })).toMatchObject({ type: 'value', value: { args: ['one', 'two'] } });
+    expect(cli.parse([], { env: { TEST_JOINED_ARGS: 'one,two' } })).toMatchObject({
+      type: 'value',
+      value: { args: ['one', 'two'] },
+    });
     expect(cli.parse([], { env: {}, config: { values: { args: ['one', 'two'] } } })).toMatchObject({
       type: 'value',
       value: { args: ['one', 'two'] },
@@ -401,14 +401,16 @@ describe('command parsing', () => {
 
   test('limits a scalar joined positional to one fallback value', () => {
     const cli = command('wrap', {
-      args: [positional('path', parsers.path({ kind: 'file' }), {
-        trailingVarArg: true,
-        literal: true,
-        joinWith: ' ',
-        output: 'scalar',
-        env: 'TEST_SCALAR_PATH',
-        valueDelimiter: ',',
-      })],
+      args: [
+        positional('path', parsers.path({ kind: 'file' }), {
+          trailingVarArg: true,
+          literal: true,
+          joinWith: ' ',
+          output: 'scalar',
+          env: 'TEST_SCALAR_PATH',
+          valueDelimiter: ',',
+        }),
+      ],
     });
     expect(cli.parse([], { env: {} })).toMatchObject({ type: 'value', value: { path: undefined } });
     expect(cli.parse([], { env: { TEST_SCALAR_PATH: 'My Documents/a.txt' } })).toMatchObject({
@@ -424,13 +426,21 @@ describe('command parsing', () => {
 
     const config = { values: { path: ['one.txt', 'two.txt'] } };
     for (const options of [{ env: {}, config }, { env: { TEST_SCALAR_PATH: 'one.txt,two.txt' } }]) {
-      expect(cli.tryParse([], options)).toMatchObject({ type: 'error', error: { kind: ErrorKind.TooManyValues, argumentName: 'path' } });
+      expect(cli.tryParse([], options)).toMatchObject({
+        type: 'error',
+        error: { kind: ErrorKind.TooManyValues, argumentName: 'path' },
+      });
     }
-    expect(cli.parse(['My', 'Documents/a,b.txt'], { env: { TEST_SCALAR_PATH: 'one.txt,two.txt' }, config })).toMatchObject({
+    expect(
+      cli.parse(['My', 'Documents/a,b.txt'], { env: { TEST_SCALAR_PATH: 'one.txt,two.txt' }, config }),
+    ).toMatchObject({
       type: 'value',
       value: { path: 'My Documents/a,b.txt' },
     });
-    expect(validateConfig(cli, config)).toMatchObject({ valid: false, issues: [{ kind: 'too-many-values', argumentName: 'path' }] });
+    expect(validateConfig(cli, config)).toMatchObject({
+      valid: false,
+      issues: [{ kind: 'too-many-values', argumentName: 'path' }],
+    });
     expect(generateConfigSchema(cli).properties.values.properties['path']).toMatchObject({
       anyOf: [{ type: 'string' }, { type: 'array', minItems: 0, maxItems: 1 }],
     });
@@ -439,15 +449,20 @@ describe('command parsing', () => {
   test('uses scalar defaults for joined positionals', () => {
     const options = { trailingVarArg: true, literal: true, joinWith: ' ', output: 'scalar' } as const;
     const cli = command('wrap', {
-      args: [flag('cache'), positional('program'), positional('path', parsers.string, { ...options, default: 'fallback.txt' })],
+      args: [
+        flag('cache'),
+        positional('program'),
+        positional('path', parsers.string, { ...options, default: 'fallback.txt' }),
+      ],
       defaultIf: [{ source: 'cache', target: 'path', value: 'cached.txt' }],
     });
     expect(parse(cli, []).path).toBe('fallback.txt');
     expect(parse(cli, ['--cache']).path).toBe('cached.txt');
     expect(parse(cli, ['--cache', 'read', 'input', 'file.txt']).path).toBe('input file.txt');
 
-    expect(() => positional('path', parsers.string, { trailingVarArg: true, literal: true, output: 'scalar' } as never))
-      .toThrow('Scalar output requires joinWith');
+    expect(() => positional('path', parsers.string, { trailingVarArg: true, literal: true, output: 'scalar' } as never)).toThrow(
+      'Scalar output requires joinWith',
+    );
     expect(() => positional('path', parsers.string, { ...options, output: 'many' } as never)).toThrow(
       'option \'output\' must be \'scalar\'',
     );
@@ -541,10 +556,7 @@ describe('subcommands', () => {
 
   test('accepts global arguments before and after nested subcommands', () => {
     const cli = command('tool', {
-      args: [
-        count('verbose', { short: 'v', global: true }),
-        option('profile', parsers.string, { global: true }),
-      ],
+      args: [count('verbose', { short: 'v', global: true }), option('profile', parsers.string, { global: true })],
       subcommands: [
         command('serve', {
           subcommands: [
@@ -556,20 +568,19 @@ describe('subcommands', () => {
       ],
     });
 
-    expect(parse(cli, ['--profile', 'dev', 'serve', 'http', '-vv', '--port', '8080']))
-      .toEqual({
-        verbose: 2,
-        profile: 'dev',
-        subcommand: {
-          name: 'serve',
-          args: {
-            subcommand: {
-              name: 'http',
-              args: { port: 8080 },
-            },
+    expect(parse(cli, ['--profile', 'dev', 'serve', 'http', '-vv', '--port', '8080'])).toEqual({
+      verbose: 2,
+      profile: 'dev',
+      subcommand: {
+        name: 'serve',
+        args: {
+          subcommand: {
+            name: 'http',
+            args: { port: 8080 },
           },
         },
-      });
+      },
+    });
 
     const help = cli.tryParse(['serve', 'http', '--help']);
     expect(help).toMatchObject({ ok: true, type: 'display', kind: DisplayKind.Help });
@@ -583,9 +594,7 @@ describe('subcommands', () => {
 describe('validation and errors', () => {
   test('reports missing and invalid values as structured errors', () => {
     const cli = command('serve', {
-      args: [
-        option('port', parsers.range(1, 65_535), { required: true }),
-      ],
+      args: [option('port', parsers.range(1, 65_535), { required: true })],
     });
 
     const missing = cli.tryParse([]);
@@ -650,20 +659,13 @@ describe('validation and errors', () => {
     const cli = command('safe', {
       args: [option('count', parsers.integer, { required: true })],
     });
-    const result = cli.tryParse([
-      '--count',
-      '\u001b[31mBAD\nINJECTED\u202e',
-    ]);
+    const result = cli.tryParse(['--count', '\u001b[31mBAD\nINJECTED\u202e']);
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error.message).toContain(
-        '\\u{1b}[31mBAD\\nINJECTED\\u{202e}',
-      );
+      expect(result.error.message).toContain('\\u{1b}[31mBAD\\nINJECTED\\u{202e}');
       expect(result.error.message).not.toMatch(/[\p{Cc}\p{Cf}]/u);
-      expect(result.error.output.split('\n')[0]).toBe(
-        `error: ${result.error.message}`,
-      );
+      expect(result.error.output.split('\n')[0]).toBe(`error: ${result.error.message}`);
     }
   });
 
@@ -678,19 +680,16 @@ describe('validation and errors', () => {
 
   test('enforces requirements, conflicts, and groups', () => {
     const cli = command('release', {
-      args: [
-        flag('major'),
-        flag('minor'),
-        flag('dry-run'),
-        option('token'),
-      ],
+      args: [flag('major'), flag('minor'), flag('dry-run'), option('token')],
       conflicts: [['major', 'minor']],
       requires: [['token', 'dry-run']],
-      groups: [{
-        name: 'level',
-        members: ['major', 'minor'],
-        required: true,
-      }],
+      groups: [
+        {
+          name: 'level',
+          members: ['major', 'minor'],
+          required: true,
+        },
+      ],
     });
 
     expect(cli.tryParse([])).toMatchObject({
@@ -713,21 +712,15 @@ describe('validation and errors', () => {
       command('app', {
         args: [flag('one', { short: 'x' }), flag('two', { short: 'x' })],
       })
-    )
-      .toThrow('Duplicate short option');
+    ).toThrow('Duplicate short option');
     expect(() =>
       command('app', {
-        args: [
-          positional('rest', parsers.string, { repeatable: true }),
-          positional('last'),
-        ],
+        args: [positional('rest', parsers.string, { repeatable: true }), positional('last')],
       })
-    )
-      .toThrow('No positional can follow repeatable');
+    ).toThrow('No positional can follow repeatable');
     const args = [positional('tail', parsers.string, { trailingVarArg: true }), positional('last')];
     expect(() => command('app', { args })).toThrow('No positional can follow repeatable or unbounded \'tail\'');
-    expect(() => command('app', { args: [flag('one', { aliases: ['one'] })] }))
-      .toThrow('duplicate long options');
+    expect(() => command('app', { args: [flag('one', { aliases: ['one'] })] })).toThrow('duplicate long options');
   });
 
   test('supports conditional requirements, required-unless, and overrides', () => {
@@ -798,7 +791,10 @@ describe('validation and errors', () => {
     });
     expect(parse(cli, ['--input', 'a', '--input', 'b']).input).toEqual(['a', 'b']);
     expect(parse(cli, ['--mode', 'any', '--input', 'a']).input).toEqual(['a']);
-    expect(cli.tryParse([], { env: { EXPORT_INPUTS: 'a,b' } })).toMatchObject({ ok: true, value: { input: ['a', 'b'] } });
+    expect(cli.tryParse([], { env: { EXPORT_INPUTS: 'a,b' } })).toMatchObject({
+      ok: true,
+      value: { input: ['a', 'b'] },
+    });
     expect(cli.tryParse([], { env: {}, config: { values: { input: ['a'] } } })).toMatchObject({
       ok: false,
       error: { kind: ErrorKind.TooFewValues },
@@ -846,7 +842,10 @@ describe('validation and errors', () => {
 
     expect(parse(cli, ['--empty', '--input']).input).toEqual([]);
     expect(cli.tryParse(['--empty'])).toMatchObject({ ok: false, error: { kind: ErrorKind.MissingDependency } });
-    expect(cli.tryParse(['--empty', '--input', 'a'])).toMatchObject({ ok: false, error: { kind: ErrorKind.TooManyValues } });
+    expect(cli.tryParse(['--empty', '--input', 'a'])).toMatchObject({
+      ok: false,
+      error: { kind: ErrorKind.TooManyValues },
+    });
   });
 });
 
@@ -1019,10 +1018,7 @@ describe('command handlers', () => {
   test('passes parsed arguments to a synchronous handler', async () => {
     let received: { readonly port: number; readonly open: boolean; } | undefined;
     const cli = command('serve', {
-      args: [
-        option('port', parsers.integer, { required: true }),
-        flag('open'),
-      ],
+      args: [option('port', parsers.integer, { required: true }), flag('open')],
       handler: ({ port, open }) => {
         received = { port, open };
       },
@@ -1114,9 +1110,7 @@ describe('command handlers', () => {
       handler: () => {},
     });
     // oxlint-disable-next-line typescript/await-thenable -- Bun async matchers must be awaited.
-    await expect(missing.run(['status'])).rejects.toThrow(
-      'No handler is configured for command \'tool status\'',
-    );
+    await expect(missing.run(['status'])).rejects.toThrow('No handler is configured for command \'tool status\'');
   });
 
   test('does not invoke handlers for help and validates exit codes', async () => {
@@ -1128,8 +1122,7 @@ describe('command handlers', () => {
       },
     });
 
-    expect(await cli.run({ argv: ['--help'], stdout: (text) => output.push(text) }))
-      .toBe(0);
+    expect(await cli.run({ argv: ['--help'], stdout: (text) => output.push(text) })).toBe(0);
     expect(calls).toBe(0);
     expect(output[0]).toContain('Usage: demo');
 

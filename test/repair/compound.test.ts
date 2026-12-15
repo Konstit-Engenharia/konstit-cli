@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   flag,
@@ -27,7 +28,9 @@ test('repairs only failed components across repeats, option attachments and valu
       ['fast', 'safe'].map((choice) => [...start, prefix + '2=>fast;03,4=>f,' + choice + ',safe;5=>f']),
     );
     expect(repairs[0]?.cost).toBe(1);
-    expect(repairs[0]?.edits).toEqual([{ type: 'set', index: start.length, token: prefix + '2=>fast;03,4=>f,fast,safe;5=>f' }]);
+    expect(repairs[0]?.edits).toEqual([
+      { type: 'set', index: start.length, token: prefix + '2=>fast;03,4=>f,fast,safe;5=>f' },
+    ]);
     expect(argv.at(-1)).toContain('bad');
   }
   const columns = command('pick', {
@@ -53,7 +56,10 @@ test('fills nested object fields in one token and keeps aliases, defaults and li
   const argv = ['--app=server=H=><PORT>::port=>bad,mod=safe', '--dry'];
   const [template,] = cli.repairTemplates(argv);
   expect(template?.argv).toEqual(['--app=server=H=><PORT>::port=><PORT>,mode=safe,name=<NAME>', '--dry']);
-  expect(template?.inputs.map((slot) => [slot.index, slot.valuePath])).toEqual([[0, ['server', 'port']], [0, ['name']]]);
+  expect(template?.inputs.map((slot) => [slot.index, slot.valuePath])).toEqual([
+    [0, ['server', 'port']],
+    [0, ['name']],
+  ]);
   expect(template?.input.parse('8080')).toBe(8080);
   expect(() => template?.input.parse('invalid')).toThrow();
   expect(() => template?.inputs[1]?.parse('a,mode=fast')).toThrow();
@@ -76,7 +82,12 @@ test('fills nested object fields in one token and keeps aliases, defaults and li
 test('prompts by tuple field and retries invalid answers without disturbing the other slots', async () => {
   const calls: unknown[] = [];
   const cli = command('task', {
-    args: [option('job', parsers.tuple([parsers.string, parsers.integer, parsers.integer, parsers.literal('run')], { separator: ':' }))],
+    args: [
+      option(
+        'job',
+        parsers.tuple([parsers.string, parsers.integer, parsers.integer, parsers.literal('run')], { separator: ':' }),
+      ),
+    ],
     handler: ({ job }) => {
       calls.push(job);
     },
@@ -99,7 +110,10 @@ test('prompts by tuple field and retries invalid answers without disturbing the 
   expect(calls).toEqual([['web', 2, 3, 'run']]);
   expect(prompts).toEqual([undefined, [2], [2], [3], [3]]);
   const json = await invoke(cli, argv, { repair: 'suggest', diagnostics: 'json' });
-  expect(JSON.parse(json.stderr).repairTemplates[0].inputs[0]).toMatchObject({ valuePath: [2], offset: '--job=web:'.length });
+  expect(JSON.parse(json.stderr).repairTemplates[0].inputs[0]).toMatchObject({
+    valuePath: [2],
+    offset: '--job=web:'.length,
+  });
 });
 
 test('repairs record keys and values, pair separators, unions, empty list items and required compounds', () => {
@@ -157,7 +171,9 @@ test('retries only the duplicate record key after validating the assembled answe
 });
 
 test('leaves literal trailing inputs untouched', () => {
-  const cli = command('forward', { args: [positional('args', parsers.list(mode), { trailingVarArg: true, literal: true })] });
+  const cli = command('forward', {
+    args: [positional('args', parsers.list(mode), { trailingVarArg: true, literal: true })],
+  });
   expect(cli.repair(['f,bad'])).toEqual([]);
   expect(cli.repairTemplates(['f,bad'])).toEqual([]);
 });
@@ -170,8 +186,14 @@ test('respects wrappers and bounds, and never drops ambiguous input or exposes s
       option('steps', parsers.list(parsers.integer)),
       option('pair', parsers.pair(parsers.list(parsers.integer, { maxItems: 1 }), mode)),
       option('password', transform, { sensitive: true }),
-      option('mapped', parsers.map(transform, (p) => p.value, { completions: ['1=>safe'] })),
-      option('restricted', parsers.refine(parsers.list(mode), (v) => !v.includes('fast'), 'unsafe')),
+      option(
+        'mapped',
+        parsers.map(transform, (p) => p.value, { completions: ['1=>safe'] }),
+      ),
+      option(
+        'restricted',
+        parsers.refine(parsers.list(mode), (v) => !v.includes('fast'), 'unsafe'),
+      ),
     ],
   });
   for (const argv of [
@@ -186,7 +208,9 @@ test('respects wrappers and bounds, and never drops ambiguous input or exposes s
     expect(cli.repair(argv)).toEqual([]);
     expect(cli.repairTemplates(argv)).toEqual([]);
   }
-  expect((await invoke(cli, ['--password=secret=>bad'], { repair: 'suggest', diagnostics: 'json' })).stderr).not.toContain('secret');
+  expect(
+    (await invoke(cli, ['--password=secret=>bad'], { repair: 'suggest', diagnostics: 'json' })).stderr,
+  ).not.toContain('secret');
   expect(cli.repair(['--mapped=broken'])[0]?.argv).toEqual(['--mapped=1=>safe']);
   expect(cli.repair(['--restricted=bad']).map((r) => r.argv)).toEqual([['--restricted=safe']]);
 });
@@ -196,9 +220,11 @@ test('dynamic typo repair preserves the active component prefix without parsing 
     args: [
       option(
         'steps',
-        parsers.list(parsers.map(mode, () => {
-          throw Error('unfinished');
-        })),
+        parsers.list(
+          parsers.map(mode, () => {
+            throw Error('unfinished');
+          }),
+        ),
         { valueDelimiter: ';', repeatable: true },
       ),
       positional('pair', parsers.pair(parsers.string, mode)),

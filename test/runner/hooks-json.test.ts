@@ -3,6 +3,7 @@ import {
   test,
 } from 'bun:test';
 import assert from 'node:assert/strict';
+
 import {
   command,
   CommandFailure,
@@ -59,9 +60,11 @@ test('reserves the JSON flag and keeps it unavailable unless enabled', () => {
   expect(() =>
     command('tool', {
       args: [option('json', parsers.string, { global: true })],
-      subcommands: [command('child', {
-        enableJsonFlag: true,
-      })],
+      subcommands: [
+        command('child', {
+          enableJsonFlag: true,
+        }),
+      ],
     })
   ).toThrow('JSON flag conflicts');
 });
@@ -106,28 +109,24 @@ test('runs nested setup hooks in order and cleanup hooks in reverse order', asyn
     cleanup: () => {
       events.push('root cleanup');
     },
-    subcommands: [command('work', {
-      setup: ({ get }) => {
-        events.push(`child setup ${get(resource).name}`);
-      },
-      cleanup: () => {
-        events.push('child cleanup');
-      },
-      handler: (_args, { get }) => {
-        events.push(`handler ${get(resource).name}`);
-        throw new CommandFailure('failed', 9);
-      },
-    })],
+    subcommands: [
+      command('work', {
+        setup: ({ get }) => {
+          events.push(`child setup ${get(resource).name}`);
+        },
+        cleanup: () => {
+          events.push('child cleanup');
+        },
+        handler: (_args, { get }) => {
+          events.push(`handler ${get(resource).name}`);
+          throw new CommandFailure('failed', 9);
+        },
+      }),
+    ],
   });
 
   expect(await invoke(cli, ['work'])).toMatchObject({ exitCode: 9, stderr: 'failed\n' });
-  expect(events).toEqual([
-    'root setup',
-    'child setup shared',
-    'handler shared',
-    'child cleanup',
-    'root cleanup',
-  ]);
+  expect(events).toEqual(['root setup', 'child setup shared', 'handler shared', 'child cleanup', 'root cleanup']);
 });
 
 test('runs cleanup-only hooks and reports missing hook values', async () => {
@@ -187,17 +186,19 @@ test('cleans up completed ancestor setup when a descendant setup fails', async (
     cleanup: () => {
       events.push('root cleanup');
     },
-    subcommands: [command('work', {
-      setup: () => {
-        throw new CommandFailure('setup failed', 8);
-      },
-      cleanup: () => {
-        events.push('child cleanup');
-      },
-      handler: () => {
-        events.push('handler');
-      },
-    })],
+    subcommands: [
+      command('work', {
+        setup: () => {
+          throw new CommandFailure('setup failed', 8);
+        },
+        cleanup: () => {
+          events.push('child cleanup');
+        },
+        handler: () => {
+          events.push('handler');
+        },
+      }),
+    ],
   });
   expect(await invoke(cli, ['work'])).toMatchObject({ exitCode: 8, stderr: 'setup failed\n' });
   expect(events).toEqual(['root setup', 'root cleanup']);

@@ -11,27 +11,18 @@ export interface CompletionValue {
  * @param {ValueParser<unknown> | undefined} parser - Parser for individual values.
  * @returns {readonly CompletionValue[]} Visible choices for completion.
  */
-export function parserCompletionCandidates(
-  parser: ValueParser<unknown> | undefined,
-): readonly CompletionValue[] {
+export function parserCompletionCandidates(parser: ValueParser<unknown> | undefined): readonly CompletionValue[] {
   const choices = parser?.choices ?? [];
-  const normalize = (value: string): string =>
-    parser?.ignoreCase === true
-      ? value.toLowerCase()
-      : value;
+  const normalize = (value: string): string => (parser?.ignoreCase === true ? value.toLowerCase() : value);
   const hiddenSpellings = new Set(
     choices
       .filter(({ hide }) => hide === true)
       .flatMap(({ value, aliases }) => [value, ...(aliases ?? [])])
       .map(normalize),
   );
-  const aliases = new Set(
-    choices.flatMap(({ aliases: choiceAliases }) => choiceAliases ?? []).map(normalize),
-  );
+  const aliases = new Set(choices.flatMap(({ aliases: choiceAliases }) => choiceAliases ?? []).map(normalize));
   const descriptions = new Map(
-    choices
-      .filter(({ hide }) => hide !== true)
-      .map(({ value, describe }) => [value, describe] as const),
+    choices.filter(({ hide }) => hide !== true).map(({ value, describe }) => [value, describe] as const),
   );
   const values = new Map<string, CompletionValue>();
   for (const value of parser?.completions ?? []) {

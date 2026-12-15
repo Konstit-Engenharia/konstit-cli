@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   flag,
@@ -26,7 +27,12 @@ test('ranks before limiting results, handles swaps and keeps declaration order w
   expect(cli.repair([]).map((r) => r.argv[0])).toEqual(formats.slice(0, 5).map((v) => '--format=' + v));
   const input = command('open', { args: [positional('name', parsers.enum(['abxy', 'abcd', 'a😀bc', 'a😁bc']))] });
   expect(input.repair(['abdc'])[0]?.argv).toEqual(['abcd']);
-  expect(input.repair(['a😃bc']).slice(0, 2).map((r) => r.argv[0])).toEqual(['a😀bc', 'a😁bc']);
+  expect(
+    input
+      .repair(['a😃bc'])
+      .slice(0, 2)
+      .map((r) => r.argv[0]),
+  ).toEqual(['a😀bc', 'a😁bc']);
 });
 
 test('ranks canonical names within scope, including ambiguous subcommands, while preserving inline values', async () => {
@@ -83,17 +89,27 @@ test('ranks combined component choices across the full product and through subse
   const parser = parsers.tuple([parsers.enum(['safer', 'safe']), env], { separator: ':' });
   const cli = command('build', { args: [option('profile', parser)] });
   const argv = ['--profile=saf:prdouction'];
-  const expected = ['safe:production', 'safer:production', 'safe:protection', 'safer:protection'].map((s) => '--profile=' + s);
+  const expected = ['safe:production', 'safer:production', 'safe:protection', 'safer:protection'].map(
+    (s) => '--profile=' + s,
+  );
   expect(cli.repair(argv).map((r) => r.argv[0])).toEqual(expected);
-  const withInput = command('build', { args: [option('profile', parser), option('output', parsers.string, { required: true })] });
+  const withInput = command('build', {
+    args: [option('profile', parser), option('output', parsers.string, { required: true })],
+  });
   expect(withInput.repairTemplates(argv).map((t) => t.fill('out')[0])).toEqual(expected);
-  const compound = command('build', { args: [option('server', parsers.object({ name: parsers.string, env, port: parsers.integer }))] });
+  const compound = command('build', {
+    args: [option('server', parsers.object({ name: parsers.string, env, port: parsers.integer }))],
+  });
   const templates = compound.repairTemplates(['--server=name=web,env=prdouction']);
   expect(templates[0]?.fill('9000')).toEqual(['--server=name=web,env=production,port=9000']);
 });
 
 test('ranks completion typos by active fragment and keeps conflicts out of the results', async () => {
-  const env = parsers.enum(['protection', { value: 'production', describe: 'Live' }, { value: 'prdouction2', hide: true }]);
+  const env = parsers.enum([
+    'protection',
+    { value: 'production', describe: 'Live' },
+    { value: 'prdouction2', hide: true },
+  ]);
   const cli = command('tool', {
     args: [option('env', env), option('envs', parsers.list(env)), flag('former'), flag('format'), flag('only')],
     conflicts: [['only', 'format']],
@@ -103,10 +119,9 @@ test('ranks completion typos by active fragment and keeps conflicts out of the r
     { value: '--env=production', description: 'Live' },
     { value: '--env=protection' },
   ]);
-  expect((await resolveDynamicCompletion(cli, ['--envs=production,prdouction'], opts)).candidates.map((c) => c.value)).toEqual([
-    '--envs=production,production',
-    '--envs=production,protection',
-  ]);
+  expect(
+    (await resolveDynamicCompletion(cli, ['--envs=production,prdouction'], opts)).candidates.map((c) => c.value),
+  ).toEqual(['--envs=production,production', '--envs=production,protection']);
   const result = await resolveDynamicCompletion(cli, ['--only', '--formt'], opts);
   expect(result.candidates.map((c) => c.value)).toEqual(['--former']);
   expect(result.conflicts).toEqual([{ value: '--format', reason: 'Conflicts with --only' }]);

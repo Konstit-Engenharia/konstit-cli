@@ -1,3 +1,13 @@
+import type { CommandDefinition } from '../../command/schema.js';
+import type {
+  CommandConfig,
+  ConfigValue,
+} from '../../configuration/shape.js';
+import type {
+  ScanState,
+  ValueTarget,
+} from './types.js';
+
 import {
   ArgumentAction,
   collectsArgumentValues,
@@ -35,17 +45,8 @@ import {
   ArgvCursor,
   wordScope,
 } from '../../command/parsing/transitions.js';
-import type { CommandDefinition } from '../../command/schema.js';
-import type {
-  CommandConfig,
-  ConfigValue,
-} from '../../configuration/shape.js';
 import { prepareConfigValue } from '../../configuration/value.js';
 import { completionDefault } from '../default-subcommand.js';
-import type {
-  ScanState,
-  ValueTarget,
-} from './types.js';
 
 export function createScanState(
   root: CommandDefinition,
@@ -75,20 +76,11 @@ export function createScanState(
 }
 
 export function finalizeRelations(state: ScanState): void {
-  finalizeScope(
-    state.active.command,
-    state,
-    state,
-    state.active.config,
-    state.active.inheritedGlobals,
-  );
+  finalizeScope(state.active.command, state, state, state.active.config, state.active.inheritedGlobals);
   for (const [definition, scope,] of [...state.scopes].reverse()) {
     // Globals can be supplied after a child is selected. Resolve the parent's
     // rules using those final values and its saved, unshadowed local values.
-    const globals = [
-      ...scope.inheritedGlobals,
-      ...definition.arguments.filter(({ global }) => global),
-    ];
+    const globals = [...scope.inheritedGlobals, ...definition.arguments.filter(({ global }) => global)];
     for (const argument of globals) {
       if (isVisibleArgument(state, argument)) {
         copyArgument(state, scope, argument.name);
@@ -124,7 +116,10 @@ function finalizeScope(
     if (argument.env === undefined) {
       continue;
     }
-    if (decideArgumentSource(target, argument, { kind: 'env', overridden: overriddenTargets.has(argument.name) }) !== 'apply') {
+    if (
+      decideArgumentSource(target, argument, { kind: 'env', overridden: overriddenTargets.has(argument.name) })
+      !== 'apply'
+    ) {
       continue;
     }
     const raw = readEnv(state.env, argument.env);
@@ -190,8 +185,7 @@ function applyConfigValues(
   }
   for (const [name, value,] of Object.entries(config.values)) {
     const localArgument = definition.arguments.find(({ name: argumentName }) => argumentName === name);
-    const argument = localArgument
-      ?? inheritedGlobals.find(({ name: argumentName }) => argumentName === name);
+    const argument = localArgument ?? inheritedGlobals.find(({ name: argumentName }) => argumentName === name);
     if (argument === undefined) {
       continue;
     }
@@ -203,9 +197,7 @@ function applyConfigValues(
     if (action !== 'apply') {
       continue;
     }
-    const visible = localArgument === undefined
-      ? isVisibleArgument(state, argument)
-      : state.owners.get(name) === definition;
+    const visible = localArgument === undefined ? isVisibleArgument(state, argument) : state.owners.get(name) === definition;
     applyConfigValue(argument, value, target, state, visible);
   }
 }
@@ -238,22 +230,13 @@ function copyArgument(from: ArgumentValues, to: ArgumentValues, name: string): v
   copyArgumentState(from, to, name);
 }
 
-function initializeArguments(
-  argumentsToInitialize: readonly ArgumentDefinition[],
-  state: ScanState,
-): void {
+function initializeArguments(argumentsToInitialize: readonly ArgumentDefinition[], state: ScanState): void {
   for (const argument of argumentsToInitialize) {
     delete state.rawValues[argument.name];
     if (argument.color) {
       const disabled = readEnv(state.env, 'NO_COLOR') !== undefined;
-      state.values[argument.name] = !disabled
-        && process.stdout.isTTY === true
-        && readEnv(state.env, 'TERM') !== 'dumb';
-      transitionArgumentState(
-        state,
-        argument.name,
-        disabled ? environmentPolicy : defaultArgument,
-      );
+      state.values[argument.name] = !disabled && process.stdout.isTTY === true && readEnv(state.env, 'TERM') !== 'dumb';
+      transitionArgumentState(state, argument.name, disabled ? environmentPolicy : defaultArgument);
     } else {
       restoreArgumentDefault(state, argument);
     }
@@ -312,7 +295,10 @@ export function implicitValueTarget(state: ScanState, word: string): ValueTarget
 }
 
 export function resolvePendingWordBoundary(state: ScanState, currentWord: string): void {
-  const pending = state.cursor.finishOption(currentWord, (word) => resolveSubcommand(state.active.command, word) !== undefined);
+  const pending = state.cursor.finishOption(
+    currentWord,
+    (word) => resolveSubcommand(state.active.command, word) !== undefined,
+  );
   if (pending?.consumed === 0) {
     storeDefaultMissing(pending.argument, state);
   }
@@ -322,14 +308,9 @@ export function activeArguments(state: ScanState): readonly ArgumentDefinition[]
   return state.active.args;
 }
 
-function activeNamedArgument(
-  state: ScanState,
-  long: string,
-): ArgumentDefinition | undefined {
+function activeNamedArgument(state: ScanState, long: string): ArgumentDefinition | undefined {
   return activeArguments(state).find(
-    (argument) =>
-      argument.kind !== 'positional'
-      && argumentLongNames(argument).includes(long),
+    (argument) => argument.kind !== 'positional' && argumentLongNames(argument).includes(long),
   );
 }
 
@@ -378,10 +359,7 @@ function startOption(state: ScanState, argument: ArgumentDefinition, inline: str
   }
 }
 
-function storeDefaultMissing(
-  argument: ArgumentDefinition,
-  state: ScanState,
-): void {
+function storeDefaultMissing(argument: ArgumentDefinition, state: ScanState): void {
   if (!argument.hasDefaultMissingValue && argument.minValues > 0) {
     return;
   }
@@ -421,11 +399,7 @@ function parseCompletionValues(argument: ArgumentDefinition, rawValues: readonly
   return parsed;
 }
 
-function beginArgumentInput(
-  argument: ArgumentDefinition,
-  state: ScanState,
-  occurrenceStart: boolean,
-): void {
+function beginArgumentInput(argument: ArgumentDefinition, state: ScanState, occurrenceStart: boolean): void {
   if (!hasCommandLineInput(state, argument.name) || (occurrenceStart && shouldOverrideSelf(argument, state))) {
     transitionArgumentState(state, argument.name, { kind: 'unparsed', input: 'cli' });
     state.rawValues[argument.name] = [];
@@ -451,20 +425,13 @@ function storeCompletedValues(
   recordSuppliedArgument(state, argument.name, input, { valueCount: previousCount + parsed.length });
 }
 
-function shouldOverrideSelf(
-  argument: ArgumentDefinition,
-  state: ScanState,
-): boolean {
-  return argument.kind === 'option'
-    && !argument.repeatable
-    && state.owners.get(argument.name)?.argsOverrideSelf === true;
+function shouldOverrideSelf(argument: ArgumentDefinition, state: ScanState): boolean {
+  return (
+    argument.kind === 'option' && !argument.repeatable && state.owners.get(argument.name)?.argsOverrideSelf === true
+  );
 }
 
-function storeSwitch(
-  argument: ArgumentDefinition,
-  state: ScanState,
-  explicitValue?: boolean,
-): void {
+function storeSwitch(argument: ArgumentDefinition, state: ScanState, explicitValue?: boolean): void {
   const firstCliValue = !hasCommandLineInput(state, argument.name);
   const colorDisabled = argument.color && readEnv(state.env, 'NO_COLOR') !== undefined;
   if (argument.kind === 'flag') {
@@ -472,21 +439,14 @@ function storeSwitch(
     state.values[argument.name] = colorDisabled ? false : value;
   } else {
     const current = state.values[argument.name];
-    state.values[argument.name] = !firstCliValue && typeof current === 'number'
-      ? current + 1
-      : 1;
+    state.values[argument.name] = !firstCliValue && typeof current === 'number' ? current + 1 : 1;
   }
   recordSuppliedArgument(state, argument.name, 'cli', { source: colorDisabled ? 'env' : 'cli' });
 }
 
-function resolveSubcommand(
-  definition: CommandDefinition,
-  token: string,
-): CommandDefinition | undefined {
+function resolveSubcommand(definition: CommandDefinition, token: string): CommandDefinition | undefined {
   const match = matchSubcommand(definition, token);
-  return match.kind === 'exact' || match.kind === 'unique'
-    ? match.command
-    : undefined;
+  return match.kind === 'exact' || match.kind === 'unique' ? match.command : undefined;
 }
 
 function enterSubcommand(state: ScanState, child: CommandDefinition): void {
@@ -498,7 +458,11 @@ function enterSubcommand(state: ScanState, child: CommandDefinition): void {
     inheritedGlobals: parent.inheritedGlobals,
   });
   state.active = {
-    ...wordScope(child, [...parent.inheritedGlobals, ...parent.command.arguments.filter(({ global }) => global)], completionDefault(child)),
+    ...wordScope(
+      child,
+      [...parent.inheritedGlobals, ...parent.command.arguments.filter(({ global }) => global)],
+      completionDefault(child),
+    ),
     commandPath: [...parent.commandPath, child.name],
     config: parent.config?.subcommands?.[child.name],
   };
@@ -512,17 +476,16 @@ export function currentPositional(state: ScanState): ArgumentDefinition | undefi
   return state.cursor.positional(state.active);
 }
 
-export function findValueTarget(
-  state: ScanState,
-  currentWord: string,
-): ValueTarget | undefined {
+export function findValueTarget(state: ScanState, currentWord: string): ValueTarget | undefined {
   const argvState = state.cursor.state;
   if (argvState.kind === 'option-values') {
     return valueTarget(argvState.argument, currentWord, '');
   }
   const positional = currentPositional(state);
   if (
-    argvState.kind === 'literal' || positional?.literal === true || acceptsOptionLookingPositional(state.active, positional, currentWord)
+    argvState.kind === 'literal'
+    || positional?.literal === true
+    || acceptsOptionLookingPositional(state.active, positional, currentWord)
   ) {
     return positional === undefined ? undefined : valueTarget(positional, currentWord, '');
   }
@@ -532,11 +495,7 @@ export function findValueTarget(
     if (equalsIndex >= 0) {
       const argument = activeNamedArgument(state, currentWord.slice(2, equalsIndex));
       if (argument?.kind === 'option') {
-        return valueTarget(
-          argument,
-          currentWord.slice(equalsIndex + 1),
-          currentWord.slice(0, equalsIndex + 1),
-        );
+        return valueTarget(argument, currentWord.slice(equalsIndex + 1), currentWord.slice(0, equalsIndex + 1));
       }
     }
     return undefined;
@@ -554,11 +513,7 @@ export function findValueTarget(
   return undefined;
 }
 
-export function valueTarget(
-  argument: ArgumentDefinition,
-  current: string,
-  outputPrefix: string,
-): ValueTarget {
+export function valueTarget(argument: ArgumentDefinition, current: string, outputPrefix: string): ValueTarget {
   if (argument.valueDelimiter === undefined || argument.joinWith !== undefined) {
     return { argument, current, outputPrefix };
   }

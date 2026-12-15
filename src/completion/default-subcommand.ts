@@ -1,6 +1,7 @@
 import type { ArgumentDefinition } from '../argument/types.js';
-import { argumentLongNames } from '../command/parsing/recognition.js';
 import type { CommandDefinition } from '../command/schema.js';
+
+import { argumentLongNames } from '../command/parsing/recognition.js';
 
 export function completionDefault(command: CommandDefinition): CommandDefinition | undefined {
   return command.defaultSubcommand === undefined
@@ -45,7 +46,10 @@ export function defaultOptions(
     return [];
   }
 
-  const seen = new Set([...activeArguments.flatMap(argumentOptions), ...builtinOptions(command).map(({ value }) => value)]);
+  const seen = new Set([
+    ...activeArguments.flatMap(argumentOptions),
+    ...builtinOptions(command).map(({ value }) => value),
+  ]);
   const options: NamedCompletion[] = [];
   while (child !== undefined) {
     const firstPositional: ArgumentDefinition | undefined = child.arguments.find(({ kind }) => kind === 'positional');

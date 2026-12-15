@@ -134,11 +134,13 @@ export type CommandExampleInput<Params extends object = Readonly<Record<string, 
     }
   );
 
-export type CommandExampleDefinition = CommandExample | {
-  readonly command?: never;
-  readonly args: string;
-  readonly description: string;
-};
+export type CommandExampleDefinition =
+  | CommandExample
+  | {
+    readonly command?: never;
+    readonly args: string;
+    readonly description: string;
+  };
 
 /** The normalized command configuration available to completion providers. */
 export interface CommandDefinition {

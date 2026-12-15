@@ -1,5 +1,6 @@
 import type { ArgumentDefinition } from '../../argument/index.js';
 import type { ValueSource } from '../../result/value-source.js';
+
 import {
   readEnv,
   type Environment,
@@ -92,7 +93,11 @@ export function transitionArgumentState(
  * @param {Fallback} fallback - Lower-priority value source.
  * @returns {FallbackAction} Action to take for the fallback.
  */
-export function decideArgumentSource(state: ArgumentValues, argument: ArgumentDefinition, fallback: Fallback): FallbackAction {
+export function decideArgumentSource(
+  state: ArgumentValues,
+  argument: ArgumentDefinition,
+  fallback: Fallback,
+): FallbackAction {
   if (fallback.kind !== 'prompt' && fallback.overridden) {
     return 'overridden';
   }
@@ -116,22 +121,14 @@ export function decideArgumentSource(state: ArgumentValues, argument: ArgumentDe
   return argument.env !== undefined && readEnv(fallback.env, argument.env) !== undefined ? 'keep-env' : 'apply';
 }
 
-export function markArgumentConfigFile(
-  state: ArgumentValues,
-  name: string,
-  configFile: string,
-): void {
+export function markArgumentConfigFile(state: ArgumentValues, name: string, configFile: string): void {
   const current = suppliedArgument(state, name);
   if (current !== undefined) {
     state.argumentStates.set(name, { ...current, configFile });
   }
 }
 
-export function copyArgumentState(
-  from: ArgumentValues,
-  to: ArgumentValues,
-  name: string,
-): void {
+export function copyArgumentState(from: ArgumentValues, to: ArgumentValues, name: string): void {
   const current = from.argumentStates.get(name);
   if (current === undefined) {
     transitionArgumentState(to, name, { kind: 'clear' });
@@ -165,7 +162,11 @@ export function recordSuppliedArgument(
   state: ArgumentValues,
   name: string,
   input: InputSource,
-  { source = input, valueCount = 0, tokenIndex }: {
+  {
+    source = input,
+    valueCount = 0,
+    tokenIndex,
+  }: {
     readonly source?: InputSource;
     readonly valueCount?: number;
     readonly tokenIndex?: number | undefined;

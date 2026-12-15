@@ -1,4 +1,9 @@
 import type { CommandType } from '../command/types.js';
+import type {
+  CommandMetadata,
+  CommandMetadataOptions,
+} from './types.js';
+
 import { describeCommand } from './describe.js';
 import {
   argumentDescription,
@@ -9,10 +14,6 @@ import {
   relationDescriptions,
   usageText,
 } from './documentation.js';
-import type {
-  CommandMetadata,
-  CommandMetadataOptions,
-} from './types.js';
 
 /** Options for Markdown documentation. */
 export interface MarkdownOptions extends CommandMetadataOptions {
@@ -27,22 +28,14 @@ export interface MarkdownOptions extends CommandMetadataOptions {
  * @param {MarkdownOptions} [options] - Markdown rendering settings.
  * @returns {string} Markdown documentation for the command.
  */
-export function renderMarkdown(
-  command: CommandType,
-  options: MarkdownOptions = {},
-): string {
+export function renderMarkdown(command: CommandType, options: MarkdownOptions = {}): string {
   const metadata = describeCommand(command, options);
   const lines = [`# ${markdownInline(options.title ?? metadata.name)}`];
   appendMarkdownCommand(metadata, lines, 2, true);
   return `${lines.join('\n').replace(/\n{3,}/g, '\n\n')}\n`;
 }
 
-function appendMarkdownCommand(
-  command: CommandMetadata,
-  lines: string[],
-  headingLevel: number,
-  root: boolean,
-): void {
+function appendMarkdownCommand(command: CommandMetadata, lines: string[], headingLevel: number, root: boolean): void {
   if (command.about !== undefined) {
     lines.push('', markdownText(command.about));
   }
@@ -52,16 +45,23 @@ function appendMarkdownCommand(
   if (command.author !== undefined || command.version !== undefined) {
     lines.push(
       '',
-      markdownText([
-        ...(command.author === undefined ? [] : [`Author: ${command.author}`]),
-        ...(command.version === undefined ? [] : [`Version: ${command.version}`]),
-      ].join(' · ')),
+      markdownText(
+        [
+          ...(command.author === undefined ? [] : [`Author: ${command.author}`]),
+          ...(command.version === undefined ? [] : [`Version: ${command.version}`]),
+        ].join(' · '),
+      ),
     );
   }
   if (command.beforeHelp !== undefined) {
     lines.push('', markdownText(command.beforeHelp));
   }
-  lines.push('', markdownHeading(headingLevel, 'Usage'), '', markdownInline(command.overrideUsage ?? usageText(command)));
+  lines.push(
+    '',
+    markdownHeading(headingLevel, 'Usage'),
+    '',
+    markdownInline(command.overrideUsage ?? usageText(command)),
+  );
   appendMarkdownArguments(command, lines, headingLevel);
   appendMarkdownCommands(command, lines, headingLevel);
   appendMarkdownRelations(command, lines, headingLevel);
@@ -92,11 +92,7 @@ function appendMarkdownCommand(
   }
 }
 
-function appendMarkdownArguments(
-  command: CommandMetadata,
-  lines: string[],
-  headingLevel: number,
-): void {
+function appendMarkdownArguments(command: CommandMetadata, lines: string[], headingLevel: number): void {
   for (const group of metadataArgumentGroups(command)) {
     lines.push('', markdownHeading(headingLevel, markdownText(group.heading)));
     for (const argument of group.arguments) {
@@ -105,11 +101,7 @@ function appendMarkdownArguments(
   }
 }
 
-function appendMarkdownCommands(
-  command: CommandMetadata,
-  lines: string[],
-  headingLevel: number,
-): void {
+function appendMarkdownCommands(command: CommandMetadata, lines: string[], headingLevel: number): void {
   if (command.subcommands.length === 0) {
     return;
   }
@@ -123,11 +115,7 @@ function appendMarkdownCommands(
   }
 }
 
-function appendMarkdownRelations(
-  command: CommandMetadata,
-  lines: string[],
-  headingLevel: number,
-): void {
+function appendMarkdownRelations(command: CommandMetadata, lines: string[], headingLevel: number): void {
   const relationLines = relationDescriptions(command);
   if (relationLines.length === 0) {
     return;

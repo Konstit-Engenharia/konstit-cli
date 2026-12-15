@@ -1,5 +1,6 @@
-import { copyValueSources } from '../result/value-source.js';
 import type { CommandDefinition } from './schema.js';
+
+import { copyValueSources } from '../result/value-source.js';
 
 function camelCaseName(name: string): string {
   return name.replace(/[-_]+([^-_])?/gu, (_separator, first: string | undefined) => first?.toUpperCase() ?? '');
@@ -9,11 +10,15 @@ export function validateHandlerArgumentNames(definition: CommandDefinition): voi
   if (!definition.camelCaseArgs) {
     return;
   }
-  const names = new Set(definition.subcommands.length > 0 || definition.externalSubcommand !== undefined ? ['subcommand'] : []);
+  const names = new Set(
+    definition.subcommands.length > 0 || definition.externalSubcommand !== undefined ? ['subcommand'] : [],
+  );
   for (const argument of definition.arguments) {
     const name = camelCaseName(argument.name);
     if (names.has(name)) {
-      throw new TypeError(`Argument '${argument.name}' maps to duplicate handler key '${name}' with camelCaseArgs enabled`);
+      throw new TypeError(
+        `Argument '${argument.name}' maps to duplicate handler key '${name}' with camelCaseArgs enabled`,
+      );
     }
     names.add(name);
   }

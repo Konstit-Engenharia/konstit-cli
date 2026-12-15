@@ -1,13 +1,11 @@
 import type { CommandDefinition } from './schema.js';
 import type { CommandType } from './types.js';
+
 import { validateBuiltInCollisions } from './validation/definition.js';
 
 const commandDefinitions = new WeakMap<object, CommandDefinition>();
 
-export function setCommandDefinition(
-  command: object,
-  definition: CommandDefinition,
-): void {
+export function setCommandDefinition(command: object, definition: CommandDefinition): void {
   commandDefinitions.set(command, definition);
 }
 
@@ -25,34 +23,23 @@ export function getCommandDefinition(command: CommandType): CommandDefinition {
   return definition;
 }
 
-export function copyCommand(
-  definition: CommandDefinition,
-  patch: Partial<CommandDefinition>,
-): CommandDefinition {
+export function copyCommand(definition: CommandDefinition, patch: Partial<CommandDefinition>): CommandDefinition {
   const merged = { ...definition, ...patch };
   const copied = Object.freeze({
     ...merged,
-    aliases: Object.freeze(
-      merged.aliases.map((alias) => Object.freeze({ ...alias })),
-    ),
+    aliases: Object.freeze(merged.aliases.map((alias) => Object.freeze({ ...alias }))),
     arguments: Object.freeze([...merged.arguments]),
     subcommands: Object.freeze([...merged.subcommands]),
-    requirements: Object.freeze(
-      merged.requirements.map((requirement) => Object.freeze({ ...requirement })),
-    ),
+    requirements: Object.freeze(merged.requirements.map((requirement) => Object.freeze({ ...requirement }))),
     conditionalRequirements: Object.freeze(
       merged.conditionalRequirements.map((requirement) => Object.freeze({ ...requirement })),
     ),
-    requiresValue: Object.freeze(
-      merged.requiresValue.map((requirement) => Object.freeze({ ...requirement })),
-    ),
+    requiresValue: Object.freeze(merged.requiresValue.map((requirement) => Object.freeze({ ...requirement }))),
     conditionalSetRequirements: Object.freeze(
       merged.conditionalSetRequirements.map((requirement) =>
         Object.freeze({
           ...requirement,
-          conditions: Object.freeze(
-            requirement.conditions.map((condition) => Object.freeze({ ...condition })),
-          ),
+          conditions: Object.freeze(requirement.conditions.map((condition) => Object.freeze({ ...condition }))),
         })
       ),
     ),
@@ -72,16 +59,10 @@ export function copyCommand(
         })
       ),
     ),
-    defaultIf: Object.freeze(
-      merged.defaultIf.map((rule) => Object.freeze({ ...rule })),
-    ),
+    defaultIf: Object.freeze(merged.defaultIf.map((rule) => Object.freeze({ ...rule }))),
     exclusiveArguments: Object.freeze([...merged.exclusiveArguments]),
-    overrides: Object.freeze(
-      merged.overrides.map((override) => Object.freeze({ ...override })),
-    ),
-    conflicts: Object.freeze(
-      merged.conflicts.map((conflict) => Object.freeze([...conflict])),
-    ),
+    overrides: Object.freeze(merged.overrides.map((override) => Object.freeze({ ...override }))),
+    conflicts: Object.freeze(merged.conflicts.map((conflict) => Object.freeze([...conflict]))),
     groups: Object.freeze(
       merged.groups.map((group) =>
         Object.freeze({

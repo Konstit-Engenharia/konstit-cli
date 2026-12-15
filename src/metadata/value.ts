@@ -1,9 +1,6 @@
 import type { MetadataValue } from './types.js';
 
-export function toMetadataValue(
-  value: unknown,
-  active = new WeakSet<object>(),
-): MetadataValue | undefined {
+export function toMetadataValue(value: unknown, active = new WeakSet<object>()): MetadataValue | undefined {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') {
     return value;
   }

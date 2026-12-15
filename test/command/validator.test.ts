@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   CliError,
   command,
@@ -58,7 +59,12 @@ test('validates resolved defaults and overrides and reports a structured parse f
   expect(invocation.stderr).toContain('End must be at least start.');
 
   const parsed = cli.parse(['--short', '--confirmed', '--end', '4']);
-  expect(seen).toEqual([[10, 4], [10, 4], [10, 4], [3, 4]]);
+  expect(seen).toEqual([
+    [10, 4],
+    [10, 4],
+    [10, 4],
+    [3, 4],
+  ]);
   expect(await cli.runParsed(parsed)).toBe(7);
   expect(seen).toHaveLength(4);
   expect(cli.parse(['--start', '100', '--reset', '--end', '12']).type).toBe('value');
@@ -113,14 +119,19 @@ test('redacts issue details involving sensitive arguments', async () => {
   const cli = command('tool', {
     args: [option('token', parsers.string, { sensitive: true }), flag('enabled')],
     validate({ token, enabled }) {
-      return token === undefined ? undefined : {
-        argumentName: enabled ? 'enabled' : 'token',
-        relatedArguments: enabled ? ['token'] : [],
-        message: `rejected token ${token}`,
-      };
+      return token === undefined
+        ? undefined
+        : {
+          argumentName: enabled ? 'enabled' : 'token',
+          relatedArguments: enabled ? ['token'] : [],
+          message: `rejected token ${token}`,
+        };
     },
   });
-  for (const argv of [['--token', 'private-token'], ['--enabled', '--token', 'private-token']]) {
+  for (const argv of [
+    ['--token', 'private-token'],
+    ['--enabled', '--token', 'private-token'],
+  ]) {
     const result = await invoke(cli, argv);
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain('invalid value for');
@@ -131,14 +142,12 @@ test('redacts issue details involving sensitive arguments', async () => {
 
 test('rejects invalid validator definitions and results', () => {
   expect(() => command('tool', { validate: 1 as never })).toThrow('must be a function');
-  for (
-    const issue of [
-      null,
-      { argumentName: 'missing', message: 'Unknown argument.' },
-      { argumentName: 'limit', message: 'Invalid relation.', relatedArguments: ['missing'] },
-      { argumentName: 'limit', message: 'Invalid relation.', relatedArguments: 'limit' },
-    ]
-  ) {
+  for (const issue of [
+    null,
+    { argumentName: 'missing', message: 'Unknown argument.' },
+    { argumentName: 'limit', message: 'Invalid relation.', relatedArguments: ['missing'] },
+    { argumentName: 'limit', message: 'Invalid relation.', relatedArguments: 'limit' },
+  ]) {
     const cli = command('tool', { args: [option('limit')], validate: () => issue as never });
     expect(() => cli.tryParse([])).toThrow(TypeError);
   }

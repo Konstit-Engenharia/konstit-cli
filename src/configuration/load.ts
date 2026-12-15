@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+
 import {
   configEntryFile,
   setLoadedConfigFile,
@@ -56,9 +57,7 @@ export async function loadConfigs(paths: readonly (string | URL)[]): Promise<Com
 }
 
 function mergeConfigNodes(base: CommandConfig, layer: CommandConfig): CommandConfig {
-  const values = base.values === undefined && layer.values === undefined
-    ? undefined
-    : { ...base.values, ...layer.values };
+  const values = base.values === undefined && layer.values === undefined ? undefined : { ...base.values, ...layer.values };
   const children = new Map(Object.entries(base.subcommands ?? {}));
   for (const [name, node,] of Object.entries(layer.subcommands ?? {})) {
     const previous = children.get(name);

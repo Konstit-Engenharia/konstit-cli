@@ -1,8 +1,3 @@
-import {
-  validateValueParser,
-  type ValueParser,
-} from '../parser/index.js';
-import { validateDeprecatedAliases } from '../result/deprecation.js';
 import type {
   ArgumentCardinality,
   ArgumentKind,
@@ -15,6 +10,12 @@ import type {
   ArgumentDefinition,
   ArgumentType,
 } from './types.js';
+
+import {
+  validateValueParser,
+  type ValueParser,
+} from '../parser/index.js';
+import { validateDeprecatedAliases } from '../result/deprecation.js';
 
 /** Runtime actions follow clap's ArgAction names while using JS-style values. */
 export const ArgumentAction = Object.freeze(
@@ -43,10 +44,7 @@ export const ArgumentAction = Object.freeze(
 /** The parser action associated with an argument. */
 export type ArgumentAction = (typeof ArgumentAction)[keyof typeof ArgumentAction];
 
-export function copyDefinition(
-  definition: ArgumentDefinition,
-  patch: Partial<ArgumentDefinition>,
-): ArgumentDefinition {
+export function copyDefinition(definition: ArgumentDefinition, patch: Partial<ArgumentDefinition>): ArgumentDefinition {
   const merged = { ...definition, ...patch };
   return Object.freeze({
     ...merged,
@@ -63,17 +61,8 @@ export function configuredArgument<
   const Kind extends ArgumentKind,
   const Cardinality extends ArgumentCardinality = 'one',
   const Global extends boolean = false,
->(
-  definition: ArgumentDefinition,
-): ArgumentType<Name, Value, Output, Kind, Cardinality, Global> {
-  const argument = Object.freeze({}) as ArgumentType<
-    Name,
-    Value,
-    Output,
-    Kind,
-    Cardinality,
-    Global
-  >;
+>(definition: ArgumentDefinition): ArgumentType<Name, Value, Output, Kind, Cardinality, Global> {
+  const argument = Object.freeze({}) as ArgumentType<Name, Value, Output, Kind, Cardinality, Global>;
   argumentDefinitions.set(argument, definition);
   return argument;
 }
@@ -87,17 +76,17 @@ export function configuredArgument<
 export function getArgumentDefinition(argument: ArgumentType): ArgumentDefinition {
   const definition = argumentDefinitions.get(argument);
   if (definition === undefined) {
-    throw new TypeError(
-      'Expected an argument created by option(), positional(), flag(), colorFlag(), or count()',
-    );
+    throw new TypeError('Expected an argument created by option(), positional(), flag(), colorFlag(), or count()');
   }
   return definition;
 }
 
 export function collectsArgumentValues(argument: ArgumentDefinition | undefined): boolean {
-  return argument !== undefined
+  return (
+    argument !== undefined
     && (argument.kind === 'option' || argument.kind === 'positional')
-    && (argument.repeatable || argument.maxValues !== 1);
+    && (argument.repeatable || argument.maxValues !== 1)
+  );
 }
 
 function validateName(name: string): void {
@@ -117,19 +106,12 @@ function validateValueCount(minimum: number, maximum: number | undefined): void 
   if (!Number.isSafeInteger(minimum) || minimum < 0) {
     throw new RangeError('The minimum value count must be a non-negative integer');
   }
-  if (
-    maximum !== undefined
-    && (!Number.isSafeInteger(maximum) || maximum < minimum)
-  ) {
+  if (maximum !== undefined && (!Number.isSafeInteger(maximum) || maximum < minimum)) {
     throw new RangeError('The maximum value count must be an integer at least equal to min');
   }
 }
 
-export function baseDefinition(
-  name: string,
-  kind: ArgumentKind,
-  parser?: ValueParser<unknown>,
-): ArgumentDefinition {
+export function baseDefinition(name: string, kind: ArgumentKind, parser?: ValueParser<unknown>): ArgumentDefinition {
   validateName(name);
   if (kind === 'option' || kind === 'positional') {
     validateValueParser(parser);
@@ -139,11 +121,7 @@ export function baseDefinition(
     name,
     kind,
     color: false,
-    action: kind === 'flag'
-      ? ArgumentAction.SetTrue
-      : kind === 'count'
-      ? ArgumentAction.Count
-      : ArgumentAction.Set,
+    action: kind === 'flag' ? ArgumentAction.SetTrue : kind === 'count' ? ArgumentAction.Count : ArgumentAction.Set,
     ...(parser === undefined ? {} : { parser }),
     ...(long === undefined ? {} : { long }),
     aliases: Object.freeze([]),
@@ -164,10 +142,7 @@ export function baseDefinition(
   });
 }
 
-function applyArgumentOptions(
-  definition: ArgumentDefinition,
-  options: ArgumentOptions,
-): ArgumentDefinition {
+function applyArgumentOptions(definition: ArgumentDefinition, options: ArgumentOptions): ArgumentDefinition {
   let configured = definition;
   if (options.deprecated !== undefined) {
     configured = copyDefinition(configured, { deprecated: options.deprecated });
@@ -216,15 +191,10 @@ export function applyNamedArgumentOptions(
       deprecatedAliases: Object.freeze({ ...options.deprecatedAliases }),
     });
   }
-  return options.global === true
-    ? copyDefinition(configured, { global: true })
-    : configured;
+  return options.global === true ? copyDefinition(configured, { global: true }) : configured;
 }
 
-export function validateConfiguredValueOptions(
-  kind: ValueArgumentKind,
-  options: RuntimeValueOptions<unknown>,
-): void {
+export function validateConfiguredValueOptions(kind: ValueArgumentKind, options: RuntimeValueOptions<unknown>): void {
   validateArgumentOptionKeys(kind, options);
   const hasDefault = Object.hasOwn(options, 'default');
   const hasDefaultValues = Object.hasOwn(options, 'defaultValues');
@@ -281,11 +251,7 @@ export function validateConfiguredValueOptions(
     if (!collectsValues) {
       throw new TypeError('defaultValues requires a collection argument');
     }
-    const minimum = options.numArgs === undefined
-      ? 0
-      : typeof options.numArgs === 'number'
-      ? options.numArgs
-      : options.numArgs.min;
+    const minimum = options.numArgs === undefined ? 0 : typeof options.numArgs === 'number' ? options.numArgs : options.numArgs.min;
     const maximum = options.numArgs === undefined
       ? undefined
       : typeof options.numArgs === 'number'
@@ -293,11 +259,7 @@ export function validateConfiguredValueOptions(
       : options.numArgs.max;
     const count = options.defaultValues.length;
     if (options.repeatable) {
-      if (
-        count > 0
-        && maximum === undefined
-        && count < minimum
-      ) {
+      if (count > 0 && maximum === undefined && count < minimum) {
         throw new TypeError('Argument defaultValues does not contain a complete occurrence');
       }
       if (
@@ -308,10 +270,7 @@ export function validateConfiguredValueOptions(
       ) {
         throw new TypeError('Argument defaultValues does not contain complete occurrences');
       }
-    } else if (
-      count < minimum
-      || (maximum !== undefined && count > maximum)
-    ) {
+    } else if (count < minimum || (maximum !== undefined && count > maximum)) {
       throw new TypeError('Argument defaultValues does not satisfy its value count');
     }
   }
@@ -340,9 +299,7 @@ export function validateConfiguredValueOptions(
     throw new TypeError('A trailing argument cannot have a scalar default');
   }
   if (hasDefault && options.numArgs !== undefined) {
-    const maximum = typeof options.numArgs === 'number'
-      ? options.numArgs
-      : options.numArgs.max;
+    const maximum = typeof options.numArgs === 'number' ? options.numArgs : options.numArgs.max;
     const message = 'A multi-value argument cannot have a scalar default';
     if (maximum !== 1) {
       throw new TypeError(message);
@@ -364,10 +321,7 @@ export function validateConfiguredValueOptions(
   }
 }
 
-export function validateArgumentOptionKeys(
-  kind: ArgumentKind,
-  options: unknown,
-): void {
+export function validateArgumentOptionKeys(kind: ArgumentKind, options: unknown): void {
   if (options === null || typeof options !== 'object' || Array.isArray(options)) {
     throw new TypeError(`${kind} argument configuration must be an object`);
   }
@@ -404,27 +358,23 @@ export function validateArgumentOptionKeys(
     : kind === 'positional'
     ? ['global', 'defaultMissing', 'requireEquals']
     : [];
-  const unsupported = Object.keys(options).find(
-    (key) => !allowed.includes(key) && !deferredUnsupported.includes(key),
-  );
+  const unsupported = Object.keys(options).find((key) => !allowed.includes(key) && !deferredUnsupported.includes(key));
   if (unsupported !== undefined) {
     throw new TypeError(`${kind} arguments cannot configure ${unsupported}`);
   }
 
   const configured = options as Record<string, unknown>;
-  for (
-    const key of [
-      'deprecated',
-      'describe',
-      'helpHeading',
-      'env',
-      'long',
-      'valueName',
-      'valueDelimiter',
-      'valueTerminator',
-      'joinWith',
-    ]
-  ) {
+  for (const key of [
+    'deprecated',
+    'describe',
+    'helpHeading',
+    'env',
+    'long',
+    'valueName',
+    'valueDelimiter',
+    'valueTerminator',
+    'joinWith',
+  ]) {
     if (configured[key] !== undefined && typeof configured[key] !== 'string') {
       throw new TypeError(`${kind} argument option '${key}' must be a string`);
     }
@@ -452,21 +402,19 @@ export function validateArgumentOptionKeys(
   if (typeof configured['helpHeading'] === 'string' && /[\r\n]/u.test(configured['helpHeading'])) {
     throw new TypeError(`${kind} argument option 'helpHeading' cannot contain line breaks`);
   }
-  for (
-    const key of [
-      'hide',
-      'sensitive',
-      'global',
-      'repeatable',
-      'unique',
-      'requireEquals',
-      'allowHyphenValues',
-      'allowNegativeNumbers',
-      'trailingVarArg',
-      'literal',
-      'negated',
-    ]
-  ) {
+  for (const key of [
+    'hide',
+    'sensitive',
+    'global',
+    'repeatable',
+    'unique',
+    'requireEquals',
+    'allowHyphenValues',
+    'allowNegativeNumbers',
+    'trailingVarArg',
+    'literal',
+    'negated',
+  ]) {
     if (configured[key] !== undefined && typeof configured[key] !== 'boolean') {
       throw new TypeError(`${kind} argument option '${key}' must be a boolean`);
     }
@@ -480,25 +428,17 @@ export function validateArgumentOptionKeys(
     }
   }
   if (configured['aliases'] !== undefined) {
-    if (
-      !Array.isArray(configured['aliases'])
-      || configured['aliases'].some((alias) => typeof alias !== 'string')
-    ) {
+    if (!Array.isArray(configured['aliases']) || configured['aliases'].some((alias) => typeof alias !== 'string')) {
       throw new TypeError(`${kind} argument option 'aliases' must be an array of strings`);
     }
   }
-  validateDeprecatedAliases(
-    configured['deprecatedAliases'],
-    (configured['aliases'] ?? []) as readonly string[],
-  );
+  validateDeprecatedAliases(configured['deprecatedAliases'], (configured['aliases'] ?? []) as readonly string[]);
   if (
     configured['valueHint'] !== undefined
     && configured['valueHint'] !== 'file'
     && configured['valueHint'] !== 'directory'
   ) {
-    throw new TypeError(
-      `${kind} argument option 'valueHint' must be 'file' or 'directory'`,
-    );
+    throw new TypeError(`${kind} argument option 'valueHint' must be 'file' or 'directory'`);
   }
   if (configured['complete'] !== undefined && typeof configured['complete'] !== 'function') {
     throw new TypeError(`${kind} argument option 'complete' must be a function`);
@@ -509,17 +449,11 @@ export function validateArgumentOptionKeys(
     } else {
       const range = configured['numArgs'];
       if (range === null || typeof range !== 'object' || Array.isArray(range)) {
-        throw new TypeError(
-          `${kind} argument option 'numArgs' must be a number or range object`,
-        );
+        throw new TypeError(`${kind} argument option 'numArgs' must be a number or range object`);
       }
-      const unsupportedRangeKey = Object.keys(range).find(
-        (key) => key !== 'min' && key !== 'max',
-      );
+      const unsupportedRangeKey = Object.keys(range).find((key) => key !== 'min' && key !== 'max');
       if (unsupportedRangeKey !== undefined) {
-        throw new TypeError(
-          `${kind} argument option 'numArgs' contains unsupported field '${unsupportedRangeKey}'`,
-        );
+        throw new TypeError(`${kind} argument option 'numArgs' contains unsupported field '${unsupportedRangeKey}'`);
       }
       if (!('min' in range) || typeof range.min !== 'number') {
         throw new TypeError(`${kind} argument option 'numArgs.min' must be a number`);
@@ -537,10 +471,7 @@ export function applyValueArgumentOptions(
   definition: ArgumentDefinition,
   options: RuntimeValueOptions<unknown>,
 ): ArgumentDefinition {
-  validateConfiguredValueOptions(
-    definition.kind as ValueArgumentKind,
-    options,
-  );
+  validateConfiguredValueOptions(definition.kind as ValueArgumentKind, options);
 
   let configured = applyArgumentOptions(definition, options);
   if (options.valueName !== undefined) {
@@ -579,12 +510,8 @@ export function applyValueArgumentOptions(
     });
   }
   if (options.numArgs !== undefined) {
-    const minimum = typeof options.numArgs === 'number'
-      ? options.numArgs
-      : options.numArgs.min;
-    const maximum = typeof options.numArgs === 'number'
-      ? options.numArgs
-      : options.numArgs.max;
+    const minimum = typeof options.numArgs === 'number' ? options.numArgs : options.numArgs.min;
+    const maximum = typeof options.numArgs === 'number' ? options.numArgs : options.numArgs.max;
     validateValueCount(minimum, maximum);
     configured = copyDefinition(configured, {
       minValues: minimum,

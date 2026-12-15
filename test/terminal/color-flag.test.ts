@@ -5,6 +5,7 @@ import {
   test,
 } from 'bun:test';
 import * as fs from 'node:fs';
+
 import {
   colorFlag,
   command,
@@ -55,10 +56,16 @@ async function withColorEnvironment<Value>(
     });
   }
   if (environment.stdoutDepth !== undefined) {
-    Object.defineProperty(process.stdout, 'getColorDepth', { configurable: true, value: () => environment.stdoutDepth });
+    Object.defineProperty(process.stdout, 'getColorDepth', {
+      configurable: true,
+      value: () => environment.stdoutDepth,
+    });
   }
   if (environment.stderrDepth !== undefined) {
-    Object.defineProperty(process.stderr, 'getColorDepth', { configurable: true, value: () => environment.stderrDepth });
+    Object.defineProperty(process.stderr, 'getColorDepth', {
+      configurable: true,
+      value: () => environment.stderrDepth,
+    });
   }
   try {
     return await callback();
@@ -88,11 +95,7 @@ function restoreEnvironment(name: string, value: string | undefined): void {
   }
 }
 
-function restoreProperty(
-  target: object,
-  name: PropertyKey,
-  descriptor: PropertyDescriptor | undefined,
-): void {
+function restoreProperty(target: object, name: PropertyKey, descriptor: PropertyDescriptor | undefined): void {
   if (descriptor === undefined) {
     Reflect.deleteProperty(target, name);
   } else {
@@ -107,28 +110,37 @@ describe('color flag', () => {
     const value = { hello: 'world' };
     try {
       for (const depth of [4, 8, 24]) {
-        await withColorEnvironment({
-          noColor: null,
-          term: 'xterm',
-          stdoutTTY: true,
-          stderrTTY: true,
-          stdoutDepth: depth,
-          stderrDepth: depth,
-        }, async () => {
-          const cli = command('tool', {
-            handler: (_args, { style, output }) => {
-              expect(style('out', { color: 'red' })).toBe('out');
-              const errorStyle = style('err', { color: 'red', stream: 'stderr' });
-              expect(errorStyle).toBe(
-                depth === 24 ? '\x1b[38;2;255;0;0merr\x1b[0m' : depth === 8 ? '\x1b[38;5;196merr\x1b[0m' : '\x1b[91merr\x1b[0m',
-              );
-              output.info('message', value);
-              output.warn(value);
-              output.error('failure');
-            },
-          });
-          expect(await cli.run({ argv: [], stdout: () => {}, output: { stderr: (text) => errors.push(text) } })).toBe(0);
-        });
+        await withColorEnvironment(
+          {
+            noColor: null,
+            term: 'xterm',
+            stdoutTTY: true,
+            stderrTTY: true,
+            stdoutDepth: depth,
+            stderrDepth: depth,
+          },
+          async () => {
+            const cli = command('tool', {
+              handler: (_args, { style, output }) => {
+                expect(style('out', { color: 'red' })).toBe('out');
+                const errorStyle = style('err', { color: 'red', stream: 'stderr' });
+                expect(errorStyle).toBe(
+                  depth === 24
+                    ? '\x1b[38;2;255;0;0merr\x1b[0m'
+                    : depth === 8
+                    ? '\x1b[38;5;196merr\x1b[0m'
+                    : '\x1b[91merr\x1b[0m',
+                );
+                output.info('message', value);
+                output.warn(value);
+                output.error('failure');
+              },
+            });
+            expect(await cli.run({ argv: [], stdout: () => {}, output: { stderr: (text) => errors.push(text) } })).toBe(
+              0,
+            );
+          },
+        );
       }
       const warning = `${Bun.inspect(value)}\n`;
       const message = `message ${Bun.inspect(value, { colors: true })}\n`;
@@ -154,7 +166,9 @@ describe('color flag', () => {
       const options = { stdout: () => {}, output: { stderr: (text: string) => messages.push(text) } };
       expect(await cli.runParsed(cli.parse(['--color']), { ...options, color: false })).toBe(0);
       expect(await cli.runParsed(cli.parse(['--no-color']), { ...options, color: true })).toBe(0);
-      expect(await cli.runParsed(cli.tryParse([], { config: { values: { color: true } } }), { ...options, color: false })).toBe(0);
+      expect(
+        await cli.runParsed(cli.tryParse([], { config: { values: { color: true } } }), { ...options, color: false }),
+      ).toBe(0);
       expect(await cli.runParsed(cli.parse([]), options)).toBe(0);
       expect(styled).toEqual(['\x1b[38;2;255;0;0mtrue\x1b[0m', 'false', '\x1b[38;2;255;0;0mtrue\x1b[0m', 'true']);
       expect(messages).toEqual([
@@ -266,27 +280,22 @@ describe('color flag', () => {
   test('applies configured color values and honors NO_COLOR', async () => {
     const cli = command('tool', { args: [colorFlag('color')] });
     await withColorEnvironment({ noColor: null, term: 'dumb' }, () => {
-      expect(cli.parse([], { config: { values: { color: true } } }))
-        .toMatchObject({ value: { color: true } });
-      expect(cli.parse([], { config: { values: { color: false } } }))
-        .toMatchObject({ value: { color: false } });
+      expect(cli.parse([], { config: { values: { color: true } } })).toMatchObject({ value: { color: true } });
+      expect(cli.parse([], { config: { values: { color: false } } })).toMatchObject({ value: { color: false } });
     });
     await withColorEnvironment({ noColor: '', term: 'xterm' }, () => {
-      expect(cli.parse([], { config: { values: { color: true } } }))
-        .toMatchObject({ value: { color: false } });
+      expect(cli.parse([], { config: { values: { color: true } } })).toMatchObject({ value: { color: false } });
     });
   });
 
   test('detects terminal color when help uses the default writer', async () => {
     const write = spyOn(Bun, 'write').mockResolvedValue(0);
     try {
-      for (
-        const environment of [
-          { noColor: null, term: 'xterm', stdoutTTY: true },
-          { noColor: '', term: 'xterm', stdoutTTY: true },
-          { noColor: null, term: 'dumb', stdoutTTY: true },
-        ]
-      ) {
+      for (const environment of [
+        { noColor: null, term: 'xterm', stdoutTTY: true },
+        { noColor: '', term: 'xterm', stdoutTTY: true },
+        { noColor: null, term: 'dumb', stdoutTTY: true },
+      ]) {
         await withColorEnvironment(environment, async () => {
           expect(await command('tool').run({ argv: ['--help'] })).toBe(0);
         });
@@ -302,7 +311,10 @@ describe('color flag', () => {
 
   test('initializes dynamic completion color from terminal capabilities', async () => {
     const cli = command('tool', {
-      args: [colorFlag('color'), option('query', parsers.string, { complete: ({ values }) => [String(values['color'])] })],
+      args: [
+        colorFlag('color'),
+        option('query', parsers.string, { complete: ({ values }) => [String(values['color'])] }),
+      ],
     });
     await withColorEnvironment({ noColor: null, term: 'xterm', stdoutTTY: true }, async () => {
       expect((await resolveDynamicCompletion(cli, ['--query', ''])).candidates).toEqual([{ value: 'true' }]);
@@ -324,50 +336,60 @@ describe('color flag', () => {
       env: 'NO_COLOR',
       defaultValue: false,
     });
-    expect(cli.renderHelp()).toContain(
-      '--color, --no-color  Enable or disable color output [env: NO_COLOR]',
+    expect(cli.renderHelp()).toContain('--color, --no-color  Enable or disable color output [env: NO_COLOR]');
+
+    await withColorEnvironment(
+      {
+        noColor: null,
+        term: 'xterm-256color',
+        stdoutTTY: true,
+      },
+      () => {
+        expect(cli.parse([])).toMatchObject({ value: { color: true } });
+        expect(cli.parse(['--color'])).toMatchObject({ value: { color: true } });
+        expect(cli.parse(['--no-color'])).toMatchObject({ value: { color: false } });
+        expect(cli.tryParse(['--color', '--no-color'])).toMatchObject({
+          ok: false,
+          error: { kind: ErrorKind.ArgumentConflict },
+        });
+      },
     );
 
-    await withColorEnvironment({
-      noColor: null,
-      term: 'xterm-256color',
-      stdoutTTY: true,
-    }, () => {
-      expect(cli.parse([])).toMatchObject({ value: { color: true } });
-      expect(cli.parse(['--color'])).toMatchObject({ value: { color: true } });
-      expect(cli.parse(['--no-color'])).toMatchObject({ value: { color: false } });
-      expect(cli.tryParse(['--color', '--no-color'])).toMatchObject({
-        ok: false,
-        error: { kind: ErrorKind.ArgumentConflict },
-      });
-    });
+    await withColorEnvironment(
+      {
+        noColor: null,
+        term: 'dumb',
+        stdoutTTY: true,
+      },
+      () => {
+        expect(cli.parse([])).toMatchObject({ value: { color: false } });
+        expect(cli.parse(['--color'])).toMatchObject({ value: { color: true } });
+      },
+    );
 
-    await withColorEnvironment({
-      noColor: null,
-      term: 'dumb',
-      stdoutTTY: true,
-    }, () => {
-      expect(cli.parse([])).toMatchObject({ value: { color: false } });
-      expect(cli.parse(['--color'])).toMatchObject({ value: { color: true } });
-    });
+    await withColorEnvironment(
+      {
+        noColor: null,
+        term: 'xterm-256color',
+        stdoutTTY: false,
+      },
+      () => {
+        expect(cli.parse([])).toMatchObject({ value: { color: false } });
+      },
+    );
 
-    await withColorEnvironment({
-      noColor: null,
-      term: 'xterm-256color',
-      stdoutTTY: false,
-    }, () => {
-      expect(cli.parse([])).toMatchObject({ value: { color: false } });
-    });
-
-    await withColorEnvironment({
-      noColor: '',
-      term: 'xterm-256color',
-      stdoutTTY: true,
-    }, () => {
-      expect(cli.parse([])).toMatchObject({ value: { color: false } });
-      expect(cli.parse(['--color'])).toMatchObject({ value: { color: false } });
-      expect(cli.parse(['--no-color'])).toMatchObject({ value: { color: false } });
-    });
+    await withColorEnvironment(
+      {
+        noColor: '',
+        term: 'xterm-256color',
+        stdoutTTY: true,
+      },
+      () => {
+        expect(cli.parse([])).toMatchObject({ value: { color: false } });
+        expect(cli.parse(['--color'])).toMatchObject({ value: { color: false } });
+        expect(cli.parse(['--no-color'])).toMatchObject({ value: { color: false } });
+      },
+    );
   });
 
   test('provides the handler boolean through root and nested commands', async () => {
@@ -395,13 +417,16 @@ describe('color flag', () => {
       expect(await cli.run(['--color'])).toBe(0);
     });
 
-    await withColorEnvironment({
-      noColor: null,
-      term: 'xterm-256color',
-      stdoutTTY: true,
-    }, async () => {
-      expect(await cli.run({ argv: [], stdout: () => {} })).toBe(0);
-    });
+    await withColorEnvironment(
+      {
+        noColor: null,
+        term: 'xterm-256color',
+        stdoutTTY: true,
+      },
+      async () => {
+        expect(await cli.run({ argv: [], stdout: () => {} })).toBe(0);
+      },
+    );
 
     expect(values).toEqual([true, false, true, false, true]);
   });
@@ -413,30 +438,36 @@ describe('color flag', () => {
     });
     const write = spyOn(Bun, 'write').mockResolvedValue(0);
     try {
-      await withColorEnvironment({
-        noColor: null,
-        term: 'xterm-256color',
-        stdoutTTY: true,
-        stderrTTY: false,
-      }, async () => {
-        expect(await cli.run(['--help'])).toBe(0);
-        expect(await cli.run(['--unknown'])).toBe(2);
-        expect(write).toHaveBeenCalledWith(Bun.stdout, expect.stringContaining('\x1b['));
-        expect(write).toHaveBeenCalledWith(Bun.stderr, expect.not.stringContaining('\x1b['));
-      });
+      await withColorEnvironment(
+        {
+          noColor: null,
+          term: 'xterm-256color',
+          stdoutTTY: true,
+          stderrTTY: false,
+        },
+        async () => {
+          expect(await cli.run(['--help'])).toBe(0);
+          expect(await cli.run(['--unknown'])).toBe(2);
+          expect(write).toHaveBeenCalledWith(Bun.stdout, expect.stringContaining('\x1b['));
+          expect(write).toHaveBeenCalledWith(Bun.stderr, expect.not.stringContaining('\x1b['));
+        },
+      );
 
       write.mockClear();
-      await withColorEnvironment({
-        noColor: null,
-        term: 'xterm-256color',
-        stdoutTTY: false,
-        stderrTTY: true,
-      }, async () => {
-        expect(await cli.run(['--help'])).toBe(0);
-        expect(await cli.run(['--unknown'])).toBe(2);
-        expect(write).toHaveBeenCalledWith(Bun.stdout, expect.not.stringContaining('\x1b['));
-        expect(write).toHaveBeenCalledWith(Bun.stderr, expect.stringContaining('\x1b['));
-      });
+      await withColorEnvironment(
+        {
+          noColor: null,
+          term: 'xterm-256color',
+          stdoutTTY: false,
+          stderrTTY: true,
+        },
+        async () => {
+          expect(await cli.run(['--help'])).toBe(0);
+          expect(await cli.run(['--unknown'])).toBe(2);
+          expect(write).toHaveBeenCalledWith(Bun.stdout, expect.not.stringContaining('\x1b['));
+          expect(write).toHaveBeenCalledWith(Bun.stderr, expect.stringContaining('\x1b['));
+        },
+      );
 
       const help: string[] = [];
       const errors: string[] = [];
@@ -514,9 +545,7 @@ describe('color flag', () => {
       expect(generateCompletion(cli, shell)).toContain('no-color');
     }
     const candidates = await resolveDynamicCompletion(cli, ['--']);
-    expect(candidates.candidates.map(({ value }) => value)).toEqual(
-      expect.arrayContaining(['--color', '--no-color']),
-    );
+    expect(candidates.candidates.map(({ value }) => value)).toEqual(expect.arrayContaining(['--color', '--no-color']));
 
     await withColorEnvironment({ noColor: null, term: 'dumb' }, async () => {
       await resolveDynamicCompletion(cli, ['--color', '--query', '']);

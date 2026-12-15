@@ -1,7 +1,8 @@
-import { getCommandDefinition } from '../command/store.js';
 import type { CommandType } from '../command/types.js';
-import { runDynamicCompletionScript } from './dynamic/script.js';
 import type { CompletionShell } from './shell.js';
+
+import { getCommandDefinition } from '../command/store.js';
+import { runDynamicCompletionScript } from './dynamic/script.js';
 import { generateBash } from './static/bash.js';
 import { generateFish } from './static/fish.js';
 import { flattenCommands } from './static/model.js';

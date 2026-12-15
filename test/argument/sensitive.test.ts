@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   count,
@@ -33,10 +34,16 @@ test('redacts raw option and positional values while keeping argument names and 
     }
     return input.slice(3);
   });
-  const token = option('token', parser, { global: true, required: true, short: 't', aliases: ['key'], sensitive: true });
+  const token = option('token', parser, {
+    global: true,
+    required: true,
+    short: 't',
+    aliases: ['key'],
+    sensitive: true,
+  });
   const cli = command('tool', {
     args: [token],
-    subcommands: [command('run', { handler: (_args, context) => context.global(token) === 'valid' ? 5 : 1 })],
+    subcommands: [command('run', { handler: (_args, context) => (context.global(token) === 'valid' ? 5 : 1) })],
   });
 
   const optionError = parseError(cli.tryParse(['run', `-t${secret}`]));
@@ -100,7 +107,12 @@ test('omits sensitive defaults and parser values from help and exported metadata
   const parsed = cli.parse(['--offline', '--access']);
   expect(parsed).toMatchObject({
     type: 'value',
-    value: { token: 'private-default', tokens: ['private-list'], access: 'private-missing', fallback: 'private-conditional' },
+    value: {
+      token: 'private-default',
+      tokens: ['private-list'],
+      access: 'private-missing',
+      fallback: 'private-conditional',
+    },
   });
 });
 
@@ -111,7 +123,15 @@ test('redacts sensitive values in relation diagnostics and relation metadata', (
   const requiredIf = command('tool', { args, requiresIf: [['token', expected, 'config']] });
   const requiredIfAny = command('tool', {
     args,
-    requiredIfAny: [{ conditions: [['token', expected], ['enabled', true]], target: 'config' }],
+    requiredIfAny: [
+      {
+        conditions: [
+          ['token', expected],
+          ['enabled', true],
+        ],
+        target: 'config',
+      },
+    ],
     defaultIf: [{ source: 'token', equals: expected, target: 'config', value: 'visible' }],
   });
   const attempts = [

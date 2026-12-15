@@ -59,22 +59,27 @@ export function collectDeprecation(
     return;
   }
   if (
-    warnings.some((warning) =>
-      warning.target === target && warning.name === name && warning.argumentName === argumentName
-      && warning.commandPath.length === commandPath.length
-      && warning.commandPath.every((part, index) => part === commandPath[index])
+    warnings.some(
+      (warning) =>
+        warning.target === target
+        && warning.name === name
+        && warning.argumentName === argumentName
+        && warning.commandPath.length === commandPath.length
+        && warning.commandPath.every((part, index) => part === commandPath[index]),
     )
   ) {
     return;
   }
-  warnings.push(Object.freeze({
-    kind: 'deprecated',
-    target,
-    name,
-    message,
-    commandPath: Object.freeze([...commandPath]),
-    ...(argumentName === undefined ? {} : { argumentName }),
-  }));
+  warnings.push(
+    Object.freeze({
+      kind: 'deprecated',
+      target,
+      name,
+      message,
+      commandPath: Object.freeze([...commandPath]),
+      ...(argumentName === undefined ? {} : { argumentName }),
+    }),
+  );
 }
 
 /**

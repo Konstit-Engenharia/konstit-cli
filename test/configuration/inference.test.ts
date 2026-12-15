@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   colorFlag,
   command,
@@ -23,17 +24,21 @@ const cli = command('tool', {
     option('max-items', parsers.integer, { aliases: ['limit'], global: true }),
   ],
   camelCaseArgs: true,
-  subcommands: [command('files', {
-    aliases: ['f'],
-    args: [flag('force', { global: true }), option('dir')],
-    subcommands: [command('show', {
-      args: [
-        positional('path', parsers.string, { required: true }),
-        option('enabled', parsers.boolean),
-        option('id', parsers.integer, { repeatable: true }),
+  subcommands: [
+    command('files', {
+      aliases: ['f'],
+      args: [flag('force', { global: true }), option('dir')],
+      subcommands: [
+        command('show', {
+          args: [
+            positional('path', parsers.string, { required: true }),
+            option('enabled', parsers.boolean),
+            option('id', parsers.integer, { repeatable: true }),
+          ],
+        }),
       ],
-    })],
-  })],
+    }),
+  ],
 });
 
 type Config = InferConfig<typeof cli>;
@@ -64,7 +69,11 @@ test('accepts raw config values, nested commands and inherited globals', () => {
   const raw: CommandConfig = typed;
   expect(validateConfig(cli, raw).valid).toBe(true);
   expect(cli.parse(['files', 'show'], { config: typed, env: {} })).toMatchObject({
-    value: { 'verbose': 3, 'max-items': 2, 'subcommand': { args: { force: true, subcommand: { args: { enabled: true, id: [1, 2] } } } } },
+    value: {
+      'verbose': 3,
+      'max-items': 2,
+      'subcommand': { args: { force: true, subcommand: { args: { enabled: true, id: [1, 2] } } } },
+    },
   });
 });
 

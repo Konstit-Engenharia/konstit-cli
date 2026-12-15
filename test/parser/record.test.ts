@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import { resolveDynamicCompletion } from '../../src/completion.js';
 import {
   command,
@@ -14,21 +15,21 @@ import {
   type ValueParser,
 } from '../../src/index.js';
 
-type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends (<T>() => T extends Right ? 1 : 2) ? true : false;
+type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends <T>() => T extends Right ? 1 : 2 ? true : false;
 type Expect<Value extends true> = Value;
 
-const queues = parsers.enum([
-  { value: 'web', aliases: ['w'] },
-  { value: 'api', describe: 'API workers' },
-  { value: 'legacy', hide: true },
-], { ignoreCase: true });
+const queues = parsers.enum(
+  [
+    { value: 'web', aliases: ['w'] },
+    { value: 'api', describe: 'API workers' },
+    { value: 'legacy', hide: true },
+  ],
+  { ignoreCase: true },
+);
 const workers = parsers.union(parsers.literal('auto'), parsers.integer);
 const limits = parsers.record(queues, workers);
 const cli = command('jobs', {
-  args: [
-    option('limits', limits, { repeatable: true, env: 'JOBS_LIMITS' }),
-    positional('path', parsers.string),
-  ],
+  args: [option('limits', limits, { repeatable: true, env: 'JOBS_LIMITS' }), positional('path', parsers.string)],
 });
 
 type Limits = { readonly web?: 'auto' | number; readonly api?: 'auto' | number; readonly legacy?: 'auto' | number; };
@@ -60,13 +61,20 @@ test('returns a frozen, sparse record with canonical keys and typed values', () 
   const labels = parsers.record(parsers.string, parsers.string);
   expect(labels.parse(' a = b=c,empty=')).toEqual({ ' a ': ' b=c', 'empty': '' });
   const names = labels.parse('__proto__=one,constructor=two,toString=three');
-  expect(Object.entries(names)).toEqual([['__proto__', 'one'], ['constructor', 'two'], ['toString', 'three']]);
+  expect(Object.entries(names)).toEqual([
+    ['__proto__', 'one'],
+    ['constructor', 'two'],
+    ['toString', 'three'],
+  ]);
   expect(() => labels.parse('__proto__=a,__proto__=b')).toThrow('duplicate record key');
 });
 
 test('rejects duplicates after key conversion, invalid key outputs and malformed entries', () => {
   expect(() => limits.parse('w=0,WEB=2')).toThrow('duplicate record key (item 2, key)');
-  const trimmed = parsers.record(parsers.map(parsers.string, (raw) => raw.trim()), parsers.boolean);
+  const trimmed = parsers.record(
+    parsers.map(parsers.string, (raw) => raw.trim()),
+    parsers.boolean,
+  );
   expect(() => trimmed.parse('x=false, x =true')).toThrow('duplicate record key');
   expect(() => trimmed.parse(' =true')).toThrow('non-empty string key (item 1, key)');
   expect(() => parsers.record(parsers.integer as never, parsers.string).parse('1=x')).toThrow('non-empty string key');
@@ -92,7 +100,9 @@ test('validates record options and child parsers at construction', () => {
   for (const options of [null, [], { separator: '' }, { keyValueSeparator: '' }, { keyValueSeparator: 1 }]) {
     expect(() => parsers.record(queues, workers, options as never)).toThrow(TypeError);
   }
-  expect(() => parsers.record(queues, workers, { separator: '=', keyValueSeparator: '=>' })).toThrow('must not contain');
+  expect(() => parsers.record(queues, workers, { separator: '=', keyValueSeparator: '=>' })).toThrow(
+    'must not contain',
+  );
   expect(() => parsers.record(queues, workers, { maxItems: 0 })).toThrow('positive safe integer');
   expect(() => parsers.record(queues, workers, { maxItem: 1 } as never)).toThrow('Unknown record parser option');
   expect(() => parsers.record(null as never, workers)).toThrow('parser must be an object');
@@ -101,10 +111,12 @@ test('validates record options and child parsers at construction', () => {
 
 test('honors multi-character separators, nested errors and per-record bounds', () => {
   const seen: number[] = [];
-  const counts = parsers.list(parsers.map(parsers.integer, (n) => {
-    seen.push(n);
-    return n;
-  }));
+  const counts = parsers.list(
+    parsers.map(parsers.integer, (n) => {
+      seen.push(n);
+      return n;
+    }),
+  );
   const options = { separator: '::', keyValueSeparator: '=>', maxItems: 2 };
   const parser = parsers.record(queues, counts, options);
   options.maxItems = 3;
@@ -134,9 +146,13 @@ test('completes unused keys and active values without running custom key transfo
     candidates: [{ value: 'api=3,web=auto' }],
   });
   expect((await resolveDynamicCompletion(cli, ['--limits=bad,'])).candidates).toEqual([]);
-  const keys = parsers.custom('key', () => {
-    throw new Error('unexpected parse');
-  }, { completions: ['a', 'b'] });
+  const keys = parsers.custom(
+    'key',
+    () => {
+      throw new Error('unexpected parse');
+    },
+    { completions: ['a', 'b'] },
+  );
   const flags = parsers.record(keys, parsers.boolean, { separator: '::', keyValueSeparator: '=>', maxItems: 2 });
   const app = command('tool', { args: [option('flags', flags), option('secret', limits, { sensitive: true })] });
   const complete = async (raw: string) => (await resolveDynamicCompletion(app, ['--flags', raw])).candidates;

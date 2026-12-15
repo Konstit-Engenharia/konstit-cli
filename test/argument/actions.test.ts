@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   ArgumentAction,
   count,
@@ -20,8 +21,7 @@ import { parsers } from '../../src/parser';
 import { ErrorKind } from '../../src/result/error';
 import { parse } from '../support/parse';
 
-type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends (<Value>() => Value extends Right ? 1 : 2) ? true
-  : false;
+type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends <Value>() => Value extends Right ? 1 : 2 ? true : false;
 type Expect<Value extends true> = Value;
 
 describe('argument actions', () => {
@@ -74,16 +74,7 @@ describe('argument actions', () => {
       ],
     });
 
-    expect(parse(cli, [
-      '--name',
-      'demo',
-      '--tag',
-      'one',
-      '--tag=two',
-      '--enabled',
-      '--quiet',
-      '-vvv',
-    ])).toEqual({
+    expect(parse(cli, ['--name', 'demo', '--tag', 'one', '--tag=two', '--enabled', '--quiet', '-vvv'])).toEqual({
       name: 'demo',
       tag: ['one', 'two'],
       enabled: true,
@@ -128,10 +119,12 @@ describe('optional value arity', () => {
     });
 
     const requiredOccurrence = command('paint', {
-      args: [option('color', parsers.string, {
-        numArgs: { min: 0, max: 1 },
-        required: true,
-      })],
+      args: [
+        option('color', parsers.string, {
+          numArgs: { min: 0, max: 1 },
+          required: true,
+        }),
+      ],
     });
     type RequiredValue = Infer<typeof requiredOccurrence>['color'];
     type _ValueStaysOptional = Expect<Equal<RequiredValue, string | undefined>>;
@@ -154,14 +147,18 @@ describe('optional value arity', () => {
 export function _checkArgumentActionTypes() {
   const acceptsGlobal = <Global extends AnyGlobalArgument>(argument: Global): Global => argument;
   acceptsGlobal(option('profile', parsers.string, { global: true }));
-  acceptsGlobal(option('profile', parsers.string, {
-    global: true,
-    describe: 'Profile',
-  }));
-  acceptsGlobal(option('profile', parsers.string, {
-    global: true,
-    default: 'default',
-  }));
+  acceptsGlobal(
+    option('profile', parsers.string, {
+      global: true,
+      describe: 'Profile',
+    }),
+  );
+  acceptsGlobal(
+    option('profile', parsers.string, {
+      global: true,
+      default: 'default',
+    }),
+  );
   // @ts-expect-error local arguments do not carry the global brand
   acceptsGlobal(option('profile'));
   // @ts-expect-error positionals cannot be negated switches

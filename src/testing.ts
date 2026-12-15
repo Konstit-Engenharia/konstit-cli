@@ -51,8 +51,19 @@ export type InvokeOptions = Pick<
 export async function invoke(
   cli: HandledCommand,
   argv: readonly string[],
-  { argumentFiles, config, env, stdin, signal, diagnostics, formatParseError, parseErrorExitCode, prompt, interactive, repair }:
-    InvokeOptions = {},
+  {
+    argumentFiles,
+    config,
+    env,
+    stdin,
+    signal,
+    diagnostics,
+    formatParseError,
+    parseErrorExitCode,
+    prompt,
+    interactive,
+    repair,
+  }: InvokeOptions = {},
 ): Promise<InvokeResult> {
   const chunks: Record<OutputChannel, string[]> = { stdout: [], stderr: [] };
   const writes: InvokeWrite[] = [];

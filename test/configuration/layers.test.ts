@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
 import {
   command,
   getConfigValueFile,
@@ -53,11 +54,13 @@ test('loads ordered config layers and tracks winning files across command scopes
         option('token', parsers.string, { sensitive: true }),
         option('tags', parsers.string, { repeatable: true }),
       ],
-      subcommands: [command('deploy', {
-        aliases: ['ship'],
-        args: [option('region', parsers.string)],
-        subcommands: [command('preview')],
-      })],
+      subcommands: [
+        command('deploy', {
+          aliases: ['ship'],
+          args: [option('region', parsers.string)],
+          subcommands: [command('preview')],
+        }),
+      ],
     });
     const config = await loadConfigs([user, project, local]);
     expect(config.$schema).toBe('./project.schema.json');

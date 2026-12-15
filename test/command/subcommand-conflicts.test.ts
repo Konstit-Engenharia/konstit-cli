@@ -4,6 +4,7 @@ import {
   mock,
   test,
 } from 'bun:test';
+
 import {
   CliError,
   command,
@@ -25,12 +26,14 @@ describe('argsConflictWithSubcommands', () => {
       handler: (args) => {
         calls.push(`build:${args['dry-run']}`);
       },
-      subcommands: [command('clean', {
-        args: [flag('dry-run', { short: 'n' })],
-        handler: (args) => {
-          calls.push(`clean:${args['dry-run']}`);
-        },
-      })],
+      subcommands: [
+        command('clean', {
+          args: [flag('dry-run', { short: 'n' })],
+          handler: (args) => {
+            calls.push(`clean:${args['dry-run']}`);
+          },
+        }),
+      ],
     });
 
     for (const argv of [[], ['-n'], ['clean'], ['clean', '-n']]) {
@@ -45,10 +48,12 @@ describe('argsConflictWithSubcommands', () => {
       argsConflictWithSubcommands: true,
       args: [flag('dry-run', { short: 'n' })],
       handler,
-      subcommands: [command('clean', {
-        args: [flag('dry-run', { short: 'n' })],
-        handler,
-      })],
+      subcommands: [
+        command('clean', {
+          args: [flag('dry-run', { short: 'n' })],
+          handler,
+        }),
+      ],
     });
     const argv = ['-n', 'clean', '-n'];
     const message = 'argument \'--dry-run\' cannot be used with subcommand \'clean\'';
@@ -70,7 +75,9 @@ describe('argsConflictWithSubcommands', () => {
         },
       }),
     ).toBe(2);
-    expect(stderr).toEqual([`error: ${message}\n\nUsage: demo [options] <command>\n\nFor more information, try '--help'.\n`]);
+    expect(stderr).toEqual([
+      `error: ${message}\n\nUsage: demo [options] <command>\n\nFor more information, try '--help'.\n`,
+    ]);
     expect(stdout).not.toHaveBeenCalled();
     expect(handler).not.toHaveBeenCalled();
   });
@@ -214,25 +221,27 @@ describe('argsConflictWithSubcommands', () => {
     const cli = command('demo', {
       argsConflictWithSubcommands: true,
       args: [dryRun, profile],
-      subcommands: [command('maintenance', {
-        argsConflictWithSubcommands: true,
-        args: [force],
-        subcommands: [command('clean', {
+      subcommands: [
+        command('maintenance', {
           argsConflictWithSubcommands: true,
-          args: [flag('quiet', { short: 'q' })],
-          handler: ({ quiet }, context) => {
-            calls.push([quiet, context.global(dryRun), context.global(profile), context.global(force)]);
-          },
-        })],
-      })],
+          args: [force],
+          subcommands: [
+            command('clean', {
+              argsConflictWithSubcommands: true,
+              args: [flag('quiet', { short: 'q' })],
+              handler: ({ quiet }, context) => {
+                calls.push([quiet, context.global(dryRun), context.global(profile), context.global(force)]);
+              },
+            }),
+          ],
+        }),
+      ],
     });
-    for (
-      const argv of [
-        ['-n', '--profile=dev', 'maintenance', '-f', 'clean', '-q'],
-        ['maintenance', '-nf', 'clean', '--profile=dev', '-q'],
-        ['maintenance', 'clean', '-nfq', '--profile=dev'],
-      ]
-    ) {
+    for (const argv of [
+      ['-n', '--profile=dev', 'maintenance', '-f', 'clean', '-q'],
+      ['maintenance', '-nf', 'clean', '--profile=dev', '-q'],
+      ['maintenance', 'clean', '-nfq', '--profile=dev'],
+    ]) {
       expect(await cli.run(argv)).toBe(0);
     }
     expect(calls).toEqual(Array.from({ length: 3 }, () => [true, true, 'dev', true]));
@@ -243,11 +252,13 @@ describe('argsConflictWithSubcommands', () => {
       const cli = command('demo', {
         argsConflictWithSubcommands: true,
         args: [flag('build')],
-        subcommands: [command('maintenance', {
-          argsConflictWithSubcommands: enabled,
-          args: [flag('force')],
-          subcommands: [command('clean')],
-        })],
+        subcommands: [
+          command('maintenance', {
+            argsConflictWithSubcommands: enabled,
+            args: [flag('force')],
+            subcommands: [command('clean')],
+          }),
+        ],
       });
       expect(cli.tryParse(['--build', 'maintenance', 'clean'])).toMatchObject({
         type: 'error',
@@ -263,22 +274,28 @@ describe('argsConflictWithSubcommands', () => {
     }
   });
 
-  test.each(['clean', 'scrub', 'cl', 'cle', 'scr'])('recognizes subcommand names, aliases, and inferred prefixes: %s', (name) => {
-    const cli = command('demo', {
-      argsConflictWithSubcommands: true,
-      inferSubcommands: true,
-      args: [flag('dry-run', { short: 'n' })],
-      subcommands: [command('clean', { aliases: ['cl'], visibleAliases: ['scrub'] })],
-    });
-    expect(cli.tryParse(['-n', name])).toMatchObject({
-      type: 'error',
-      error: { kind: ErrorKind.ArgumentConflict, message: 'argument \'--dry-run\' cannot be used with subcommand \'clean\'' },
-    });
-    expect(cli.tryParse(['-n', 'unknown'])).toMatchObject({
-      type: 'error',
-      error: { kind: ErrorKind.InvalidSubcommand },
-    });
-  });
+  test.each(['clean', 'scrub', 'cl', 'cle', 'scr'])(
+    'recognizes subcommand names, aliases, and inferred prefixes: %s',
+    (name) => {
+      const cli = command('demo', {
+        argsConflictWithSubcommands: true,
+        inferSubcommands: true,
+        args: [flag('dry-run', { short: 'n' })],
+        subcommands: [command('clean', { aliases: ['cl'], visibleAliases: ['scrub'] })],
+      });
+      expect(cli.tryParse(['-n', name])).toMatchObject({
+        type: 'error',
+        error: {
+          kind: ErrorKind.ArgumentConflict,
+          message: 'argument \'--dry-run\' cannot be used with subcommand \'clean\'',
+        },
+      });
+      expect(cli.tryParse(['-n', 'unknown'])).toMatchObject({
+        type: 'error',
+        error: { kind: ErrorKind.InvalidSubcommand },
+      });
+    },
+  );
 
   test.each([
     [['-n', 'clean', '--help'], DisplayKind.Help],
@@ -326,7 +343,10 @@ describe('argsConflictWithSubcommands', () => {
   });
 
   test('keeps required parent options and positionals enforced', () => {
-    for (const argument of [option('input', parsers.string, { required: true }), positional('input', parsers.string, { required: true })]) {
+    for (const argument of [
+      option('input', parsers.string, { required: true }),
+      positional('input', parsers.string, { required: true }),
+    ]) {
       const cli = command('demo', {
         argsConflictWithSubcommands: true,
         args: [argument],
@@ -372,11 +392,14 @@ describe('argsConflictWithSubcommands', () => {
     });
   });
 
-  test.each([null, 'yes', 1, [], {}].map((value) => ({ value })))('rejects non-boolean configuration: %j', ({ value }) => {
-    expect(() => command('demo', { argsConflictWithSubcommands: value as never })).toThrow(
-      'Command option \'argsConflictWithSubcommands\' must be a boolean',
-    );
-  });
+  test.each([null, 'yes', 1, [], {}].map((value) => ({ value })))(
+    'rejects non-boolean configuration: %j',
+    ({ value }) => {
+      expect(() => command('demo', { argsConflictWithSubcommands: value as never })).toThrow(
+        'Command option \'argsConflictWithSubcommands\' must be a boolean',
+      );
+    },
+  );
 });
 
 export function _checkSubcommandConflictOption() {

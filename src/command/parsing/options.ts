@@ -1,4 +1,11 @@
 import type { ArgumentDefinition } from '../../argument/index.js';
+import type { CommandDefinition } from '../schema.js';
+import type { ArgvCursor } from './transitions.js';
+import type {
+  GlobalBinding,
+  ParseState,
+} from './types.js';
+
 import {
   commandError,
   suggestToken,
@@ -6,7 +13,6 @@ import {
 } from '../../help/diagnostics.js';
 import { collectDeprecation } from '../../result/deprecation.js';
 import { ErrorKind } from '../../result/error.js';
-import type { CommandDefinition } from '../schema.js';
 import {
   argumentLongNames,
   parseLongOptionToken,
@@ -18,28 +24,17 @@ import {
   deprecatedAliasMessage,
 } from './state.js';
 import { resolveSubcommandWithArguments } from './subcommands.js';
-import type { ArgvCursor } from './transitions.js';
-import type {
-  GlobalBinding,
-  ParseState,
-} from './types.js';
 import {
   storeParsedValues,
   storeRawValues,
   storeSwitch,
 } from './values.js';
 
-function promptValue(
-  state: ParseState,
-  path: readonly string[],
-  argument: ArgumentDefinition,
-): string | undefined {
+function promptValue(state: ParseState, path: readonly string[], argument: ArgumentDefinition): string | undefined {
   return state.session.promptValues?.[`${path.join('\u0000')}:${argument.name}`];
 }
 
-function inheritedArgumentDefinitions(
-  inheritedGlobals: readonly GlobalBinding[],
-): readonly ArgumentDefinition[] {
+function inheritedArgumentDefinitions(inheritedGlobals: readonly GlobalBinding[]): readonly ArgumentDefinition[] {
   return inheritedGlobals.map(({ argument }) => argument);
 }
 
@@ -53,24 +48,14 @@ export function parseLongOption(
   inheritedGlobals: readonly GlobalBinding[],
 ): void {
   const { name, inlineValue } = parseLongOptionToken(token);
-  const binding = availableArgumentBindings(definition, state, inheritedGlobals).find(
-    ({ argument }) => argumentLongNames(argument).includes(name),
+  const binding = availableArgumentBindings(definition, state, inheritedGlobals).find(({ argument }) =>
+    argumentLongNames(argument).includes(name)
   );
   if (binding === undefined || binding.argument.kind === 'positional') {
-    const suggestions = suggestTokenCandidates(
-      `--${name}`,
-      definition,
-      inheritedArgumentDefinitions(inheritedGlobals),
-    );
+    const suggestions = suggestTokenCandidates(`--${name}`, definition, inheritedArgumentDefinitions(inheritedGlobals));
     throw commandError(
       ErrorKind.UnknownArgument,
-      `unexpected argument '--${name}'${
-        suggestToken(
-          `--${name}`,
-          definition,
-          inheritedArgumentDefinitions(inheritedGlobals),
-        )
-      }`,
+      `unexpected argument '--${name}'${suggestToken(`--${name}`, definition, inheritedArgumentDefinitions(inheritedGlobals))}`,
       definition,
       path,
       inheritedArgumentDefinitions(inheritedGlobals),
@@ -81,14 +66,7 @@ export function parseLongOption(
     );
   }
   const { argument, definition: argumentDefinition } = binding;
-  collectDeprecation(
-    state.session.warnings,
-    'argument',
-    argument.name,
-    argument.deprecated,
-    path,
-    argument.name,
-  );
+  collectDeprecation(state.session.warnings, 'argument', argument.name, argument.deprecated, path, argument.name);
   if (argument.aliases.includes(name)) {
     collectDeprecation(
       state.session.warnings,
@@ -146,13 +124,7 @@ export function parseShortOptions(
       );
       throw commandError(
         ErrorKind.UnknownArgument,
-        `unexpected argument '-${short}'${
-          suggestToken(
-            `-${short}`,
-            definition,
-            inheritedArgumentDefinitions(inheritedGlobals),
-          )
-        }`,
+        `unexpected argument '-${short}'${suggestToken(`-${short}`, definition, inheritedArgumentDefinitions(inheritedGlobals))}`,
         definition,
         path,
         inheritedArgumentDefinitions(inheritedGlobals),
@@ -164,14 +136,7 @@ export function parseShortOptions(
     }
     const binding = transition.resolved;
     const { argument, definition: argumentDefinition } = binding;
-    collectDeprecation(
-      state.session.warnings,
-      'argument',
-      argument.name,
-      argument.deprecated,
-      path,
-      argument.name,
-    );
+    collectDeprecation(state.session.warnings, 'argument', argument.name, argument.deprecated, path, argument.name);
     if (transition.kind === 'switch') {
       storeSwitch(
         argument,
@@ -232,11 +197,47 @@ function parseOptionOccurrence(
     ? { values: [], valueIndices: [] }
     : consumeOptionValues(state, argument, cursor, index, inline, definition, path, display, inherited, prompted);
   if (values.length === 0 && prompted !== undefined) {
-    storeRawValues(argument, [prompted], display, definition, path, state, 'prompt', undefined, undefined, inherited, overrideSelf);
+    storeRawValues(
+      argument,
+      [prompted],
+      display,
+      definition,
+      path,
+      state,
+      'prompt',
+      undefined,
+      undefined,
+      inherited,
+      overrideSelf,
+    );
   } else if (values.length === 0 && argument.hasDefaultMissingValue) {
-    storeParsedValues(argument, [argument.defaultMissingValue], display, definition, path, state, 'cli', index, inherited, overrideSelf);
+    storeParsedValues(
+      argument,
+      [argument.defaultMissingValue],
+      display,
+      definition,
+      path,
+      state,
+      'cli',
+      index,
+      inherited,
+      overrideSelf,
+    );
   } else {
-    storeRawValues(argument, values, display, definition, path, state, 'cli', valueIndices, index, inherited, overrideSelf, inline);
+    storeRawValues(
+      argument,
+      values,
+      display,
+      definition,
+      path,
+      state,
+      'cli',
+      valueIndices,
+      index,
+      inherited,
+      overrideSelf,
+      inline,
+    );
   }
 }
 
@@ -262,22 +263,11 @@ function consumeOptionValues(
   const values: string[] = [];
   const valueIndices: number[] = [];
   const isSubcommand = (word: string, index: number): boolean =>
-    resolveSubcommandWithArguments(
-      definition,
-      word,
-      path,
-      inheritedArguments,
-      index,
-      argument.sensitive,
-    ) !== undefined;
+    resolveSubcommandWithArguments(definition, word, path, inheritedArguments, index, argument.sensitive) !== undefined;
 
   const append = (parts: readonly string[], rawIndex: number): void => {
     const delimiterCanExpandSingle = argument.repeatable && argument.maxValues === 1;
-    if (
-      !delimiterCanExpandSingle
-      && argument.maxValues !== null
-      && values.length + parts.length > argument.maxValues
-    ) {
+    if (!delimiterCanExpandSingle && argument.maxValues !== null && values.length + parts.length > argument.maxValues) {
       throw commandError(
         ErrorKind.TooManyValues,
         `argument '${display}' accepts at most ${argument.maxValues} value(s)`,

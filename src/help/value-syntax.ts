@@ -23,14 +23,8 @@ export function describeRequiredValueCount({ exactValues, minValues, maxValues }
   return `${qualifier} ${count} ${count === 1 ? 'value' : 'values'}`;
 }
 
-function compactValueCount(
-  minimum: number,
-  maximum: number | null,
-): string | undefined {
-  if (
-    minimum <= expandedValueCountLimit
-    && (maximum === null || maximum <= expandedValueCountLimit)
-  ) {
+function compactValueCount(minimum: number, maximum: number | null): string | undefined {
+  if (minimum <= expandedValueCountLimit && (maximum === null || maximum <= expandedValueCountLimit)) {
     return undefined;
   }
   if (maximum === null) {
@@ -39,11 +33,7 @@ function compactValueCount(
   return minimum === maximum ? `{${minimum}}` : `{${minimum}..${maximum}}`;
 }
 
-export function renderValueCount(
-  argument: ValueCountSyntax,
-  label: string,
-  minimum = argument.minValues,
-): string {
+export function renderValueCount(argument: ValueCountSyntax, label: string, minimum = argument.minValues): string {
   const value = `<${label}>`;
   const compact = compactValueCount(minimum, argument.maxValues);
   if (compact !== undefined) {
@@ -63,21 +53,13 @@ export function renderValueCount(
   return values.length === 0 ? '' : ` ${values.join(' ')}${repeated}`;
 }
 
-export function renderEqualsValueCount(
-  argument: ValueCountSyntax,
-  label: string,
-): string {
-  const minimum = argument.minValues === 0 && argument.maxValues !== 0
-    ? 1
-    : argument.minValues;
+export function renderEqualsValueCount(argument: ValueCountSyntax, label: string): string {
+  const minimum = argument.minValues === 0 && argument.maxValues !== 0 ? 1 : argument.minValues;
   const values = renderValueCount(argument, label, minimum).trimStart();
   return argument.minValues === 0 ? `[=${values}]` : `=${values}`;
 }
 
-export function renderPositionalCount(
-  argument: PositionalCountSyntax,
-  name: string,
-): string {
+export function renderPositionalCount(argument: PositionalCountSyntax, name: string): string {
   const value = `<${name}>`;
   const optionalValue = `[${name}]`;
   const maximum = argument.trailingVarArg ? null : argument.maxValues;

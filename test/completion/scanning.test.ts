@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   count,
@@ -62,12 +63,7 @@ describe('option and subcommand scanning', () => {
       output: 'alpha',
     });
 
-    const stopped = await resolveDynamicCompletion(cli, [
-      '--pair',
-      'one',
-      '--quiet',
-      '--q',
-    ]);
+    const stopped = await resolveDynamicCompletion(cli, ['--pair', 'one', '--quiet', '--q']);
     expect(stopped.candidates.map(({ value }) => value)).toContain('--query');
   });
 
@@ -75,17 +71,11 @@ describe('option and subcommand scanning', () => {
     const positionalCli = command('literal', {
       args: [positional('value', parsers.string, { valueHint: 'directory' })],
     });
-    const positionalResult = await resolveDynamicCompletion(
-      positionalCli,
-      ['--', 'pa'],
-    );
+    const positionalResult = await resolveDynamicCompletion(positionalCli, ['--', 'pa']);
     expect(positionalResult.argument?.name).toBe('value');
     expect(positionalResult.valueHint).toBe('directory');
 
-    const emptyResult = await resolveDynamicCompletion(
-      command('literal'),
-      ['--', 'pa'],
-    );
+    const emptyResult = await resolveDynamicCompletion(command('literal'), ['--', 'pa']);
     expect(emptyResult.argument).toBeUndefined();
   });
 
@@ -137,22 +127,12 @@ describe('option and subcommand scanning', () => {
       ],
     });
 
-    expect(
-      (await resolveDynamicCompletion(cli, ['-oal']))
-        .candidates.map(({ value }) => value),
-    ).toEqual(['-oalpha']);
-    expect(
-      (await resolveDynamicCompletion(cli, ['-o=am']))
-        .candidates.map(({ value }) => value),
-    ).toEqual(['-o=amber']);
-    expect(
-      (await resolveDynamicCompletion(cli, ['-voal']))
-        .candidates.map(({ value }) => value),
-    ).toEqual(['-voalpha']);
+    expect((await resolveDynamicCompletion(cli, ['-oal'])).candidates.map(({ value }) => value)).toEqual(['-oalpha']);
+    expect((await resolveDynamicCompletion(cli, ['-o=am'])).candidates.map(({ value }) => value)).toEqual(['-o=amber']);
+    expect((await resolveDynamicCompletion(cli, ['-voal'])).candidates.map(({ value }) => value)).toEqual(['-voalpha']);
     expect((await resolveDynamicCompletion(cli, ['-v'])).argument).toBeUndefined();
     expect((await resolveDynamicCompletion(cli, ['-z'])).argument).toBeUndefined();
-    expect((await resolveDynamicCompletion(cli, ['--verbose=yes'])).argument)
-      .toBeUndefined();
+    expect((await resolveDynamicCompletion(cli, ['--verbose=yes'])).argument).toBeUndefined();
   });
 
   test('allows negative and hyphen values while stopping ordinary values', async () => {

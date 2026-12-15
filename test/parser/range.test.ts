@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   ErrorKind,
@@ -60,9 +61,7 @@ describe('range parser integer mode', () => {
   test('continues validating range bounds in integer mode', () => {
     expect(() => parsers.range(Number.NaN, 1, { integer: true })).toThrow(RangeError);
     expect(() => parsers.range(0, Number.POSITIVE_INFINITY, { integer: true })).toThrow(RangeError);
-    expect(() => parsers.range(2, 1, { integer: true })).toThrow(
-      'A parser range must have finite, ascending bounds',
-    );
+    expect(() => parsers.range(2, 1, { integer: true })).toThrow('A parser range must have finite, ascending bounds');
   });
 
   test('rejects non-boolean integer settings', () => {
@@ -91,7 +90,10 @@ describe('range parser integer mode', () => {
     });
     expect(cli.tryParse(['--port', '65536'])).toMatchObject({
       type: 'error',
-      error: { kind: ErrorKind.InvalidValue, message: 'invalid value \'65536\' for \'--port\': expected an integer from 1 to 65535' },
+      error: {
+        kind: ErrorKind.InvalidValue,
+        message: 'invalid value \'65536\' for \'--port\': expected an integer from 1 to 65535',
+      },
     });
   });
 });

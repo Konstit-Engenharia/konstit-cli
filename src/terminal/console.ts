@@ -1,6 +1,8 @@
 import { writeSync } from 'node:fs';
+
 import type { OutputColor } from './color.js';
 import type { OutputChannel } from './output.js';
+
 import { styleText } from './style.js';
 
 /** A synchronous sink whose return value is ignored. Promise-returning sinks are incompatible. */
@@ -39,7 +41,7 @@ export interface HandlerConsole {
 
 function formatConsole(data: readonly unknown[], colors: boolean): string {
   const inspect = (value: unknown) => Bun.inspect(value, { colors });
-  const inspectValue = (value: unknown) => typeof value === 'string' ? value : inspect(value);
+  const inspectValue = (value: unknown) => (typeof value === 'string' ? value : inspect(value));
   const first = data[0];
   if (data.length < 2 || typeof first !== 'string' || !first.includes('%')) {
     return data.map(inspectValue).join(' ');

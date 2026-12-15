@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   option,
@@ -92,16 +93,18 @@ describe('completion feature integration', () => {
         }),
       ],
       argsOverrideSelf: true,
-      subcommands: [command('child', {
-        args: [
-          option('target', parsers.string, {
-            complete: (context) => {
-              contexts.push(context);
-              return ['done'];
-            },
-          }),
-        ],
-      })],
+      subcommands: [
+        command('child', {
+          args: [
+            option('target', parsers.string, {
+              complete: (context) => {
+                contexts.push(context);
+                return ['done'];
+              },
+            }),
+          ],
+        }),
+      ],
     });
 
     const result = await resolveDynamicCompletion(cli, [
@@ -159,17 +162,14 @@ describe('completion feature integration', () => {
       choices: [{ value: 'canonical', describe: 'Canonical mode' }],
     };
     const fallbackCli = command('enum-fallback', {
-      args: [
-        option('alias', aliasOnly),
-        option('canonical', noCompletions),
-      ],
+      args: [option('alias', aliasOnly), option('canonical', noCompletions)],
     });
-    expect(
-      (await resolveDynamicCompletion(fallbackCli, ['--alias', ''])).candidates,
-    ).toEqual([{ value: 'fast', description: 'Fast mode' }]);
-    expect(
-      (await resolveDynamicCompletion(fallbackCli, ['--canonical', ''])).candidates,
-    ).toEqual([{ value: 'canonical', description: 'Canonical mode' }]);
+    expect((await resolveDynamicCompletion(fallbackCli, ['--alias', ''])).candidates).toEqual([
+      { value: 'fast', description: 'Fast mode' },
+    ]);
+    expect((await resolveDynamicCompletion(fallbackCli, ['--canonical', ''])).candidates).toEqual([
+      { value: 'canonical', description: 'Canonical mode' },
+    ]);
     for (const shell of ['zsh', 'fish', 'powershell'] as const) {
       const script = generateCompletion(fallbackCli, shell);
       expect(script).toContain('Canonical mode');
@@ -185,22 +185,20 @@ describe('completion feature integration', () => {
     const mappedCli = command('mapped-completion', {
       args: [option('value', mapped)],
     });
-    expect(
-      (await resolveDynamicCompletion(mappedCli, ['--value', ''])).candidates,
-    ).toEqual([{ value: 'custom' }]);
+    expect((await resolveDynamicCompletion(mappedCli, ['--value', ''])).candidates).toEqual([{ value: 'custom' }]);
   });
 
   test('recognizes zero-value options before completing the next option', async () => {
-    for (
-      const [index, optional,] of [
-        option('optional', parsers.string, { numArgs: { min: 0, max: 1 } }),
-        option('optional', parsers.string, { numArgs: 0 }),
-      ].entries()
-    ) {
-      let received: {
-        values: Readonly<Record<string, unknown>>;
-        rawValues: Readonly<Record<string, readonly string[]>>;
-      } | undefined;
+    for (const [index, optional,] of [
+      option('optional', parsers.string, { numArgs: { min: 0, max: 1 } }),
+      option('optional', parsers.string, { numArgs: 0 }),
+    ].entries()) {
+      let received:
+        | {
+          values: Readonly<Record<string, unknown>>;
+          rawValues: Readonly<Record<string, readonly string[]>>;
+        }
+        | undefined;
       const cli = command('zero-values', {
         args: [
           optional,
@@ -214,11 +212,7 @@ describe('completion feature integration', () => {
         ],
         defaultIf: [{ source: 'optional', target: 'derived', value: 'explicit' }],
       });
-      const result = await resolveDynamicCompletion(cli, [
-        '--optional',
-        '--target',
-        '',
-      ]);
+      const result = await resolveDynamicCompletion(cli, ['--optional', '--target', '']);
       expect(result.argument?.name).toBe('target');
       expect(received?.values['optional']).toEqual(index === 0 ? undefined : []);
       expect(received?.rawValues['optional']).toEqual([]);
@@ -227,9 +221,11 @@ describe('completion feature integration', () => {
   });
 
   test('keeps parent conditional globals visible after child entry while preserving shadowed locals', async () => {
-    let received: {
-      values: Readonly<Record<string, unknown>>;
-    } | undefined;
+    let received:
+      | {
+        values: Readonly<Record<string, unknown>>;
+      }
+      | undefined;
     const cli = command('scoped-completion', {
       args: [
         option('mode', parsers.enum(['release']), {
@@ -243,17 +239,19 @@ describe('completion feature integration', () => {
         { source: 'mode', equals: 'release', target: 'intermediate', value: 'from-mode' },
         { source: 'intermediate', equals: 'from-mode', target: 'output', value: 'global-output' },
       ],
-      subcommands: [command('child', {
-        args: [
-          option('intermediate', parsers.string),
-          option('target', parsers.string, {
-            complete: (context) => {
-              received = context;
-              return ['done'];
-            },
-          }),
-        ],
-      })],
+      subcommands: [
+        command('child', {
+          args: [
+            option('intermediate', parsers.string),
+            option('target', parsers.string, {
+              complete: (context) => {
+                received = context;
+                return ['done'];
+              },
+            }),
+          ],
+        }),
+      ],
     });
 
     const result = await resolveDynamicCompletion(cli, [
@@ -331,11 +329,7 @@ printf 'VALUES:%s\n' "\${COMPREPLY[*]}"
       expect(script).not.toContain('secret');
       expect(script).not.toContain('Hidden mode');
     }
-    expect(powerShell).toContain(
-      '[pscustomobject]@{ Value = \'Fast\'; Description = \'Fast mode\' }',
-    );
-    expect(powerShell).toContain(
-      '[pscustomobject]@{ Value = \'Safe\'; Description = \'Safe mode\' }',
-    );
+    expect(powerShell).toContain('[pscustomobject]@{ Value = \'Fast\'; Description = \'Fast mode\' }');
+    expect(powerShell).toContain('[pscustomobject]@{ Value = \'Safe\'; Description = \'Safe mode\' }');
   });
 });

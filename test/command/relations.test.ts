@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   ErrorKind,
@@ -22,10 +23,15 @@ describe('requirements and argument group conflicts', () => {
     expect(() =>
       command('tool', {
         args: [flag('source'), flag('target')],
-        requiredIfAny: [{
-          conditions: [['source', true], ['source', true]],
-          target: 'target',
-        }],
+        requiredIfAny: [
+          {
+            conditions: [
+              ['source', true],
+              ['source', true],
+            ],
+            target: 'target',
+          },
+        ],
       } as never)
     ).toThrow('duplicate conditions');
 
@@ -37,19 +43,19 @@ describe('requirements and argument group conflicts', () => {
           { name: 'choice', members: ['target'] },
         ],
       } as never)
-    )
-      .toThrow('Duplicate argument group');
+    ).toThrow('Duplicate argument group');
     expect(() =>
       command('tool', {
         args: [flag('source'), flag('target')],
-        groups: [{
-          name: 'choice',
-          members: ['source'],
-          requires: ['target', 'target'],
-        }],
+        groups: [
+          {
+            name: 'choice',
+            members: ['source'],
+            requires: ['target', 'target'],
+          },
+        ],
       } as never)
-    )
-      .toThrow('duplicate requires');
+    ).toThrow('duplicate requires');
 
     expect(() =>
       command('tool', {
@@ -61,18 +67,14 @@ describe('requirements and argument group conflicts', () => {
 
   test('matches relation values collected into arrays', () => {
     const cli = command('tool', {
-      args: [
-        option('mode', parsers.string, { repeatable: true }),
-        option('config'),
-      ],
+      args: [option('mode', parsers.string, { repeatable: true }), option('config')],
       requiresIf: [['mode', 'prod', 'config']],
     });
 
-    expect(cli.tryParse(['--mode', 'dev', '--mode', 'prod']))
-      .toMatchObject({
-        ok: false,
-        error: { kind: ErrorKind.MissingDependency },
-      });
+    expect(cli.tryParse(['--mode', 'dev', '--mode', 'prod'])).toMatchObject({
+      ok: false,
+      error: { kind: ErrorKind.MissingDependency },
+    });
   });
 
   test('reports all members in a non-multiple group conflict', () => {

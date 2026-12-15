@@ -7,10 +7,7 @@ import type { ArgumentDefinition } from './types.js';
  * @param {readonly unknown[]} values - Resolved argument values.
  * @returns {string | undefined} Failure message, or undefined when the values pass.
  */
-export function uniquenessIssue(
-  { uniqueBy }: ArgumentDefinition,
-  values: readonly unknown[],
-): string | undefined {
+export function uniquenessIssue({ uniqueBy }: ArgumentDefinition, values: readonly unknown[]): string | undefined {
   if (uniqueBy === undefined) {
     return new Set(values).size === values.length ? undefined : 'values must be unique';
   }

@@ -78,7 +78,7 @@ import {
   type InvokeResult,
 } from '@konstit/cli/testing';
 
-type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends (<Value>() => Value extends Right ? 1 : 2) ? true : false;
+type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends <Value>() => Value extends Right ? 1 : 2 ? true : false;
 type Expect<Value extends true> = Value;
 
 const filter = parsers.map(parsers.pair(parsers.integer, parsers.string), ({ key, value }) => ({ column: key, value }));
@@ -90,12 +90,28 @@ const _queue: ValueParser<readonly [string, 'auto' | number]> = parsers.tuple([p
 const recordOptions: RecordParserOptions = { separator: ';', keyValueSeparator: ':', maxItems: 2 };
 const limits = parsers.record(parsers.enum(['web', 'api']), workers, recordOptions);
 const serverOptions: ObjectParserOptions = { ignoreCase: true, separator: ';', keyValueSeparator: ':' };
-const port = { parser: parsers.integer, aliases: ['p'], describe: 'TCP port', default: 8080 } satisfies ObjectField<number>;
-const server = parsers.object({ host: parsers.string, port, name: { parser: parsers.string, required: false } }, serverOptions);
-type _Server = Expect<Equal<typeof server, ValueParser<{ readonly host: string; readonly port: number; readonly name?: string; }>>>;
-type _Limits = Expect<Equal<typeof limits, ValueParser<{ readonly web?: 'auto' | number; readonly api?: 'auto' | number; }>>>;
+const port = {
+  parser: parsers.integer,
+  aliases: ['p'],
+  describe: 'TCP port',
+  default: 8080,
+} satisfies ObjectField<number>;
+const server = parsers.object(
+  { host: parsers.string, port, name: { parser: parsers.string, required: false } },
+  serverOptions,
+);
+type _Server = Expect<
+  Equal<typeof server, ValueParser<{ readonly host: string; readonly port: number; readonly name?: string; }>>
+>;
+type _Limits = Expect<
+  Equal<typeof limits, ValueParser<{ readonly web?: 'auto' | number; readonly api?: 'auto' | number; }>>
+>;
 const separator: PairParserOptions = { separator: '=' };
-const transform = parsers.pair(parsers.list(parsers.integer, targets), parsers.list(parsers.enum(['trim', 'upper'])), separator);
+const transform = parsers.pair(
+  parsers.list(parsers.integer, targets),
+  parsers.list(parsers.enum(['trim', 'upper'])),
+  separator,
+);
 const lines = command('lines', {
   camelCaseArgs: true,
   args: [
@@ -105,7 +121,7 @@ const lines = command('lines', {
     option('skip_rows', parsers.integer, { default: 0 }),
   ],
   validate(args) {
-    type _Entry = Expect<Equal<typeof args['zip-entry'], string | undefined>>;
+    type _Entry = Expect<Equal<(typeof args)['zip-entry'], string | undefined>>;
   },
   handler(args): void {
     type _Signature = Expect<Equal<typeof args, InferHandlerArgs<typeof lines>>>;
@@ -131,14 +147,14 @@ type _Converted = Expect<Equal<keyof InferHandlerArgs<typeof converted>, 'zipEnt
 type _Original = Expect<Equal<keyof InferHandlerArgs<typeof original>, 'zip-entry'>>;
 type _Parsed = Expect<Equal<Infer<typeof converted>, Infer<typeof original>>>;
 
-const deployExample: CommandExample = { command: 'tool --config app.json deploy --region us', description: 'Deploy to the US region.' };
+const deployExample: CommandExample = {
+  command: 'tool --config app.json deploy --region us',
+  description: 'Deploy to the US region.',
+};
 const deployArgsExample = { args: { region: 'eu' } } as const satisfies CommandExampleInput;
 const child = command('deploy', {
   examples: [deployExample, deployArgsExample],
-  args: [
-    option('region', parsers.enum(['us', 'eu']), { required: true }),
-    flag('dryRun'),
-  ],
+  args: [option('region', parsers.enum(['us', 'eu']), { required: true }), flag('dryRun')],
   requiresValue: [['dryRun', 'region', 'us']],
   validate({ region, dryRun }) {
     type _RegionIsExact = Expect<Equal<typeof region, 'us' | 'eu'>>;
@@ -191,22 +207,12 @@ type _InferContract = Expect<Equal<Actual, Expected>>;
 const _parser: ValueParser<number> = parsers.custom('PORT', Number);
 const pathParserOptions: PathParserOptions = { kind: 'file', mustExist: true };
 const _pathParser: ValueParser<string> = parsers.path(pathParserOptions);
-const outcome: ParseOutcome<Actual> = cli.parse([
-  '--config',
-  'tool.json',
-  'deploy',
-  '--region',
-  'us',
-]);
+const outcome: ParseOutcome<Actual> = cli.parse(['--config', 'tool.json', 'deploy', '--region', 'us']);
 const completionOptions: CompletionOptions = { dynamic: true };
 const _provider: DynamicCompletionProvider<Actual> = ({ values }) => {
   return values.config === 'tool.json' ? ['us', 'eu'] : [];
 };
-const _script: string = generateCompletion(
-  cli,
-  completionShells[0],
-  completionOptions,
-);
+const _script: string = generateCompletion(cli, completionShells[0], completionOptions);
 const _errorType: typeof CliError = CliError;
 
 function _checkBatchTypes(batches: AsyncIterable<readonly (readonly string[])[]>, write: OutputWriter) {
@@ -250,7 +256,11 @@ function _checkConsumerRunTypes() {
       return error.message;
     },
   };
-  const _invocation: Promise<InvokeResult> = invoke(cli, ['--config', 'tool.json', 'deploy', '--region', 'us'], invokeOptions);
+  const _invocation: Promise<InvokeResult> = invoke(
+    cli,
+    ['--config', 'tool.json', 'deploy', '--region', 'us'],
+    invokeOptions,
+  );
   const _configSchema: CommandConfigSchema = generateConfigSchema(cli);
   const _loadedConfig: Promise<CommandConfig> = loadConfig('tool.json');
   // @ts-expect-error a child parse result cannot replace the root result
@@ -298,11 +308,13 @@ function _checkConsumerMetadataTypes() {
   const port = parsers.refine(parsers.integer, (value) => value > 0, 'Expected a positive port');
   const _label: ValueParser<string> = parsers.map(port, (value) => `port:${value}`);
   const app = command('serve', {
-    args: [option('port', port, {
-      aliases: ['listen'],
-      deprecatedAliases: { listen: 'Use --port.' },
-      default: 3000,
-    })],
+    args: [
+      option('port', port, {
+        aliases: ['listen'],
+        deprecatedAliases: { listen: 'Use --port.' },
+        default: 3000,
+      }),
+    ],
     handler: ({ port: _port }) => {},
   });
   const config: InferConfig<typeof app> = { $schema: './serve.schema.json', values: { port: '8080' } };

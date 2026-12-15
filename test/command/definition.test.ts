@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   DisplayKind,
@@ -14,13 +15,8 @@ import { parse } from '../support/parse';
 
 describe('command definitions and registration', () => {
   test('rejects invalid command names and empty required subcommands', () => {
-    const createCommand = command as unknown as (
-      name: unknown,
-      options?: Record<string, unknown>,
-    ) => unknown;
-    expect(() => createCommand(123)).toThrow(
-      'Invalid command name: expected a string',
-    );
+    const createCommand = command as unknown as (name: unknown, options?: Record<string, unknown>) => unknown;
+    expect(() => createCommand(123)).toThrow('Invalid command name: expected a string');
 
     const subcommands = [] as ReturnType<typeof command>[];
     expect(() =>
@@ -41,7 +37,7 @@ describe('command definitions and registration', () => {
           visibleAliases: ['state'],
           aliases: ['s'],
           args: [flag('short')],
-          handler: ({ short }) => short ? 7 : 0,
+          handler: ({ short }) => (short ? 7 : 0),
         }),
       ],
       inferSubcommands: true,
@@ -72,9 +68,7 @@ describe('command definitions and registration', () => {
     });
     expect(await cli.run(['s', '--short'])).toBe(7);
 
-    expect(parse(command('defaults', { defaultToHelp: false }), [])).toEqual(
-      {},
-    );
+    expect(parse(command('defaults', { defaultToHelp: false }), [])).toEqual({});
   });
 
   test('exposes only terminal command operations', () => {
@@ -97,27 +91,17 @@ describe('command definitions and registration', () => {
   });
 
   test('rejects duplicate command and argument registrations', () => {
-    expect(() => command('tool', { aliases: ['run', 'run'] })).toThrow(
-      'Duplicate command alias',
-    );
-    expect(() => command('tool', { aliases: ['tool'] })).toThrow(
-      'Duplicate command alias',
-    );
+    expect(() => command('tool', { aliases: ['run', 'run'] })).toThrow('Duplicate command alias');
+    expect(() => command('tool', { aliases: ['tool'] })).toThrow('Duplicate command alias');
 
     expect(() =>
       command('tool', {
-        subcommands: [
-          command('first', { aliases: ['shared'] }),
-          command('shared'),
-        ],
+        subcommands: [command('first', { aliases: ['shared'] }), command('shared')],
       })
     ).toThrow('Duplicate subcommand name or alias');
     expect(() =>
       command('tool', {
-        subcommands: [
-          command('first', { aliases: ['shared'] }),
-          command('second', { aliases: ['shared'] }),
-        ],
+        subcommands: [command('first', { aliases: ['shared'] }), command('second', { aliases: ['shared'] })],
       })
     ).toThrow('Duplicate subcommand name or alias');
 
@@ -128,10 +112,7 @@ describe('command definitions and registration', () => {
     ).toThrow('Duplicate argument');
     expect(() =>
       command('tool', {
-        args: [
-          flag('first', { aliases: ['shared'] }),
-          flag('second', { aliases: ['shared'] }),
-        ],
+        args: [flag('first', { aliases: ['shared'] }), flag('second', { aliases: ['shared'] })],
       })
     ).toThrow('Duplicate long option');
     expect(() =>
@@ -141,10 +122,7 @@ describe('command definitions and registration', () => {
     ).toThrow('Duplicate subcommand name or alias');
     expect(() =>
       command('tool', {
-        subcommands: [
-          command('first', { aliases: ['shared'] }),
-          command('shared'),
-        ],
+        subcommands: [command('first', { aliases: ['shared'] }), command('shared')],
       })
     ).toThrow('Duplicate subcommand name or alias');
     expect(() =>
@@ -164,31 +142,29 @@ describe('command definitions and registration', () => {
   test('rejects invalid positional and inherited global layouts', () => {
     expect(() =>
       command('tool', {
-        args: [
-          positional('optional'),
-          positional('required', parsers.string, { required: true }),
-        ],
+        args: [positional('optional'), positional('required', parsers.string, { required: true })],
       })
-    )
-      .toThrow('required positional cannot follow');
+    ).toThrow('required positional cannot follow');
 
     const shortConflict = command('tool', {
       args: [flag('global', { short: 'g', global: true })],
-      subcommands: [command('child', {
-        args: [flag('local', { short: 'g' })],
-      })],
+      subcommands: [
+        command('child', {
+          args: [flag('local', { short: 'g' })],
+        }),
+      ],
     });
-    expect(() => parse(shortConflict, ['child']))
-      .toThrow('conflicts with inherited global');
+    expect(() => parse(shortConflict, ['child'])).toThrow('conflicts with inherited global');
 
     const longConflict = command('tool', {
       args: [flag('global', { aliases: ['shared'], global: true })],
-      subcommands: [command('child', {
-        args: [flag('local', { aliases: ['shared'] })],
-      })],
+      subcommands: [
+        command('child', {
+          args: [flag('local', { aliases: ['shared'] })],
+        }),
+      ],
     });
-    expect(() => parse(longConflict, ['child']))
-      .toThrow('conflicts with inherited global');
+    expect(() => parse(longConflict, ['child'])).toThrow('conflicts with inherited global');
   });
 
   test('rejects zero-width positional arguments', () => {
@@ -196,8 +172,7 @@ describe('command definitions and registration', () => {
       command('tool', {
         args: [positional('empty', parsers.string, { numArgs: 0 })],
       })
-    )
-      .toThrow('Positional \'empty\' must accept at least one value');
+    ).toThrow('Positional \'empty\' must accept at least one value');
   });
 });
 

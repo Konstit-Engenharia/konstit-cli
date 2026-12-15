@@ -1,3 +1,10 @@
+import type {
+  ArgumentArityMetadata,
+  ArgumentMetadata,
+  CommandMetadata,
+  MetadataValue,
+} from './types.js';
+
 import {
   groupHelpArguments,
   type HelpArgumentGroup,
@@ -8,29 +15,19 @@ import {
   renderPositionalUsage,
   renderValueCount,
 } from '../help/value-syntax.js';
-import type {
-  ArgumentArityMetadata,
-  ArgumentMetadata,
-  CommandMetadata,
-  MetadataValue,
-} from './types.js';
 
-export function metadataArgumentGroups(
-  command: CommandMetadata,
-): readonly HelpArgumentGroup<ArgumentMetadata>[] {
+export function metadataArgumentGroups(command: CommandMetadata): readonly HelpArgumentGroup<ArgumentMetadata>[] {
   return groupHelpArguments(
     [
       ...command.arguments.filter(({ kind }) => kind === 'positional'),
       ...command.inheritedArguments,
       ...command.arguments.filter(({ kind }) => kind !== 'positional'),
     ],
-    (argument) => argument.kind === 'positional' ? 'Arguments' : 'Options',
+    (argument) => (argument.kind === 'positional' ? 'Arguments' : 'Options'),
   );
 }
 
-export function metadataCommandGroups(
-  command: CommandMetadata,
-): readonly HelpArgumentGroup<CommandMetadata>[] {
+export function metadataCommandGroups(command: CommandMetadata): readonly HelpArgumentGroup<CommandMetadata>[] {
   return groupHelpArguments(command.subcommands, 'Commands');
 }
 
@@ -50,7 +47,9 @@ export function relationDescriptions(command: CommandMetadata): readonly string[
   }
   for (const { source, target, expected, valueCount } of command.conditionalRequirements) {
     const count = valueCount === undefined ? '' : ` with ${describeRequiredValueCount(valueCount)}`;
-    lines.push(`${markdownInline(source)} = ${formatMarkdownValue(expected)} requires ${markdownInline(target)}${count}`);
+    lines.push(
+      `${markdownInline(source)} = ${formatMarkdownValue(expected)} requires ${markdownInline(target)}${count}`,
+    );
   }
   for (const { source, target, expected } of command.requiresValue) {
     lines.push(`${markdownInline(source)} requires ${markdownInline(target)} = ${formatMarkdownValue(expected)}`);
@@ -81,12 +80,8 @@ export function relationDescriptions(command: CommandMetadata): readonly string[
 
 export function usageText(command: CommandMetadata): string {
   const allArguments = [...command.inheritedArguments, ...command.arguments];
-  const requiredOptions = allArguments.filter(
-    ({ kind, presence }) => kind !== 'positional' && presence === 'required',
-  );
-  const optionalOptions = allArguments.some(
-    ({ kind, presence }) => kind !== 'positional' && presence !== 'required',
-  );
+  const requiredOptions = allArguments.filter(({ kind, presence }) => kind !== 'positional' && presence === 'required');
+  const optionalOptions = allArguments.some(({ kind, presence }) => kind !== 'positional' && presence !== 'required');
   const positionals = command.arguments
     .filter(({ kind }) => kind === 'positional')
     .map((argument) => argumentSyntax(argument));
@@ -105,7 +100,9 @@ function argumentSyntax(argument: ArgumentMetadata): string {
     return renderPositionalUsage(argument, label);
   }
   const name = argument.long === undefined
-    ? argument.short === undefined ? argument.name : `-${argument.short}`
+    ? argument.short === undefined
+      ? argument.name
+      : `-${argument.short}`
     : `--${argument.long}`;
   if (argument.kind === 'flag' || argument.kind === 'count' || argument.maxValues === 0) {
     return name;
@@ -169,11 +166,7 @@ export function argumentDescription(argument: ArgumentMetadata): string {
   }
   if (argument.hasDefaultValue && !argument.sensitive) {
     const value = argument.defaultValues ?? argument.defaultValue;
-    details.push(
-      value === undefined
-        ? 'default: unavailable'
-        : `default: ${formatPlainValue(value)}`,
-    );
+    details.push(value === undefined ? 'default: unavailable' : `default: ${formatPlainValue(value)}`);
   }
   if (argument.hasDefaultMissingValue && !argument.sensitive) {
     details.push(

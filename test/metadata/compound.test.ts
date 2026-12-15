@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import { resolveDynamicCompletion } from '../../src/completion.js';
 import {
   command,
@@ -12,7 +13,10 @@ import {
 } from '../../src/index.js';
 
 test('describes nested list, pair, tuple and union inputs in declaration order', () => {
-  const target = parsers.union(parsers.path({ kind: 'file' }), parsers.custom('file', String, { completions: ['stdout'] }));
+  const target = parsers.union(
+    parsers.path({ kind: 'file' }),
+    parsers.custom('file', String, { completions: ['stdout'] }),
+  );
   const tuple = parsers.tuple([parsers.integer, target], { separator: ':' });
   const pair = parsers.pair(parsers.string, tuple, { separator: '=>' });
   const list = parsers.list(pair, { separator: ';;', maxItems: 3 });
@@ -49,17 +53,27 @@ test('describes nested list, pair, tuple and union inputs in declaration order',
   });
   const tupleMetadata = parser?.item?.value;
   const alternatives = tupleMetadata?.items?.[1]?.alternatives;
-  for (const node of [parser?.item, parser?.item?.key, tupleMetadata, tupleMetadata?.items, alternatives, alternatives?.[1]]) {
+  for (const node of [
+    parser?.item,
+    parser?.item?.key,
+    tupleMetadata,
+    tupleMetadata?.items,
+    alternatives,
+    alternatives?.[1],
+  ]) {
     expect(Object.isFrozen(node)).toBe(true);
   }
   expect(JSON.parse(JSON.stringify(parser))).toEqual(parser);
 });
 
 test('describes record keys and values recursively and filters hidden choices at every depth', () => {
-  const mode = parsers.enum([
-    { value: 'dev', aliases: ['local'], describe: 'Development' },
-    { value: 'internal', hide: true },
-  ], { ignoreCase: true });
+  const mode = parsers.enum(
+    [
+      { value: 'dev', aliases: ['local'], describe: 'Development' },
+      { value: 'internal', hide: true },
+    ],
+    { ignoreCase: true },
+  );
   const server = parsers.object({ mode: { parser: mode, aliases: ['m'], default: 'dev' } });
   const record = parsers.record(mode, parsers.union(server, parsers.integer), {
     separator: ';',

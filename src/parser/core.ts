@@ -51,7 +51,12 @@ type CompoundSchema =
   | ObjectSchema
   | { readonly kind: 'union'; readonly alternatives: readonly ValueParser<unknown>[]; }
   | { readonly kind: 'tuple'; readonly separator: string; readonly fields: readonly ValueParser<unknown>[]; }
-  | { readonly kind: 'list'; readonly separator: string; readonly item: ValueParser<unknown>; readonly maxItems: number | undefined; }
+  | {
+    readonly kind: 'list';
+    readonly separator: string;
+    readonly item: ValueParser<unknown>;
+    readonly maxItems: number | undefined;
+  }
   | {
     readonly kind: 'record';
     readonly separator: string;
@@ -61,7 +66,12 @@ type CompoundSchema =
     readonly value: ValueParser<unknown>;
     readonly keyValueSeparator: string;
   }
-  | { readonly kind: 'pair'; readonly separator: string; readonly key: ValueParser<unknown>; readonly value: ValueParser<unknown>; };
+  | {
+    readonly kind: 'pair';
+    readonly separator: string;
+    readonly key: ValueParser<unknown>;
+    readonly value: ValueParser<unknown>;
+  };
 
 export type CompoundParser = CompoundSchema & {
   /** A wrapper replaced fragment suggestions while retaining the input schema. */
@@ -100,7 +110,9 @@ export type EnumCanonicalValue<Definition> = Definition extends string ? Definit
   : never;
 
 /** The possible canonical outputs of an enum parser. */
-export type EnumCanonicalValues<Definitions extends readonly EnumDefinition[]> = EnumCanonicalValue<Definitions[number]>;
+export type EnumCanonicalValues<Definitions extends readonly EnumDefinition[]> = EnumCanonicalValue<
+  Definitions[number]
+>;
 
 /** Settings accepted by parsers.range(). */
 export interface RangeParserOptions {
@@ -168,9 +180,7 @@ function validateEnumValue(value: unknown): asserts value is EnumValue {
   if (configured['hide'] !== undefined && typeof configured['hide'] !== 'boolean') {
     throw new TypeError('An enum value descriptor hide must be a boolean');
   }
-  const unsupported = Object.keys(configured).find(
-    (key) => !['value', 'aliases', 'describe', 'hide'].includes(key),
-  );
+  const unsupported = Object.keys(configured).find((key) => !['value', 'aliases', 'describe', 'hide'].includes(key));
   if (unsupported !== undefined) {
     throw new TypeError(`An enum value descriptor cannot configure ${unsupported}`);
   }
@@ -205,9 +215,7 @@ function normalizeEnumToken(input: string, ignoreCase: boolean): string {
 function copyEnumValue(choice: EnumValue): EnumValue {
   return Object.freeze({
     value: choice.value,
-    ...(choice.aliases === undefined
-      ? {}
-      : { aliases: Object.freeze([...choice.aliases]) }),
+    ...(choice.aliases === undefined ? {} : { aliases: Object.freeze([...choice.aliases]) }),
     ...(choice.describe === undefined ? {} : { describe: choice.describe }),
     ...(choice.hide === undefined ? {} : { hide: choice.hide }),
   });
@@ -226,10 +234,10 @@ function choicesMatchingCompletions(
     return choices;
   }
   const accepted = new Set(completions.map((value) => normalizeEnumToken(value, ignoreCase)));
-  return choices.filter((choice) =>
-    choice.hide !== true && [choice.value, ...(choice.aliases ?? [])].some(
-      (value) => accepted.has(normalizeEnumToken(value, ignoreCase)),
-    )
+  return choices.filter(
+    (choice) =>
+      choice.hide !== true
+      && [choice.value, ...(choice.aliases ?? [])].some((value) => accepted.has(normalizeEnumToken(value, ignoreCase))),
   );
 }
 
@@ -295,18 +303,10 @@ export function createValueParser<Value>(
   const parser = Object.freeze({
     label,
     parse,
-    ...(options.completions === undefined
-      ? {}
-      : { completions: Object.freeze([...options.completions]) }),
-    ...(options.completionHint === undefined
-      ? {}
-      : { completionHint: options.completionHint }),
-    ...(metadata.choices === undefined
-      ? {}
-      : { choices: copyEnumValues(metadata.choices) }),
-    ...(metadata.ignoreCase === undefined
-      ? {}
-      : { ignoreCase: metadata.ignoreCase }),
+    ...(options.completions === undefined ? {} : { completions: Object.freeze([...options.completions]) }),
+    ...(options.completionHint === undefined ? {} : { completionHint: options.completionHint }),
+    ...(metadata.choices === undefined ? {} : { choices: copyEnumValues(metadata.choices) }),
+    ...(metadata.ignoreCase === undefined ? {} : { ignoreCase: metadata.ignoreCase }),
   });
   if (metadata.compound !== undefined) {
     compounds.set(parser, Object.freeze(metadata.compound));
@@ -333,7 +333,9 @@ function composedParserMetadata<Value>(
 ): ParserMetadata {
   const compound = compoundOf(parser);
   return {
-    compound: compound === undefined || options.completions === undefined ? compound : { ...compound, wholeTokenCompletions: true },
+    compound: compound === undefined || options.completions === undefined
+      ? compound
+      : { ...compound, wholeTokenCompletions: true },
     ...(choices === undefined ? {} : { choices }),
     ...(parser.ignoreCase === undefined ? {} : { ignoreCase: parser.ignoreCase }),
   };
@@ -485,7 +487,13 @@ function validateEnumParserOptions(options: unknown): asserts options is EnumPar
 export function createLiteralParser<const Value extends string | number | bigint | boolean | null>(
   value: Value,
 ): ValueParser<Value> {
-  if (value !== null && typeof value !== 'string' && typeof value !== 'boolean' && typeof value !== 'bigint' && !Number.isFinite(value)) {
+  if (
+    value !== null
+    && typeof value !== 'string'
+    && typeof value !== 'boolean'
+    && typeof value !== 'bigint'
+    && !Number.isFinite(value)
+  ) {
     throw new TypeError('A literal must be a string, finite number, bigint, boolean, or null');
   }
   const token = String(value);
@@ -526,9 +534,7 @@ export function createEnumParser<const Values extends readonly [EnumDefinition, 
     validateEnumValue(definition);
     return {
       value: definition.value,
-      ...(definition.aliases === undefined
-        ? {}
-        : { aliases: [...definition.aliases] }),
+      ...(definition.aliases === undefined ? {} : { aliases: [...definition.aliases] }),
       ...(definition.describe === undefined ? {} : { describe: definition.describe }),
       ...(definition.hide === undefined ? {} : { hide: definition.hide }),
     };
@@ -543,9 +549,7 @@ export function createEnumParser<const Values extends readonly [EnumDefinition, 
       lookup.set(key, choice.value);
     }
   }
-  const visibleValues = choices
-    .filter(({ hide }) => hide !== true)
-    .map(({ value }) => value);
+  const visibleValues = choices.filter(({ hide }) => hide !== true).map(({ value }) => value);
   const allowedText = visibleValues.join(', ');
   const parser = createValueParser(
     visibleValues.length === 0 ? 'value' : visibleValues.join('|'),
@@ -590,12 +594,8 @@ export function jsonParser(): ValueParser<unknown>;
  * @param {(value: unknown) => value is Value} guard - Type guard for decoded JSON.
  * @returns {ValueParser<Value>} Parser for decoded JSON values.
  */
-export function jsonParser<Value>(
-  guard: (value: unknown) => value is Value,
-): ValueParser<Value>;
-export function jsonParser<Value>(
-  guard?: (value: unknown) => value is Value,
-): ValueParser<unknown> {
+export function jsonParser<Value>(guard: (value: unknown) => value is Value): ValueParser<Value>;
+export function jsonParser<Value>(guard?: (value: unknown) => value is Value): ValueParser<unknown> {
   if (guard !== undefined && typeof guard !== 'function') {
     throw new TypeError('A JSON parser guard must be a function');
   }

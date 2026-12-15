@@ -38,14 +38,9 @@ function validateConfigValue(value: unknown, path: readonly string[]): void {
     if (Number.isSafeInteger(value) && value >= 0) {
       return;
     }
-    throw new TypeError(
-      `Invalid config value at '${path.join('.')}' (numbers must be nonnegative safe integers)`,
-    );
+    throw new TypeError(`Invalid config value at '${path.join('.')}' (numbers must be nonnegative safe integers)`);
   }
-  if (
-    Array.isArray(value)
-    && value.every((item) => typeof item === 'string')
-  ) {
+  if (Array.isArray(value) && value.every((item) => typeof item === 'string')) {
     return;
   }
   throw new TypeError(

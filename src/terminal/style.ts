@@ -4,17 +4,19 @@ import {
   lstatSync,
   statSync,
 } from 'node:fs';
-import { wrapAnsi } from './ansi.js';
+
 import type {
   AnsiColorFormat,
   OutputColor,
 } from './color.js';
+import type { OutputChannel } from './output.js';
+
+import { wrapAnsi } from './ansi.js';
 import {
   fileSequence,
   parseLsColors,
   type LsColors,
 } from './ls-colors.js';
-import type { OutputChannel } from './output.js';
 
 /** CSS colors and text attributes rendered for one output stream. */
 export interface StyleOptions {
@@ -62,9 +64,9 @@ export interface PathStyleOptions {
 
 /** Path styling options for callers that supply filesystem metadata. */
 export interface FileStyleOptions extends PathStyleOptions {
-  /** lstat metadata, null for a missing path, or omitted for suffix-only matching. */
+  /** Lstat metadata, null for a missing path, or omitted for suffix-only matching. */
   readonly stats?: FileStat | null;
-  /** stat metadata for a symlink target, null for a broken link, or omitted when unknown. */
+  /** Stat metadata for a symlink target, null for a broken link, or omitted when unknown. */
   readonly targetStats?: FileStat | null;
 }
 
@@ -118,16 +120,16 @@ export function styleText(text: string, options: StyleOptions, output: OutputCol
   return output.enabled ? wrapAnsi(text, opening) : text;
 }
 
-type PathInspection =
-  | { readonly kind: 'present'; readonly stats: FileStat; }
-  | { readonly kind: 'missing'; };
+type PathInspection = { readonly kind: 'present'; readonly stats: FileStat; } | { readonly kind: 'missing'; };
 
 function inspectPath(path: string, follow: boolean): PathInspection {
   try {
     return { kind: 'present', stats: follow ? statSync(path) : lstatSync(path) };
   } catch (error) {
     if (
-      typeof error === 'object' && error !== null && 'code' in error
+      typeof error === 'object'
+      && error !== null
+      && 'code' in error
       && (error.code === 'ENOENT' || error.code === 'ENOTDIR' || (follow && error.code === 'ELOOP'))
     ) {
       return { kind: 'missing' };
@@ -136,9 +138,12 @@ function inspectPath(path: string, follow: boolean): PathInspection {
   }
 }
 
-export function createStyle(colors: Readonly<Record<OutputChannel, OutputColor>>, lsColors: string | false | undefined): Style {
+export function createStyle(
+  colors: Readonly<Record<OutputChannel, OutputColor>>,
+  lsColors: string | false | undefined,
+): Style {
   let rules: LsColors | undefined;
-  const getRules = (): LsColors => rules ??= parseLsColors(lsColors || '');
+  const getRules = (): LsColors => (rules ??= parseLsColors(lsColors || ''));
 
   const link = (url: string | URL, options: LinkStyleOptions = {}): string => {
     const address = typeof url === 'string' ? url : url.href;
@@ -192,8 +197,14 @@ export function createStyle(colors: Readonly<Record<OutputChannel, OutputColor>>
     });
   };
 
-  return Object.freeze(Object.assign(
-    (text: string, options: StyleOptions): string => styleText(text, options, colors[options.stream ?? 'stdout']),
-    { link, file, path },
-  ));
+  return Object.freeze(
+    Object.assign(
+      (text: string, options: StyleOptions): string => styleText(text, options, colors[options.stream ?? 'stdout']),
+      {
+        link,
+        file,
+        path,
+      },
+    ),
+  );
 }

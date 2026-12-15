@@ -81,10 +81,7 @@ const commit = command('commit', {
   about: 'Record changes',
   enableJsonFlag: true,
   camelCaseArgs: true,
-  examples: [
-    { args: { message: 'Fix tag fetching' } },
-    { args: { 'amend': true, 'no-edit': true } },
-  ],
+  examples: [{ args: { message: 'Fix tag fetching' } }, { args: { 'amend': true, 'no-edit': true } }],
   args: [
     option('message', parsers.string, {
       short: 'm',
@@ -111,10 +108,12 @@ const completion = command('completion', {
   examples: [{ args: { shell: 'zsh' } }],
   handler: async ({ shell }, { stdout }) => {
     const { generateCompletion } = await import('../src/completion');
-    await stdout(generateCompletion(cli, shell, {
-      executable: 'tiny-git',
-      dynamic: true,
-    }));
+    await stdout(
+      generateCompletion(cli, shell, {
+        executable: 'tiny-git',
+        dynamic: true,
+      }),
+    );
   },
 });
 

@@ -15,9 +15,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const mainExport: string = '@konstit/cli';
 const completionExport: string = '@konstit/cli/completion';
 const testingExport: string = '@konstit/cli/testing';
-const cli = await import(mainExport) as typeof import('../src');
-const completion = await import(completionExport) as typeof import('../src/completion');
-const testing = await import(testingExport) as typeof import('../src/testing');
+const cli = (await import(mainExport)) as typeof import('../src');
+const completion = (await import(completionExport)) as typeof import('../src/completion');
+const testing = (await import(testingExport)) as typeof import('../src/testing');
 
 assert.equal(typeof cli.command, 'function');
 assert.equal(typeof cli.flag, 'function');
@@ -39,7 +39,10 @@ const queue = cli.parsers.tuple([cli.parsers.string, workers], { separator: ':' 
 assert.deepEqual(queue.parse('jobs:4'), ['jobs', 4]);
 assert.deepEqual(queue.parse('jobs:auto'), ['jobs', 'auto']);
 const limits = cli.parsers.record(cli.parsers.enum(['web', 'api']), workers);
-assert.deepEqual(Object.entries(limits.parse('web=4,api=auto')), [['web', 4], ['api', 'auto']]);
+assert.deepEqual(Object.entries(limits.parse('web=4,api=auto')), [
+  ['web', 4],
+  ['api', 'auto'],
+]);
 assert.throws(() => limits.parse('web=4,web=auto'), /duplicate record key/);
 const server = cli.parsers.object({
   host: cli.parsers.string,
@@ -50,9 +53,10 @@ assert.deepEqual({ ...server.parse('host=web,w=4') }, { host: 'web', workers: 4 
 const deploy = cli.command('deploy', { args: [cli.option('server', server), cli.option('limits', limits)] });
 const deployMetadata = cli.describeCommand(deploy);
 const previousDeploy = cli.command('deploy', { args: [cli.flag('legacy')] });
-assert.deepEqual(cli.diffCommands(previousDeploy, deployMetadata).map(({ kind, severity }) => [kind, severity]), [
-  ['argument-removed', 'breaking'],
-]);
+assert.deepEqual(
+  cli.diffCommands(previousDeploy, deployMetadata).map(({ kind, severity }) => [kind, severity]),
+  [['argument-removed', 'breaking']],
+);
 const workerField = deployMetadata.arguments[0]?.parser?.fields?.[1];
 assert.deepEqual(workerField, {
   name: 'workers',
@@ -65,10 +69,7 @@ assert.deepEqual(workerField, {
     label: 'auto|integer',
     kind: 'union',
     completions: ['auto'],
-    alternatives: [
-      { label: 'auto', completions: ['auto'], choices: [{ value: 'auto' }] },
-      { label: 'integer' },
-    ],
+    alternatives: [{ label: 'auto', completions: ['auto'], choices: [{ value: 'auto' }] }, { label: 'integer' }],
   },
 });
 assert.deepEqual(deployMetadata.arguments[1]?.parser?.value, workerField.parser);
@@ -80,7 +81,9 @@ assert.deepEqual((await completion.resolveDynamicCompletion(deploy, ['--server=h
 ]);
 const queues = cli.command('queues', { args: [cli.option('queue', queue)] });
 assert.deepEqual(cli.describeCommand(queues).arguments[0]?.parser?.items?.[1], workerField.parser);
-assert.deepEqual((await completion.resolveDynamicCompletion(queues, ['--queue=jobs:a'])).candidates, [{ value: '--queue=jobs:auto' }]);
+assert.deepEqual((await completion.resolveDynamicCompletion(queues, ['--queue=jobs:a'])).candidates, [
+  { value: '--queue=jobs:auto' },
+]);
 const transform = cli.parsers.pair(cli.parsers.integer, cli.parsers.list(cli.parsers.enum(['trim', 'upper'])));
 assert.deepEqual(transform.parse('1=trim,upper'), { key: 1, value: ['trim', 'upper'] });
 const plan = cli.command('plan', { args: [cli.option('transform', transform, { repeatable: true })] });
@@ -104,11 +107,7 @@ const configured = cli.command('validate', {
   examples: [{ command: 'validate status', description: 'Report the current status.' }],
   args: [
     cli.count('verbose', { global: true, short: 'v' }),
-    cli.option(
-      'color',
-      cli.parsers.enum(['auto', 'always', 'never']),
-      { global: true, default: 'auto' },
-    ),
+    cli.option('color', cli.parsers.enum(['auto', 'always', 'never']), { global: true, default: 'auto' }),
     cli.option('tag', cli.parsers.string, { repeatable: true }),
   ],
   subcommands: [cli.command('status', { helpHeading: 'Maintenance', handler: () => 4 })],
@@ -177,13 +176,15 @@ assert.deepEqual(parsed.value, {
 assert.deepEqual(cli.completionShells, completion.completionShells);
 
 const documented = cli.command('documented', {
-  args: [cli.option('port', cli.parsers.integer, {
-    aliases: ['listen'],
-    deprecatedAliases: { listen: 'Use --port.' },
-    default: 3000,
-    sensitive: true,
-  })],
-  validate: ({ port }) => port < 1 ? { argumentName: 'port', message: 'Port must be positive.' } : undefined,
+  args: [
+    cli.option('port', cli.parsers.integer, {
+      aliases: ['listen'],
+      deprecatedAliases: { listen: 'Use --port.' },
+      default: 3000,
+      sensitive: true,
+    }),
+  ],
+  validate: ({ port }) => (port < 1 ? { argumentName: 'port', message: 'Port must be positive.' } : undefined),
   handler: () => 0,
 });
 const fromValidation = documented.tryParse(['--port', '0']);
@@ -256,11 +257,14 @@ const defaults = cli.command('defaults', {
   args: [
     cli.option(
       'mode',
-      cli.parsers.enum([
-        { value: 'development', aliases: ['dev'] },
-        { value: 'production', aliases: ['prod'], describe: 'Production mode' },
-        { value: 'legacy', hide: true },
-      ], { ignoreCase: true }),
+      cli.parsers.enum(
+        [
+          { value: 'development', aliases: ['dev'] },
+          { value: 'production', aliases: ['prod'], describe: 'Production mode' },
+          { value: 'legacy', hide: true },
+        ],
+        { ignoreCase: true },
+      ),
       { default: 'development' },
     ),
     cli.option('port', cli.parsers.integer, { default: 3000 }),

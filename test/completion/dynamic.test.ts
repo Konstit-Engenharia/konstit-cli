@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   colorFlag,
   command,
@@ -27,9 +28,15 @@ describe('dynamic completion', () => {
         command('run', {
           version: '1.0',
           args: [
-            option('mode', parsers.enum(['json', 'text']), { short: 'm', aliases: ['format'], describe: 'Output mode' }),
+            option('mode', parsers.enum(['json', 'text']), {
+              short: 'm',
+              aliases: ['format'],
+              describe: 'Output mode',
+            }),
             option('query', parsers.string, {
-              complete: ({ commandPath, values }) => [`${commandPath.join('/')}:${String(values['profile'])}:${String(values['mode'])}`],
+              complete: ({ commandPath, values }) => [
+                `${commandPath.join('/')}:${String(values['profile'])}:${String(values['mode'])}`,
+              ],
             }),
             flag('secret', { hide: true }),
             positional('destination', parsers.enum(['north', 'south'])),
@@ -54,19 +61,23 @@ describe('dynamic completion', () => {
     expect(await resolveDynamicCompletion(cli, ['stauts'])).toMatchObject({ commandPath: ['tool'], candidates: [] });
     expect(names(await resolveDynamicCompletion(cli, ['status', '--s']))).toEqual(['--summary']);
     expect(names(await resolveDynamicCompletion(cli, ['--']))).toContain('--mode');
-    expect(await resolveDynamicCompletion(cli, ['--profile', 'status', '--mode', 'text', '--query', ''])).toMatchObject({
-      commandPath: ['tool', 'run'],
-      candidates: [{ value: 'tool/run:status:text' }],
-    });
+    expect(await resolveDynamicCompletion(cli, ['--profile', 'status', '--mode', 'text', '--query', ''])).toMatchObject(
+      {
+        commandPath: ['tool', 'run'],
+        candidates: [{ value: 'tool/run:status:text' }],
+      },
+    );
   });
 
   test('follows nested defaults without exposing hidden commands or bypassing positional policies', async () => {
     const cli = command('tool', {
       defaultSubcommand: 'group',
-      subcommands: [command('group', {
-        defaultSubcommand: 'leaf',
-        subcommands: [command('leaf', { args: [option('mode', parsers.enum(['json', 'text']))] })],
-      })],
+      subcommands: [
+        command('group', {
+          defaultSubcommand: 'leaf',
+          subcommands: [command('leaf', { args: [option('mode', parsers.enum(['json', 'text']))] })],
+        }),
+      ],
     });
     expect(await resolveDynamicCompletion(cli, ['--mode', 'j'])).toMatchObject({
       commandPath: ['tool', 'group', 'leaf'],
@@ -80,9 +91,14 @@ describe('dynamic completion', () => {
 
     const literal = command('tool', {
       defaultSubcommand: 'delegate',
-      subcommands: [command('delegate', {
-        args: [flag('internal'), positional('args', parsers.enum(['--payload']), { trailingVarArg: true, literal: true })],
-      })],
+      subcommands: [
+        command('delegate', {
+          args: [
+            flag('internal'),
+            positional('args', parsers.enum(['--payload']), { trailingVarArg: true, literal: true }),
+          ],
+        }),
+      ],
     });
     expect((await resolveDynamicCompletion(literal, ['--p'])).candidates).toEqual([{ value: '--payload' }]);
     expect((await resolveDynamicCompletion(literal, ['--i'])).candidates).toEqual([]);
@@ -225,12 +241,14 @@ describe('dynamic completion', () => {
   test('propagates config values for inherited globals across three command levels', async () => {
     const profiles: unknown[] = [];
     const leaf = command('leaf', {
-      args: [option('query', parsers.string, {
-        complete: ({ values }) => {
-          profiles.push(values['profile']);
-          return ['done'];
-        },
-      })],
+      args: [
+        option('query', parsers.string, {
+          complete: ({ values }) => {
+            profiles.push(values['profile']);
+            return ['done'];
+          },
+        }),
+      ],
     });
     const cli = command('tool', {
       args: [option('profile', parsers.string, { global: true })],
@@ -265,7 +283,10 @@ describe('dynamic completion', () => {
     const cli = command('tool', {
       args: [
         option('tags', parsers.string, { repeatable: true, defaultValues: ['default'] }),
-        option('empty', parsers.map(parsers.string, () => null)),
+        option(
+          'empty',
+          parsers.map(parsers.string, () => null),
+        ),
         option('query', parsers.string, {
           complete: (context) => {
             values = context.values;
@@ -286,17 +307,19 @@ describe('dynamic completion', () => {
     const value = option('value', parsers.string);
     const cli = command('tool', {
       args: [value],
-      subcommands: [command('run', {
-        args: [
-          value,
-          option('query', parsers.string, {
-            complete: (received) => {
-              context = received;
-              return ['done'];
-            },
-          }),
-        ],
-      })],
+      subcommands: [
+        command('run', {
+          args: [
+            value,
+            option('query', parsers.string, {
+              complete: (received) => {
+                context = received;
+                return ['done'];
+              },
+            }),
+          ],
+        }),
+      ],
     });
 
     await resolveDynamicCompletion(cli, ['run', '--query', ''], {
@@ -333,24 +356,21 @@ describe('dynamic completion', () => {
   test('resolves static values, aliases, inline options, and global options', async () => {
     const cli = command('tool', {
       args: [flag('verbose', { global: true })],
-      subcommands: [command('deploy', {
-        visibleAliases: ['push'],
-        args: [option('target', parsers.enum(['preview', 'production']))],
-      })],
+      subcommands: [
+        command('deploy', {
+          visibleAliases: ['push'],
+          args: [option('target', parsers.enum(['preview', 'production']))],
+        }),
+      ],
     });
 
     const value = await resolveDynamicCompletion(cli, ['push', '--target', 'pr']);
     expect(value.commandPath).toEqual(['tool', 'deploy']);
     expect(value.argument?.name).toBe('target');
-    expect(value.candidates.map(({ value }) => value)).toEqual([
-      'preview',
-      'production',
-    ]);
+    expect(value.candidates.map(({ value }) => value)).toEqual(['preview', 'production']);
 
     const inline = await resolveDynamicCompletion(cli, ['deploy', '--target=pre']);
-    expect(inline.candidates.map(({ value }) => value)).toEqual([
-      '--target=preview',
-    ]);
+    expect(inline.candidates.map(({ value }) => value)).toEqual(['--target=preview']);
 
     const global = await resolveDynamicCompletion(cli, ['deploy', '--v']);
     expect(global.candidates.map(({ value }) => value)).toContain('--verbose');
@@ -372,22 +392,20 @@ describe('dynamic completion', () => {
     let received: DynamicCompletionContext | undefined;
     const cli = command('tool', {
       args: [option('workspace', parsers.string, { global: true })],
-      subcommands: [command('deploy', {
-        args: [
-          option('region'),
-          option('package', parsers.string, {
-            complete: async (context) => {
-              await Promise.resolve();
-              received = context;
-              return [
-                { value: 'react', description: 'UI library' },
-                'redis',
-                'vue',
-              ];
-            },
-          }),
-        ],
-      })],
+      subcommands: [
+        command('deploy', {
+          args: [
+            option('region'),
+            option('package', parsers.string, {
+              complete: async (context) => {
+                await Promise.resolve();
+                received = context;
+                return [{ value: 'react', description: 'UI library' }, 'redis', 'vue'];
+              },
+            }),
+          ],
+        }),
+      ],
     });
 
     const result = await resolveDynamicCompletion(cli, [
@@ -400,10 +418,7 @@ describe('dynamic completion', () => {
       're',
     ]);
 
-    expect(result.candidates).toEqual([
-      { value: 'react', description: 'UI library' },
-      { value: 'redis' },
-    ]);
+    expect(result.candidates).toEqual([{ value: 'react', description: 'UI library' }, { value: 'redis' }]);
     expect(received?.current).toBe('re');
     expect(received?.commandPath).toEqual(['tool', 'deploy']);
     expect(received?.values).toMatchObject({ workspace: 'web', region: 'us-east' });
@@ -480,10 +495,7 @@ describe('dynamic completion', () => {
         }),
       ],
     });
-    await resolveDynamicCompletion(
-      repeatable,
-      ['--mode', '--mode', '--target', ''],
-    );
+    await resolveDynamicCompletion(repeatable, ['--mode', '--mode', '--target', '']);
     expect(repeated?.values['mode']).toEqual(['auto', 'auto']);
     expect(repeated?.rawValues['mode']).toEqual([]);
   });
@@ -520,14 +532,18 @@ describe('dynamic completion', () => {
       ],
       overrides: [['reset', 'format']],
       defaultIf: [{ source: 'format', equals: 'json', target: 'schema', value: 'schema.json' }],
-      subcommands: [command('run', {
-        args: [positional('query', parsers.string, {
-          complete: (context) => {
-            received = context;
-            return [];
-          },
-        })],
-      })],
+      subcommands: [
+        command('run', {
+          args: [
+            positional('query', parsers.string, {
+              complete: (context) => {
+                received = context;
+                return [];
+              },
+            }),
+          ],
+        }),
+      ],
     });
 
     await resolveDynamicCompletion(cli, ['run', '--format', 'json', '--reset', '']);
@@ -621,21 +637,20 @@ describe('dynamic completion', () => {
     let received: DynamicCompletionContext | undefined;
     try {
       const cli = command('tool', {
-        args: [
-          option('value', parsers.string, { env: envName }),
-          option('region', parsers.string, { env: envName }),
+        args: [option('value', parsers.string, { env: envName }), option('region', parsers.string, { env: envName })],
+        subcommands: [
+          command('run', {
+            args: [
+              option('value', parsers.string),
+              positional('query', parsers.string, {
+                complete: (context) => {
+                  received = context;
+                  return [];
+                },
+              }),
+            ],
+          }),
         ],
-        subcommands: [command('run', {
-          args: [
-            option('value', parsers.string),
-            positional('query', parsers.string, {
-              complete: (context) => {
-                received = context;
-                return [];
-              },
-            }),
-          ],
-        })],
       });
 
       await resolveDynamicCompletion(cli, ['run', '--value=child', '']);
@@ -655,48 +670,43 @@ describe('dynamic completion', () => {
 
   test('supports async iterables and delimiter-aware output', async () => {
     const cli = command('tool', {
-      args: [option('label', parsers.string, {
-        repeatable: true,
-        valueDelimiter: ',',
-        complete: async function*() {
-          yield 'bug';
-          await Promise.resolve();
-          yield 'build';
-          yield 'docs';
-        },
-      })],
+      args: [
+        option('label', parsers.string, {
+          repeatable: true,
+          valueDelimiter: ',',
+          complete: async function*() {
+            yield 'bug';
+            await Promise.resolve();
+            yield 'build';
+            yield 'docs';
+          },
+        }),
+      ],
     });
 
     const result = await resolveDynamicCompletion(cli, ['--label=docs,bu']);
     expect(result.current).toBe('bu');
-    expect(result.candidates.map(({ value }) => value)).toEqual([
-      '--label=docs,bug',
-      '--label=docs,build',
-    ]);
+    expect(result.candidates.map(({ value }) => value)).toEqual(['--label=docs,bug', '--label=docs,build']);
 
     const firstDelimitedValue = await resolveDynamicCompletion(cli, ['--label=bu']);
-    expect(firstDelimitedValue.candidates.map(({ value }) => value)).toEqual([
-      '--label=bug',
-      '--label=build',
-    ]);
+    expect(firstDelimitedValue.candidates.map(({ value }) => value)).toEqual(['--label=bug', '--label=build']);
   });
 
   test('tracks option arity before selecting the next completion target', async () => {
     const cli = command('tool', {
-      args: [option('pair', parsers.string, {
-        numArgs: 2,
-        complete: () => ['first', 'second'],
-      })],
+      args: [
+        option('pair', parsers.string, {
+          numArgs: 2,
+          complete: () => ['first', 'second'],
+        }),
+      ],
     });
 
     const second = await resolveDynamicCompletion(cli, ['--pair', 'first', 's']);
     expect(second.argument?.name).toBe('pair');
     expect(second.candidates.map(({ value }) => value)).toEqual(['second']);
 
-    const complete = await resolveDynamicCompletion(
-      cli,
-      ['--pair', 'first', 'second', ''],
-    );
+    const complete = await resolveDynamicCompletion(cli, ['--pair', 'first', 'second', '']);
     expect(complete.argument).toBeUndefined();
   });
 
@@ -720,10 +730,12 @@ describe('dynamic completion', () => {
   test('does not suggest options after the option terminator', async () => {
     const cli = command('demo', {
       args: [flag('verbose', { global: true })],
-      subcommands: [command('clean', {
-        version: '1.0.0',
-        args: [flag('obsolete')],
-      })],
+      subcommands: [
+        command('clean', {
+          version: '1.0.0',
+          args: [flag('obsolete')],
+        }),
+      ],
     });
 
     for (const current of ['', '-', '--o']) {
@@ -755,10 +767,7 @@ describe('dynamic completion', () => {
 
   test('only completes remaining positional values after the option terminator', async () => {
     const cli = command('demo', {
-      args: [
-        flag('obsolete'),
-        positional('file', parsers.enum(['file', '--file'])),
-      ],
+      args: [flag('obsolete'), positional('file', parsers.enum(['file', '--file']))],
       subcommands: [command('clean')],
     });
 
@@ -782,24 +791,24 @@ describe('dynamic completion', () => {
     expect(result.candidates.map(({ value }) => value)).toContain('--verbose');
 
     const invalid = command('bad', {
-      args: [option('value', parsers.string, {
-        complete: () => ['bad\nvalue'],
-      })],
+      args: [
+        option('value', parsers.string, {
+          complete: () => ['bad\nvalue'],
+        }),
+      ],
     });
     // oxlint-disable-next-line typescript/await-thenable -- Bun async matchers must be awaited.
-    await expect(
-      resolveDynamicCompletion(invalid, ['--value', '']),
-    ).rejects.toThrow('single-line');
+    await expect(resolveDynamicCompletion(invalid, ['--value', ''])).rejects.toThrow('single-line');
 
     const invalidTab = command('bad', {
-      args: [option('value', parsers.string, {
-        complete: () => ['bad\tvalue'],
-      })],
+      args: [
+        option('value', parsers.string, {
+          complete: () => ['bad\tvalue'],
+        }),
+      ],
     });
     // oxlint-disable-next-line typescript/await-thenable -- Bun async matchers must be awaited.
-    await expect(
-      resolveDynamicCompletion(invalidTab, ['--value', '']),
-    ).rejects.toThrow('without tabs');
+    await expect(resolveDynamicCompletion(invalidTab, ['--value', ''])).rejects.toThrow('without tabs');
   });
 
   test('applies CLI values over environment values for every argument shape', async () => {
@@ -876,34 +885,32 @@ describe('dynamic completion', () => {
 
   test('uses runtime minimum arity and negative-number stopping rules', async () => {
     const requiredBeforeChild = command('tool', {
-      args: [option('values', parsers.string, {
-        numArgs: { min: 2, max: 3 },
-        complete: () => ['next'],
-      })],
+      args: [
+        option('values', parsers.string, {
+          numArgs: { min: 2, max: 3 },
+          complete: () => ['next'],
+        }),
+      ],
       subcommands: [command('run')],
     });
-    const stillCollecting = await resolveDynamicCompletion(
-      requiredBeforeChild,
-      ['--values', 'one', 'run', 'n'],
-    );
+    const stillCollecting = await resolveDynamicCompletion(requiredBeforeChild, ['--values', 'one', 'run', 'n']);
     expect(stillCollecting.commandPath).toEqual(['tool']);
     expect(stillCollecting.argument?.name).toBe('values');
 
     const canStop = command('tool', {
-      args: [option('values', parsers.string, {
-        numArgs: { min: 1, max: 3 },
-      })],
-      subcommands: [command('run', {
-        visibleAliases: ['go'],
-        args: [flag('force')],
-      })],
+      args: [
+        option('values', parsers.string, {
+          numArgs: { min: 1, max: 3 },
+        }),
+      ],
+      subcommands: [
+        command('run', {
+          visibleAliases: ['go'],
+          args: [flag('force')],
+        }),
+      ],
     });
-    const child = await resolveDynamicCompletion(canStop, [
-      '--values',
-      'one',
-      'go',
-      '--f',
-    ]);
+    const child = await resolveDynamicCompletion(canStop, ['--values', 'one', 'go', '--f']);
     expect(child.commandPath).toEqual(['tool', 'run']);
     expect(child.candidates.map(({ value }) => value)).toContain('--force');
 
@@ -919,20 +926,10 @@ describe('dynamic completion', () => {
         }),
       ],
     });
-    await resolveDynamicCompletion(numbers, [
-      '--number',
-      '-.5',
-      '--query',
-      '',
-    ]);
+    await resolveDynamicCompletion(numbers, ['--number', '-.5', '--query', '']);
     expect(received?.rawValues['number']).toEqual(['-.5']);
 
-    await resolveDynamicCompletion(numbers, [
-      '--number',
-      '-2',
-      '--query',
-      '',
-    ]);
+    await resolveDynamicCompletion(numbers, ['--number', '-2', '--query', '']);
     expect(received?.rawValues['number']).toEqual(['-2']);
   });
 
@@ -967,17 +964,14 @@ describe('dynamic completion', () => {
   test('stops option values for a uniquely inferred subcommand', async () => {
     const cli = command('tool', {
       inferSubcommands: true,
-      args: [option('values', parsers.string, {
-        numArgs: { min: 1, max: 3 },
-      })],
+      args: [
+        option('values', parsers.string, {
+          numArgs: { min: 1, max: 3 },
+        }),
+      ],
       subcommands: [command('status', { args: [flag('child')] })],
     });
-    const result = await resolveDynamicCompletion(cli, [
-      '--values',
-      'one',
-      'sta',
-      '--c',
-    ]);
+    const result = await resolveDynamicCompletion(cli, ['--values', 'one', 'sta', '--c']);
     expect(result.commandPath).toEqual(['tool', 'status']);
     expect(result.candidates.map(({ value }) => value)).toContain('--child');
   });
@@ -985,20 +979,14 @@ describe('dynamic completion', () => {
   test('prefers an exact inferred subcommand over longer prefixes', async () => {
     const cli = command('tool', {
       inferSubcommands: true,
-      args: [option('values', parsers.string, {
-        numArgs: { min: 1, max: 3 },
-      })],
-      subcommands: [
-        command('foo', { args: [flag('exact-child')] }),
-        command('foobar', { args: [flag('long-child')] }),
+      args: [
+        option('values', parsers.string, {
+          numArgs: { min: 1, max: 3 },
+        }),
       ],
+      subcommands: [command('foo', { args: [flag('exact-child')] }), command('foobar', { args: [flag('long-child')] })],
     });
-    const result = await resolveDynamicCompletion(cli, [
-      '--values',
-      'one',
-      'foo',
-      '--e',
-    ]);
+    const result = await resolveDynamicCompletion(cli, ['--values', 'one', 'foo', '--e']);
     expect(result.commandPath).toEqual(['tool', 'foo']);
     expect(result.candidates.map(({ value }) => value)).toContain('--exact-child');
   });

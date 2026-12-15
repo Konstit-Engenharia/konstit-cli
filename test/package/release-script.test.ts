@@ -13,6 +13,7 @@ import {
   resolve,
 } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import { release } from '../../scripts/release';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -30,7 +31,11 @@ const steps = [
   { args: ['git', 'add', '--', 'package.json'], lastStage: 'manifest update', version: nextVersion },
   { args: ['git', 'commit', '-m', `release: ${tag}`], lastStage: 'manifest staging', version: nextVersion },
   { args: ['git', 'tag', '--annotate', tag, '--message', tag], lastStage: 'release commit', version: nextVersion },
-  { args: ['git', 'push', '--atomic', 'origin', 'main', `refs/tags/${tag}`], lastStage: 'local tag creation', version: nextVersion },
+  {
+    args: ['git', 'push', '--atomic', 'origin', 'main', `refs/tags/${tag}`],
+    lastStage: 'local tag creation',
+    version: nextVersion,
+  },
   { args: createReleaseCommand, lastStage: 'atomic push', version: nextVersion },
 ].map((step) => ({ ...step, command: step.args.join(' ') }));
 
@@ -81,8 +86,11 @@ async function simulateRelease(failAt?: string) {
           throw failure;
         }
       },
-    }).then(() => undefined, (error: unknown) => error);
-    return { commands, messages, error, failure, manifest: await Bun.file(manifestPath).json() as unknown };
+    }).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    return { commands, messages, error, failure, manifest: (await Bun.file(manifestPath).json()) as unknown };
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -97,23 +105,19 @@ describe('release script', () => {
     for (const invalid of ['v1.2.3', '1.2', '1.2.3-beta', '01.2.3']) {
       const result = run(invalid);
       expect(result.exitCode).toBe(2);
-      expect(result.stderr.toString()).toContain(
-        'expected an exact major.minor.patch version',
-      );
+      expect(result.stderr.toString()).toContain('expected an exact major.minor.patch version');
     }
   });
 
   test('rejects a version that is not greater before changing files', async () => {
-    const manifest = await Bun.file(resolve(root, 'package.json')).json() as {
+    const manifest = (await Bun.file(resolve(root, 'package.json')).json()) as {
       readonly version: string;
     };
     const before = await Bun.file(resolve(root, 'package.json')).text();
     const result = run(manifest.version);
 
     expect(result.exitCode).toBe(1);
-    expect(result.stderr.toString()).toContain(
-      `must be greater than current version ${manifest.version}`,
-    );
+    expect(result.stderr.toString()).toContain(`must be greater than current version ${manifest.version}`);
     expect(await Bun.file(resolve(root, 'package.json')).text()).toBe(before);
   });
 

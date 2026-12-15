@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   dynamicCompletionEnvironment,
   resolveDynamicCompletion,
@@ -17,7 +18,7 @@ import {
 } from '../../src/index.js';
 import { invoke } from '../../src/testing.js';
 
-type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends (<T>() => T extends Right ? 1 : 2) ? true : false;
+type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends <T>() => T extends Right ? 1 : 2 ? true : false;
 type Expect<Value extends true> = Value;
 
 const server = parsers.object({
@@ -66,7 +67,12 @@ test('infers named fields in any order and fills only omitted defaults', () => {
   expect(Object.hasOwn(result, 'name')).toBe(false);
   expect(Object.isFrozen(result)).toBe(true);
   expect(Object.getPrototypeOf(result)).toBeNull();
-  expect(server.parse('secure=yes,name=,port=443,host= a=b ')).toEqual({ host: ' a=b ', port: 443, secure: true, name: '' });
+  expect(server.parse('secure=yes,name=,port=443,host= a=b ')).toEqual({
+    host: ' a=b ',
+    port: 443,
+    secure: true,
+    name: '',
+  });
 });
 
 test('preserves parsed defaults, literal unions and optional field absence', () => {
@@ -96,18 +102,27 @@ test('preserves parsed defaults, literal unions and optional field absence', () 
 
 test('snapshots field settings and accepts ordinary names that shadow object properties', () => {
   const options = { separator: '::', keyValueSeparator: '=>', ignoreCase: true };
-  const parser = parsers.object({
-    ['__proto__']: { parser: parsers.string },
-    constructor: { parser: parsers.integer, required: true },
-    toString: { parser: parsers.boolean, required: false, default: false },
-  }, options);
+  const parser = parsers.object(
+    {
+      ['__proto__']: { parser: parsers.string },
+      constructor: { parser: parsers.integer, required: true },
+      toString: { parser: parsers.boolean, required: false, default: false },
+    },
+    options,
+  );
   options.ignoreCase = false;
   options.separator = ',';
   const result = parser.parse('Constructor=>3::__PROTO__=>a=>b');
   expect(Object.getPrototypeOf(result)).toBeNull();
-  expect(Object.entries(result)).toEqual([['__proto__', 'a=>b'], ['constructor', 3], ['toString', false]]);
+  expect(Object.entries(result)).toEqual([
+    ['__proto__', 'a=>b'],
+    ['constructor', 3],
+    ['toString', false],
+  ]);
   expect(() => parser.parse('constructor=>3')).toThrow('missing required object field (__proto__)');
-  expect(() => parser.parse('__proto__=>a::constructor=>3::CONSTRUCTOR=>2')).toThrow('duplicate object field (constructor)');
+  expect(() => parser.parse('__proto__=>a::constructor=>3::CONSTRUCTOR=>2')).toThrow(
+    'duplicate object field (constructor)',
+  );
   expect(() => server.parse('HOST=x')).toThrow('unknown object field');
 });
 
@@ -142,7 +157,9 @@ test('rejects invalid shapes, descriptors and ambiguous settings at construction
   ]) {
     expect(() => parsers.object({ id: parsers.integer }, options as never)).toThrow(TypeError);
   }
-  expect(() => parsers.object({ x: parsers.string, X: parsers.integer }, { ignoreCase: true })).toThrow('Ambiguous object field');
+  expect(() => parsers.object({ x: parsers.string, X: parsers.integer }, { ignoreCase: true })).toThrow(
+    'Ambiguous object field',
+  );
 });
 
 test('resolves aliases to declared names across argv, environment, config and diagnostics', () => {
@@ -154,7 +171,9 @@ test('resolves aliases to declared names across argv, environment, config and di
     },
     { ignoreCase: true },
   );
-  true satisfies Expect<Equal<typeof parser, ValueParser<{ readonly host: string; readonly port: number; readonly label?: string; }>>>;
+  true satisfies Expect<
+    Equal<typeof parser, ValueParser<{ readonly host: string; readonly port: number; readonly label?: string; }>>
+  >;
   expect(parser.parse('H=web,L=public')).toEqual({ host: 'web', port: 80, label: 'public' });
   const app = command('app', { args: [option('server', parser, { env: 'SERVER' })] });
   expect(app.parse(['--server=ADDRESS=web,p=0'])).toMatchObject({ value: { server: { host: 'web', port: 0 } } });
@@ -173,7 +192,9 @@ test('rejects invalid field metadata and ambiguous aliases under the configured 
   for (const aliases of [null, 'h', [1], [''], ['a,b'], ['a=b'], ['bad\nname'], Array(1)]) {
     expect(() => parsers.object({ host: { parser: parsers.string, aliases: aliases as never } })).toThrow(TypeError);
   }
-  expect(() => parsers.object({ port: { parser: parsers.integer, describe: 1 as never } })).toThrow('description must be a string');
+  expect(() => parsers.object({ port: { parser: parsers.integer, describe: 1 as never } })).toThrow(
+    'description must be a string',
+  );
   const field = (...aliases: string[]) => ({ parser: parsers.string, aliases });
   const ambiguousShapes: Parameters<typeof parsers.object>[0][] = [
     { host: field('host') },
@@ -197,21 +218,28 @@ test('completes canonical fields once and preserves aliases and descriptions thr
     aliases,
     describe: 'Run mode',
   };
-  const settings = parsers.object({ mode, enabled: parsers.boolean }, { ignoreCase: true, separator: ';', keyValueSeparator: '=>' });
+  const settings = parsers.object(
+    { mode, enabled: parsers.boolean },
+    { ignoreCase: true, separator: ';', keyValueSeparator: '=>' },
+  );
   const parser = parsers.object({ settings: { parser: settings, aliases: ['cfg'], describe: 'Settings' } });
   aliases[0] = 'changed';
   mode.describe = 'Changed';
   const app = command('app', { args: [option('input', parser), option('secret', parser, { sensitive: true })] });
   const complete = async (input: string) => (await resolveDynamicCompletion(app, ['--input=' + input])).candidates;
   expect(await complete('')).toEqual([{ value: '--input=settings=', description: 'Settings' }]);
-  expect(await complete('cfg=enabled=>true;M')).toEqual([{ value: '--input=cfg=enabled=>true;mode=>', description: 'Run mode' }]);
+  expect(await complete('cfg=enabled=>true;M')).toEqual([
+    { value: '--input=cfg=enabled=>true;mode=>', description: 'Run mode' },
+  ]);
   expect(await complete('cfg=M=>p')).toEqual([{ value: '--input=cfg=M=>prod', description: 'Production' }]);
   expect(await complete('cfg=m=>prod;')).toEqual([{ value: '--input=cfg=m=>prod;enabled=>' }]);
   expect(await complete('cfg=mode=>prod;m=>')).toEqual([]);
   expect(await complete('cfg=changed=>')).toEqual([]);
   expect(await complete('cfg=m=>prod;enabled=>true,')).toEqual([]);
   expect(parser.parse('cfg=m=>prod;enabled=>true')).toEqual({ settings: { mode: 'prod', enabled: true } });
-  expect(app.tryParse(['--input=cfg=M=>bad;enabled=>true'])).toMatchObject({ error: { valuePath: ['settings', 'mode'] } });
+  expect(app.tryParse(['--input=cfg=M=>bad;enabled=>true'])).toMatchObject({
+    error: { valuePath: ['settings', 'mode'] },
+  });
   expect((await resolveDynamicCompletion(app, ['--secret=cfg='])).candidates).toEqual([]);
   const result = await invoke(app, ['--input=cfg=mo'], { env: { [dynamicCompletionEnvironment]: '1' } });
   const hex = (text: string) => Buffer.from(text).toString('hex');
@@ -242,7 +270,10 @@ test('reports field names, structural positions and repeatable occurrences', () 
 test('combines objects with lists, pairs and nested objects in JSON diagnostics', async () => {
   const target = parsers.object({
     server: parsers.object(
-      { ports: parsers.list(parsers.integer, { separator: '+' }), mode: parsers.union(parsers.literal('auto'), parsers.integer) },
+      {
+        ports: parsers.list(parsers.integer, { separator: '+' }),
+        mode: parsers.union(parsers.literal('auto'), parsers.integer),
+      },
       { separator: ';', keyValueSeparator: ':', ignoreCase: true },
     ),
   });
@@ -256,7 +287,12 @@ test('combines objects with lists, pairs and nested objects in JSON diagnostics'
 
 test('parses one token per occurrence across input sources and preserves redaction', async () => {
   expect(deploy.parse(['--server=host=api', '--server', 'host=web,port=443'])).toMatchObject({
-    value: { server: [{ host: 'api', port: 8080 }, { host: 'web', port: 443 }] },
+    value: {
+      server: [
+        { host: 'api', port: 8080 },
+        { host: 'web', port: 443 },
+      ],
+    },
   });
   expect(deploy.tryParse(['--server=host=api', '--server=host=api,port=443'])).toMatchObject({
     error: { kind: ErrorKind.InvalidValue },
@@ -284,7 +320,11 @@ test('suggests unused field assignments and delegates to active parsers without 
   const complete = async (raw: string) =>
     (await resolveDynamicCompletion(deploy, ['--server=' + raw])).candidates.map(({ value }) => value);
   expect(await complete('')).toEqual(['--server=host=', '--server=port=', '--server=secure=', '--server=name=']);
-  expect(await complete('host=api,')).toEqual(['--server=host=api,port=', '--server=host=api,secure=', '--server=host=api,name=']);
+  expect(await complete('host=api,')).toEqual([
+    '--server=host=api,port=',
+    '--server=host=api,secure=',
+    '--server=host=api,name=',
+  ]);
   expect(await complete('host=api,s')).toEqual(['--server=host=api,secure=']);
   expect(await complete('host=a=b,secure=t')).toEqual(['--server=host=a=b,secure=true']);
   for (const invalid of ['missing,', 'unknown=a,', 'host=a,host=b,', 'secure=true,secure=', 'bad=', 'HOST']) {
@@ -305,8 +345,18 @@ test('suggests unused field assignments and delegates to active parsers without 
     },
     { ignoreCase: true },
   );
-  const app = command('tool', { args: [option('input', parsers.map(parser, (value) => value.data))] });
-  expect(await resolveDynamicCompletion(app, ['--input', 'ID=x,D'])).toMatchObject({ current: 'D', candidates: [{ value: 'ID=x,data=' }] });
+  const app = command('tool', {
+    args: [
+      option(
+        'input',
+        parsers.map(parser, (value) => value.data),
+      ),
+    ],
+  });
+  expect(await resolveDynamicCompletion(app, ['--input', 'ID=x,D'])).toMatchObject({
+    current: 'D',
+    candidates: [{ value: 'ID=x,data=' }],
+  });
   expect(await resolveDynamicCompletion(app, ['--input=ID=x,DATA=M'])).toMatchObject({
     current: 'M',
     candidates: [{ value: '--input=ID=x,DATA=mode=>' }],

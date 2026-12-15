@@ -13,6 +13,7 @@ import {
   resolve,
 } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import { createPackedPackage } from './packed-package';
 import { typecheckScenarios } from './typecheck-benchmark-scenarios';
 
@@ -38,9 +39,7 @@ interface BenchmarkResult extends Diagnostics {
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const reportPath = resolve(root, 'benchmark/typecheck-results.json');
-const compilers = [
-  { name: 'typescript-current', path: resolve(root, 'node_modules/typescript/bin/tsc') },
-] as const;
+const compilers = [{ name: 'typescript-current', path: resolve(root, 'node_modules/typescript/bin/tsc') }] as const;
 
 const packed = await createPackedPackage(root);
 let consumerDirectory: string | undefined;
@@ -49,11 +48,9 @@ try {
   await installPackedPackage(packed.directory, consumerDirectory);
   const results: BenchmarkResult[] = [];
   for (const compiler of compilers) {
-    const compilerVersion = compilerOutput(
-      compiler.path,
-      ['--version'],
-      consumerDirectory,
-    ).replace(/^Version\s+/, '').trim();
+    const compilerVersion = compilerOutput(compiler.path, ['--version'], consumerDirectory)
+      .replace(/^Version\s+/, '')
+      .trim();
     for (const scenario of typecheckScenarios) {
       const sourcePath = resolve(consumerDirectory, `${scenario.name}.ts`);
       const configPath = resolve(consumerDirectory, `${scenario.name}.json`);
@@ -82,11 +79,7 @@ try {
           )
         }\n`,
       );
-      const output = compilerOutput(
-        compiler.path,
-        ['--project', configPath, '--pretty', 'false'],
-        consumerDirectory,
-      );
+      const output = compilerOutput(compiler.path, ['--project', configPath, '--pretty', 'false'], consumerDirectory);
       results.push({
         compiler: compiler.name,
         compilerVersion,
@@ -107,10 +100,7 @@ try {
   ]);
 }
 
-async function installPackedPackage(
-  packageDirectory: string,
-  consumerDirectory: string,
-): Promise<void> {
+async function installPackedPackage(packageDirectory: string, consumerDirectory: string): Promise<void> {
   const installedPackage = resolve(consumerDirectory, 'node_modules/@konstit/cli');
   await mkdir(dirname(installedPackage), { recursive: true });
   await cp(packageDirectory, installedPackage, { recursive: true });
@@ -120,20 +110,9 @@ async function installPackedPackage(
   );
 }
 
-function compilerOutput(
-  executable: string,
-  arguments_: readonly string[],
-  cwd: string,
-): string {
-  const result = Bun.spawnSync(
-    [process.execPath, executable, ...arguments_],
-    { cwd, stdout: 'pipe', stderr: 'pipe' },
-  );
-  assert.equal(
-    result.exitCode,
-    0,
-    `Compiler failed:\n${result.stdout.toString()}${result.stderr.toString()}`,
-  );
+function compilerOutput(executable: string, arguments_: readonly string[], cwd: string): string {
+  const result = Bun.spawnSync([process.execPath, executable, ...arguments_], { cwd, stdout: 'pipe', stderr: 'pipe' });
+  assert.equal(result.exitCode, 0, `Compiler failed:\n${result.stdout.toString()}${result.stderr.toString()}`);
   return `${result.stdout.toString()}${result.stderr.toString()}`;
 }
 
@@ -172,13 +151,15 @@ function escapeRegExp(value: string): string {
 }
 
 function printResults(results: readonly BenchmarkResult[]): void {
-  console.table(results.map((result) => ({
-    compiler: `${result.compiler} (${result.compilerVersion})`,
-    scenario: result.scenario,
-    instantiations: result.instantiations,
-    types: result.types,
-    memoryMiB: (result.memoryKiB / 1024).toFixed(1),
-    checkSeconds: result.checkSeconds.toFixed(2),
-    totalSeconds: result.totalSeconds.toFixed(2),
-  })));
+  console.table(
+    results.map((result) => ({
+      compiler: `${result.compiler} (${result.compilerVersion})`,
+      scenario: result.scenario,
+      instantiations: result.instantiations,
+      types: result.types,
+      memoryMiB: (result.memoryKiB / 1024).toFixed(1),
+      checkSeconds: result.checkSeconds.toFixed(2),
+      totalSeconds: result.totalSeconds.toFixed(2),
+    })),
+  );
 }

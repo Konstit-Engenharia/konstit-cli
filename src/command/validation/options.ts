@@ -104,40 +104,23 @@ const conditionalSetKeys = new Set(['conditions', 'target']);
 const conditionalValueCountKeys = new Set(['exactValues', 'minValues', 'maxValues'] as const);
 const commandExampleKeys = new Set(['command', 'args', 'description']);
 const requiredUnlessKeys = new Set(['alternatives', 'target']);
-const commandGroupKeys = new Set([
-  'name',
-  'members',
-  'required',
-  'multiple',
-  'requires',
-  'conflicts',
-]);
+const commandGroupKeys = new Set(['name', 'members', 'required', 'multiple', 'requires', 'conflicts']);
 
-function validateOptionalString(
-  options: Record<string, unknown>,
-  key: string,
-): void {
+function validateOptionalString(options: Record<string, unknown>, key: string): void {
   const value = options[key];
   if (value !== undefined && typeof value !== 'string') {
     throw new TypeError(`Command option '${key}' must be a string`);
   }
 }
 
-function validateOptionalBoolean(
-  options: Record<string, unknown>,
-  key: string,
-): void {
+function validateOptionalBoolean(options: Record<string, unknown>, key: string): void {
   const value = options[key];
   if (value !== undefined && typeof value !== 'boolean') {
     throw new TypeError(`Command option '${key}' must be a boolean`);
   }
 }
 
-function validateStringArray(
-  value: unknown,
-  context: string,
-  minimum = 0,
-): readonly string[] {
+function validateStringArray(value: unknown, context: string, minimum = 0): readonly string[] {
   const values = validateArray(value, context);
   if (values.length < minimum) {
     throw new TypeError(`${context} must contain at least ${minimum} value(s)`);
@@ -148,11 +131,7 @@ function validateStringArray(
   return values as readonly string[];
 }
 
-function validateTuple(
-  value: unknown,
-  length: number,
-  context: string,
-): readonly unknown[] {
+function validateTuple(value: unknown, length: number, context: string): readonly unknown[] {
   const tuple = validateArray(value, context);
   if (tuple.length !== length) {
     throw new TypeError(`${context} must contain exactly ${length} values`);
@@ -234,11 +213,7 @@ function validateConditionalSets(value: unknown, context: string): void {
 function validateRequiredUnless(value: unknown, context: string): void {
   for (const relation of validateArray(value, context)) {
     validateClosedObject(relation, requiredUnlessKeys, `${context} entry`);
-    validateStringArray(
-      relation['alternatives'],
-      `${context} alternatives`,
-      1,
-    );
+    validateStringArray(relation['alternatives'], `${context} alternatives`, 1);
     if (typeof relation['target'] !== 'string') {
       throw new TypeError(`${context} target must be an argument name`);
     }
@@ -313,18 +288,19 @@ export function validateCommandOptions(options: unknown): void {
   if (
     options['subcommandRequired'] === true
     && options['externalSubcommand'] === undefined
-    && (options['subcommands'] === undefined
-      || (options['subcommands'] as readonly unknown[]).length === 0)
+    && (options['subcommands'] === undefined || (options['subcommands'] as readonly unknown[]).length === 0)
   ) {
-    throw new TypeError(
-      'A command with subcommandRequired enabled must define at least one subcommand',
-    );
+    throw new TypeError('A command with subcommandRequired enabled must define at least one subcommand');
   }
   if (options['requires'] !== undefined) {
     validateBinaryRelations(options['requires'], 'Command option \'requires\'');
   }
   if (options['requiresGroup'] !== undefined) {
-    validateBinaryRelations(options['requiresGroup'], 'Command option \'requiresGroup\'', 'an argument name and a group name');
+    validateBinaryRelations(
+      options['requiresGroup'],
+      'Command option \'requiresGroup\'',
+      'an argument name and a group name',
+    );
   }
   if (
     options['requirementConditionInput'] !== undefined
@@ -346,16 +322,10 @@ export function validateCommandOptions(options: unknown): void {
     validateConditionalSets(options['requiredIfAll'], 'Command option \'requiredIfAll\'');
   }
   if (options['requiredUnlessPresent'] !== undefined) {
-    validateRequiredUnless(
-      options['requiredUnlessPresent'],
-      'Command option \'requiredUnlessPresent\'',
-    );
+    validateRequiredUnless(options['requiredUnlessPresent'], 'Command option \'requiredUnlessPresent\'');
   }
   if (options['requiredUnlessAll'] !== undefined) {
-    validateRequiredUnless(
-      options['requiredUnlessAll'],
-      'Command option \'requiredUnlessAll\'',
-    );
+    validateRequiredUnless(options['requiredUnlessAll'], 'Command option \'requiredUnlessAll\'');
   }
   if (options['defaultIf'] !== undefined) {
     validateArray(options['defaultIf'], 'Command option \'defaultIf\'');

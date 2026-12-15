@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import { cli } from '../../fixtures/completion';
 import { completionShells } from '../../src';
 import {
@@ -69,13 +70,21 @@ complete --do-complete '${line}'
   const result = Bun.spawnSync(command, { cwd: import.meta.dir + '/../..' });
   expect(result.stderr.toString()).toBe('');
   expect(result.exitCode).toBe(0);
-  return result.stdout.toString().trim().split(/\r?\n/u).map((line) => line.split('\t', 1)[0] ?? '');
+  return result.stdout
+    .toString()
+    .trim()
+    .split(/\r?\n/u)
+    .map((line) => line.split('\t', 1)[0] ?? '');
 }
 
 for (const shell of completionShells) {
   const executable = shell === 'powershell' ? 'pwsh' : shell;
-  test.skipIf(Bun.which(executable) === null)(`${shell} dynamic completion resolves the active prefix`, async () => {
-    const expected = await resolveDynamicCompletion(cli, ['-vmf', '--verbose'], { cursor: 0 });
-    expect(complete(shell)).toEqual(expected.candidates.map(({ value }) => value));
-  }, 20_000);
+  test.skipIf(Bun.which(executable) === null)(
+    `${shell} dynamic completion resolves the active prefix`,
+    async () => {
+      const expected = await resolveDynamicCompletion(cli, ['-vmf', '--verbose'], { cursor: 0 });
+      expect(complete(shell)).toEqual(expected.candidates.map(({ value }) => value));
+    },
+    20_000,
+  );
 }

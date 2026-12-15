@@ -3,6 +3,10 @@ import {
   expect,
   test,
 } from 'bun:test';
+
+import type { ParseState } from '../../src/command/parsing/types';
+import type { CommandDefinition } from '../../src/command/schema';
+
 import {
   colorFlag,
   command,
@@ -30,8 +34,6 @@ import {
   type ArgumentValues,
 } from '../../src/command/parsing/argument-state';
 import { applyConfigValues } from '../../src/command/parsing/configuration';
-import type { ParseState } from '../../src/command/parsing/types';
-import type { CommandDefinition } from '../../src/command/schema';
 import { setCommandDefinition } from '../../src/command/store';
 import { validateCommandRelations } from '../../src/command/validation/relations';
 import { generateCompletion } from '../../src/completion';
@@ -96,30 +98,39 @@ describe('internal parser invariants', () => {
       ...definitionWithArguments(getArgumentDefinition(flag('clear'))),
       overrides: [{ source: 'clear', target: 'missing' }],
     };
-    expect(parseConfigured(definition, ['--clear'], false))
-      .toMatchObject({ type: 'value', value: { clear: true } });
+    expect(parseConfigured(definition, ['--clear'], false)).toMatchObject({ type: 'value', value: { clear: true } });
   });
 
   test('renders internal help actions and validates version actions', () => {
     const argument = getArgumentDefinition(flag('display'));
     for (const action of [ArgumentAction.Help, ArgumentAction.HelpShort, ArgumentAction.HelpLong]) {
-      expect(parseConfigured(definitionWithArguments({ ...argument, action }), ['--display'], false))
-        .toMatchObject({ type: 'display', kind: DisplayKind.Help, output: expect.stringContaining('Usage:') });
+      expect(parseConfigured(definitionWithArguments({ ...argument, action }), ['--display'], false)).toMatchObject({
+        type: 'display',
+        kind: DisplayKind.Help,
+        output: expect.stringContaining('Usage:'),
+      });
     }
     const version = definitionWithArguments({ ...argument, action: ArgumentAction.Version });
-    expect(() => parseConfigured(version, ['--display'], false))
-      .toThrow('Command \'tool\' must define a version for \'--display\'');
-    expect(parseConfigured({ ...version, version: '1.2.3' }, ['--display'], false))
-      .toEqual({ ok: true, type: 'display', kind: DisplayKind.Version, output: 'tool 1.2.3\n' });
+    expect(() => parseConfigured(version, ['--display'], false)).toThrow(
+      'Command \'tool\' must define a version for \'--display\'',
+    );
+    expect(parseConfigured({ ...version, version: '1.2.3' }, ['--display'], false)).toEqual({
+      ok: true,
+      type: 'display',
+      kind: DisplayKind.Version,
+      output: 'tool 1.2.3\n',
+    });
   });
 
   test('rejects non-switch actions and missing value parsers', () => {
     const invalidSwitch = { ...getArgumentDefinition(flag('value')), action: ArgumentAction.Set };
-    expect(() => parseConfigured(definitionWithArguments(invalidSwitch), ['--value'], false))
-      .toThrow('Action \'set\' is not a switch action');
+    expect(() => parseConfigured(definitionWithArguments(invalidSwitch), ['--value'], false)).toThrow(
+      'Action \'set\' is not a switch action',
+    );
     const missingParser = { ...getArgumentDefinition(option('value')), parser: undefined };
-    expect(() => parseConfigured(definitionWithArguments(missingParser), ['--value', 'text'], false))
-      .toThrow('Argument \'value\' has no value parser');
+    expect(() => parseConfigured(definitionWithArguments(missingParser), ['--value', 'text'], false)).toThrow(
+      'Argument \'value\' has no value parser',
+    );
   });
 
   test('detects a collection shape changed while parsing an occurrence', () => {
@@ -132,12 +143,16 @@ describe('internal parser invariants', () => {
         return raw;
       }),
     };
-    expect(() => parseConfigured(definitionWithArguments(argument), ['--value', 'first', '--value', 'second'], false))
-      .toThrow('Internal parser state for \'value\' is not an array');
+    expect(() => parseConfigured(definitionWithArguments(argument), ['--value', 'first', '--value', 'second'], false)).toThrow(
+      'Internal parser state for \'value\' is not an array',
+    );
   });
 
   test('skips a conditional default target that disappears during validation', () => {
-    const definition = definitionWithArguments(getArgumentDefinition(flag('source')), getArgumentDefinition(flag('target')));
+    const definition = definitionWithArguments(
+      getArgumentDefinition(flag('source')),
+      getArgumentDefinition(flag('target')),
+    );
     let reads = 0;
     const rule = {
       source: 'source',
@@ -167,8 +182,10 @@ describe('internal parser invariants', () => {
       },
     };
     try {
-      expect(parseConfigured(definitionWithArguments(argument), [], false, { config: { values } }))
-        .toMatchObject({ type: 'value', value: { color: false } });
+      expect(parseConfigured(definitionWithArguments(argument), [], false, { config: { values } })).toMatchObject({
+        type: 'value',
+        value: { color: false },
+      });
     } finally {
       if (previous === undefined) {
         delete Bun.env['NO_COLOR'];

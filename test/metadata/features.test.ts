@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import { resolveDynamicCompletion } from '../../src/completion.js';
 import {
   command,
@@ -18,12 +19,15 @@ test('feature metadata preserves defaults and visible enum documentation', () =>
     args: [
       option(
         'mode',
-        parsers.enum([
-          { value: 'development', aliases: ['dev'], describe: 'Local development' },
-          { value: 'production', aliases: [], describe: 'Production deployment', hide: false },
-          { value: 'legacy', aliases: ['old'], describe: 'Hidden mode', hide: true },
-          'test',
-        ], { ignoreCase: true }),
+        parsers.enum(
+          [
+            { value: 'development', aliases: ['dev'], describe: 'Local development' },
+            { value: 'production', aliases: [], describe: 'Production deployment', hide: false },
+            { value: 'legacy', aliases: ['old'], describe: 'Hidden mode', hide: true },
+            'test',
+          ],
+          { ignoreCase: true },
+        ),
         { default: 'development', global: true },
       ),
       option('port', parsers.integer, { default: 3000 }),
@@ -98,7 +102,14 @@ test('describes object fields once in declaration order, with their own presence
         hasDefaultValue: false,
         parser: { label: 'string' },
       },
-      { name: 'port', aliases: [], required: false, hasDefaultValue: true, defaultValue: 0, parser: { label: 'integer' } },
+      {
+        name: 'port',
+        aliases: [],
+        required: false,
+        hasDefaultValue: true,
+        defaultValue: 0,
+        parser: { label: 'integer' },
+      },
       {
         name: 'secure',
         aliases: [],
@@ -107,7 +118,13 @@ test('describes object fields once in declaration order, with their own presence
         defaultValue: false,
         parser: { label: 'boolean', completions: ['true', 'false'] },
       },
-      { name: 'file', aliases: [], required: false, hasDefaultValue: false, parser: { label: 'file', completionHint: 'file' } },
+      {
+        name: 'file',
+        aliases: [],
+        required: false,
+        hasDefaultValue: false,
+        parser: { label: 'file', completionHint: 'file' },
+      },
     ],
   });
   expect(metadata.arguments[0]?.hasDefaultValue).toBe(false);
@@ -129,7 +146,12 @@ test('recursively filters hidden choices and omits sensitive object schemas even
   const inner = parsers.object({ mode });
   const outer = parsers.object({ server: { parser: inner, aliases: ['s'], required: true } }, { separator: ';' });
   const secret = parsers.object({
-    token: { parser: parsers.string, aliases: ['privateAlias'], describe: 'privateDescription', default: 'privateValue' },
+    token: {
+      parser: parsers.string,
+      aliases: ['privateAlias'],
+      describe: 'privateDescription',
+      default: 'privateValue',
+    },
   });
   const app = command('tool', { args: [option('target', outer), option('secret', secret, { sensitive: true })] });
   for (const includeHidden of [false, true]) {
@@ -218,7 +240,11 @@ test('metadata hides exclusive sets with hidden arguments and opaque missing def
     args: [
       flag('visible'),
       flag('hidden', { hide: true }),
-      option('callback', parsers.custom('CALLBACK', () => callback), { defaultMissing: callback }),
+      option(
+        'callback',
+        parsers.custom('CALLBACK', () => callback),
+        { defaultMissing: callback },
+      ),
     ],
     exclusive: ['visible', 'hidden'],
   });

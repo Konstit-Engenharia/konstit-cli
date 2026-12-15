@@ -1,7 +1,15 @@
 import type { Environment } from '../../command/environment.js';
+import type { CommandType } from '../../command/types.js';
+import type {
+  DynamicCompletionCandidate,
+  DynamicCompletionOptions,
+  DynamicCompletionResult,
+  ScanState,
+  ValueTarget,
+} from './types.js';
+
 import { expandArgumentFiles } from '../../command/parsing/argument-files.js';
 import { getCommandDefinition } from '../../command/store.js';
-import type { CommandType } from '../../command/types.js';
 import { validateConfigShape } from '../../configuration/shape.js';
 import {
   completeArgument,
@@ -22,17 +30,10 @@ import {
   scanWords,
   valueTarget,
 } from './scan.js';
-import type {
-  DynamicCompletionCandidate,
-  DynamicCompletionOptions,
-  DynamicCompletionResult,
-  ScanState,
-  ValueTarget,
-} from './types.js';
 
 /**
- * Resolves one completion request without generating or invoking a shell
- * script. argv excludes the executable and includes the incomplete word.
+ * Resolves one completion request without generating or invoking a shell script. argv excludes the executable and
+ * includes the incomplete word.
  *
  * @param {CommandType} configuredCommand - Command to complete.
  * @param {readonly string[]} argv - Command-line tokens without the runtime or script name.
@@ -90,7 +91,9 @@ export async function resolveCompletion(
     }
   }
   const result = await completePlan(plan, state, input, cursor, filter, currentWord);
-  return options.repair ? repairCompletion(state, result, currentWord, filter, plan.kind === 'value' ? plan.target : undefined) : result;
+  return options.repair
+    ? repairCompletion(state, result, currentWord, filter, plan.kind === 'value' ? plan.target : undefined)
+    : result;
 }
 
 async function completePlan(

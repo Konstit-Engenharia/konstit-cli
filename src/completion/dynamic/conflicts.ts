@@ -1,12 +1,13 @@
 import type { ArgumentDefinition } from '../../argument/types.js';
-import { suppliedArgument } from '../../command/parsing/argument-state.js';
-import { argumentOptions } from '../default-subcommand.js';
 import type {
   DynamicCompletionCandidate,
   DynamicCompletionConflict,
   DynamicCompletionResult,
   ScanState,
 } from './types.js';
+
+import { suppliedArgument } from '../../command/parsing/argument-state.js';
+import { argumentOptions } from '../default-subcommand.js';
 
 function label(arg: ArgumentDefinition): string {
   if (arg.hidden || arg.sensitive) {
@@ -23,7 +24,11 @@ export function conflictInfo(state: ScanState, arg: ArgumentDefinition): { reaso
   const pending = state.cursor.state;
   const continuing = pending.kind === 'option-values' && pending.argument === arg && pending.consumed > 0;
   if (
-    !continuing && !owner.argsOverrideSelf && !arg.repeatable && arg.kind !== 'count' && suppliedArgument(scope, arg.name)?.input === 'cli'
+    !continuing
+    && !owner.argsOverrideSelf
+    && !arg.repeatable
+    && arg.kind !== 'count'
+    && suppliedArgument(scope, arg.name)?.input === 'cli'
   ) {
     return { reason: 'Already supplied' };
   }
@@ -58,7 +63,10 @@ export function conflictInfo(state: ScanState, arg: ArgumentDefinition): { reaso
   }
   const labels: string[] = [];
   for (const other of owner.arguments) {
-    if (other === arg || !(exclusive || owner.exclusiveArguments.includes(other.name) || incompatible.has(other.name))) {
+    if (
+      other === arg
+      || !(exclusive || owner.exclusiveArguments.includes(other.name) || incompatible.has(other.name))
+    ) {
       continue;
     }
     if (owner.overrides.some((rule) => rule.source === arg.name && rule.target === other.name)) {
@@ -121,7 +129,12 @@ export function filterConflicts(
     }
     const hint = hints.get(value);
     visible.push(
-      hint ? Object.freeze({ ...candidate, description: candidate.description ? candidate.description + ' · ' + hint : hint }) : candidate,
+      hint
+        ? Object.freeze({
+          ...candidate,
+          description: candidate.description ? candidate.description + ' · ' + hint : hint,
+        })
+        : candidate,
     );
   }
   return { candidates: visible, ...(conflicts.length ? { conflicts: Object.freeze(conflicts) } : {}) };

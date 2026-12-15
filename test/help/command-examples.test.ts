@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   colorFlag,
   command,
@@ -24,7 +25,10 @@ export function _checkCommandExampleTypes() {
     option('port', parsers.integer),
     flag('dryRun'),
   ] as const;
-  command('tool', { args, examples: [{ args: { input: '.', mode: 'fast', port: 80, dryRun: true }, description: '' }] });
+  command('tool', {
+    args,
+    examples: [{ args: { input: '.', mode: 'fast', port: 80, dryRun: true }, description: '' }],
+  });
   // @ts-expect-error examples must supply required arguments
   command('tool', { args, examples: [{ args: {}, description: '' }] });
   // @ts-expect-error the key must be declared by the command
@@ -45,9 +49,11 @@ test('renders command examples in order and keeps them local to the selected hel
   const cli = command('tool', {
     examples,
     afterHelp: 'Report issues online.',
-    subcommands: [command('run', {
-      examples: [{ command: 'tool run --verbose', description: 'Show detailed output.' }],
-    })],
+    subcommands: [
+      command('run', {
+        examples: [{ command: 'tool run --verbose', description: 'Show detailed output.' }],
+      }),
+    ],
   });
   first.description = 'Changed';
   examples.push({ command: 'tool other', description: 'Other.' });
@@ -71,15 +77,19 @@ test('renders command examples in order and keeps them local to the selected hel
   expect(child.stdout).not.toContain('Run with defaults.');
 
   expect(renderMarkdown(cli)).toContain('### Examples\n\nShow detailed output\\.\n\n    tool run --verbose');
-  expect(renderManPage(cli)).toContain('.SH EXAMPLES\n.PP\nShow detailed output.\n.RS\n.nf\ntool run \\-\\-verbose\n.fi\n.RE\n');
+  expect(renderManPage(cli)).toContain(
+    '.SH EXAMPLES\n.PP\nShow detailed output.\n.RS\n.nf\ntool run \\-\\-verbose\n.fi\n.RE\n',
+  );
 });
 
 test('preserves multiline command layout and escapes documentation syntax', () => {
   const cli = command('tool', {
-    examples: [{
-      command: 'tool run \\\r\n  --value "`literal`"\r\n\r\n.br',
-      description: 'Use *literal* <input>.',
-    }],
+    examples: [
+      {
+        command: 'tool run \\\r\n  --value "`literal`"\r\n\r\n.br',
+        description: 'Use *literal* <input>.',
+      },
+    ],
   });
   expect(cli.renderHelp()).toContain('  Use *literal* <input>.\n  $ tool run \\\n      --value "`literal`"\n\n    .br');
   expect(renderMarkdown(cli)).toContain(
@@ -107,7 +117,9 @@ test('expands arguments against the canonical path of the example command', asyn
   expect(cli.renderHelp()).toEndWith('Examples:\n  $ tool\n');
   const nested = await invoke(cli, ['repo', 'pub', '--help']);
   expect(nested.exitCode).toBe(0);
-  expect(nested.stdout).toEndWith('Examples:\n  Set the release tag.\n  $ tool repo publish --tag \'release candidate\'\n');
+  expect(nested.stdout).toEndWith(
+    'Examples:\n  Set the release tag.\n  $ tool repo publish --tag \'release candidate\'\n',
+  );
   expect(publish.renderHelp()).toEndWith('  $ publish --tag \'release candidate\'\n');
 
   const examples = describeCommand(cli).subcommands[0]?.subcommands[0]?.examples;
@@ -133,21 +145,23 @@ test('renders structured values with CLI spellings, arity, and shell quoting', (
       option('inspect', parsers.string, { numArgs: 0 }),
       positional('tail', parsers.string, { trailingVarArg: true }),
     ],
-    examples: [{
-      args: {
-        source: '-input',
-        cache: false,
-        verbose: 2,
-        color: false,
-        label: 'two words',
-        mode: 'safe',
-        ranges: [1, 2, 3, 4, 5],
-        keys: ['x', '-y'],
-        inspect: [],
-        tail: ['--quiet', '$HOME'],
+    examples: [
+      {
+        args: {
+          source: '-input',
+          cache: false,
+          verbose: 2,
+          color: false,
+          label: 'two words',
+          mode: 'safe',
+          ranges: [1, 2, 3, 4, 5],
+          keys: ['x', '-y'],
+          inspect: [],
+          tail: ['--quiet', '$HOME'],
+        },
+        description: '',
       },
-      description: '',
-    }],
+    ],
   });
   expect(cli.renderHelp()).toEndWith(
     '  $ tool --cache --verbose --verbose --no-color \'--set-label=two words\' --mode safe --ranges 1 2 3 --ranges 4 5 --keys x,-y --inspect -- -input --quiet \'$HOME\'\n',
@@ -186,9 +200,7 @@ test('allows documentation values without running custom parsers or validators',
       positional('second'),
       positional('tail', parsers.string, { trailingVarArg: true }),
     ],
-    examples: [
-      { args: { input: 'example.txt', second: 'sample', tail: ['one'] }, description: '' },
-    ],
+    examples: [{ args: { input: 'example.txt', second: 'sample', tail: ['one'] }, description: '' }],
     validate() {
       throw new Error('Application validator ran while generating documentation');
     },
@@ -203,10 +215,7 @@ test('uses the positional double dash in structured examples', () => {
       positional('revisions', parsers.string, { numArgs: { min: 0, max: 2 }, valueTerminator: '--' }),
       positional('paths', parsers.string, { trailingVarArg: true }),
     ],
-    examples: [
-      { args: { revisions: ['HEAD'], paths: ['src/'] } },
-      { args: { stat: true, paths: ['--help'] } },
-    ],
+    examples: [{ args: { revisions: ['HEAD'], paths: ['src/'] } }, { args: { stat: true, paths: ['--help'] } }],
   });
 
   expect(diff.renderHelp()).toEndWith('  $ diff HEAD -- src/\n  $ diff --stat -- --help\n');
@@ -226,12 +235,14 @@ test('renders structured examples with wrapper flags before a literal trailing p
 });
 
 test('renders a joined trailing value as one quoted argument in structured examples', () => {
-  const args = [positional('path', parsers.path({ kind: 'file' }), {
-    trailingVarArg: true,
-    literal: true,
-    joinWith: ' ',
-    valueDelimiter: ',',
-  })] as const;
+  const args = [
+    positional('path', parsers.path({ kind: 'file' }), {
+      trailingVarArg: true,
+      literal: true,
+      joinWith: ' ',
+      valueDelimiter: ',',
+    }),
+  ] as const;
   const cli = command('wrap', {
     args,
     examples: [{ args: { path: ['My Documents/a,b.txt'] }, description: '' }],
@@ -291,9 +302,7 @@ test('uses an option terminator before the next structured flag', () => {
       option('values', parsers.string, { numArgs: { min: 1 }, valueTerminator: ';', allowHyphenValues: true }),
       flag('debug'),
     ],
-    examples: [
-      { args: { values: ['one'], debug: true }, description: '' },
-    ],
+    examples: [{ args: { values: ['one'], debug: true }, description: '' }],
   });
   expect(cli.renderHelp()).toEndWith('  $ tool --values one \';\' --debug\n');
 });
@@ -309,11 +318,13 @@ test('rejects structured examples with values that would be assigned to other ar
   expect(() =>
     command('tool', {
       args: [option('items', parsers.string, { numArgs: { min: 1 } })],
-      subcommands: [command('child', {
-        validate() {
-          throw new Error('Subcommand validator ran while generating documentation');
-        },
-      })],
+      subcommands: [
+        command('child', {
+          validate() {
+            throw new Error('Subcommand validator ran while generating documentation');
+          },
+        }),
+      ],
       examples: [{ args: { items: ['first', 'child'] }, description: '' }],
     })
   ).toThrow('cannot be represented in this command line');
@@ -357,16 +368,21 @@ test('renders examples without descriptions', () => {
     { command: 'tool', description: '' },
   ]);
   expect(renderMarkdown(cli)).toContain('## Examples\n\n    tool --debug\n\n    tool\n');
-  expect(renderManPage(cli)).toContain('.SH EXAMPLES\n.PP\n.RS\n.nf\ntool \\-\\-debug\n.fi\n.RE\n.PP\n.RS\n.nf\ntool\n');
+  expect(renderManPage(cli)).toContain(
+    '.SH EXAMPLES\n.PP\n.RS\n.nf\ntool \\-\\-debug\n.fi\n.RE\n.PP\n.RS\n.nf\ntool\n',
+  );
 });
 
 test('validates example records and omits empty example sections', () => {
   expect(() => command('tool', { examples: {} as never })).toThrow('must be an array');
   expect(() => command('tool', { examples: [null as never] })).toThrow('must be an object');
-  expect(() => command('tool', { examples: [{ command: 'tool', description: 1 } as never] })).toThrow('description must be a string');
+  expect(() => command('tool', { examples: [{ command: 'tool', description: 1 } as never] })).toThrow(
+    'description must be a string',
+  );
   expect(() => command('tool', { examples: [{ description: '' } as never] })).toThrow('exactly one of command');
-  expect(() => command('tool', { examples: [{ command: 'tool', args: {}, description: '' } as never] }))
-    .toThrow('exactly one of command');
+  expect(() => command('tool', { examples: [{ command: 'tool', args: {}, description: '' } as never] })).toThrow(
+    'exactly one of command',
+  );
 
   const empty = command('tool', { examples: [] });
   expect(describeCommand(empty).examples).toBeUndefined();

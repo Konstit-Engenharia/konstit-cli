@@ -10,6 +10,9 @@ import {
   dirname,
   resolve,
 } from 'node:path';
+
+import type { CommandDefinition } from '../schema.js';
+
 import {
   commandError,
   sanitizeDiagnostic,
@@ -19,7 +22,6 @@ import {
   ErrorKind,
   type CliErrorDetails,
 } from '../../result/error.js';
-import type { CommandDefinition } from '../schema.js';
 
 const maxDepth = 32;
 
@@ -97,7 +99,14 @@ function openArgumentFile(
   origin: ArgumentOrigin,
 ): ArgumentFileFrame {
   function fail(message: string): never {
-    throw commandError(ErrorKind.InvalidArgumentFile, `${message}${fileLocation(origin)}`, definition, [definition.name], [], origin);
+    throw commandError(
+      ErrorKind.InvalidArgumentFile,
+      `${message}${fileLocation(origin)}`,
+      definition,
+      [definition.name],
+      [],
+      origin,
+    );
   }
   if (files.length >= maxDepth) {
     fail(`argument file '${path}' exceeds the maximum nesting depth of ${maxDepth}`);

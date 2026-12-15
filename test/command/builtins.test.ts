@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   colorFlag,
   command,
@@ -52,8 +53,7 @@ describe('built-in help and version options', () => {
         args: [flag('revision', { short: 'V' })],
       })
     ).toThrow('reserved');
-    expect(() => command('tool', { version: '1', args: [flag('version')] }))
-      .toThrow('reserved');
+    expect(() => command('tool', { version: '1', args: [flag('version')] })).toThrow('reserved');
     expect(() =>
       command('tool', {
         version: '1',
@@ -86,8 +86,7 @@ describe('built-in help and version options', () => {
         args: [flag('help', { global: true })],
         subcommands: [command('child')],
       })
-    )
-      .toThrow('Help flags conflict');
+    ).toThrow('Help flags conflict');
 
     expect(() =>
       command('tool', {
@@ -95,8 +94,7 @@ describe('built-in help and version options', () => {
         args: [flag('version', { global: true })],
         subcommands: [command('child', { version: '1' })],
       })
-    )
-      .toThrow('Version flags conflict');
+    ).toThrow('Version flags conflict');
   });
 
   test('can require an argument or show help', () => {

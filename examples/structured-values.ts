@@ -9,10 +9,10 @@ import {
 
 const index = parsers.map(parsers.regex(/^[0-9]+$/), (raw) => parsers.integer.parse(raw));
 const operations = parsers.enum(['trim', 'upper'], { normalizeUnknown: (raw) => raw.trim().toLowerCase() });
-const transform = parsers.map(
-  parsers.pair(parsers.list(index), parsers.list(operations)),
-  ({ key, value }) => ({ columns: key, steps: value }),
-);
+const transform = parsers.map(parsers.pair(parsers.list(index), parsers.list(operations)), ({ key, value }) => ({
+  columns: key,
+  steps: value,
+}));
 
 const plan = command('plan', {
   about: 'Print a column selection and its ordered transformations',

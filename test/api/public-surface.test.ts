@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import type {
   // @ts-expect-error internal shape types are not part of the application API
   AnyArgument,
@@ -24,6 +25,7 @@ import type {
   // @ts-expect-error custom parsers are created through parsers.custom
   valueParser,
 } from '../../src';
+
 import {
   colorFlag,
   command,
@@ -42,8 +44,7 @@ import {
   type CommandType,
 } from '../../src/command';
 
-type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends (<Value>() => Value extends Right ? 1 : 2) ? true
-  : false;
+type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends <Value>() => Value extends Right ? 1 : 2 ? true : false;
 type Expect<Value extends true> = Value;
 export type _InternalExportsStayPrivate = [
   Argument,
@@ -59,10 +60,7 @@ export type _InternalExportsStayPrivate = [
 ];
 
 test('keeps the small factory surface exactly typed', () => {
-  const percentage: ValueParser<number> = parsers.custom(
-    'PERCENTAGE',
-    (input) => Number(input),
-  );
+  const percentage: ValueParser<number> = parsers.custom('PERCENTAGE', (input) => Number(input));
   const slug: ValueParser<string> = parsers.regex(/^[a-z-]+$/);
   const duration: ValueParser<number> = parsers.duration;
   const byteSize: ValueParser<number> = parsers.byteSize;
@@ -114,22 +112,13 @@ test('hides runtime definitions and type carriers from factory values', () => {
   const argument = option('output');
   const cli = command('build', { args: [argument] });
 
-  type ArgumentPlumbing = Extract<
-    Extract<keyof typeof argument, string>,
-    'definition' | `$${string}`
-  >;
-  type CommandPlumbing = Extract<
-    Extract<keyof typeof cli, string>,
-    'definition' | `$${string}`
-  >;
+  type ArgumentPlumbing = Extract<Extract<keyof typeof argument, string>, 'definition' | `$${string}`>;
+  type CommandPlumbing = Extract<Extract<keyof typeof cli, string>, 'definition' | `$${string}`>;
   type ArgumentMutation = Extract<
     Extract<keyof typeof argument, string>,
     'required' | 'default' | 'repeatable' | 'short'
   >;
-  type CommandMutation = Extract<
-    Extract<keyof typeof cli, string>,
-    'arg' | 'subcommand' | 'handler' | 'about'
-  >;
+  type CommandMutation = Extract<Extract<keyof typeof cli, string>, 'arg' | 'subcommand' | 'handler' | 'about'>;
   const argumentIsClean: Expect<Equal<ArgumentPlumbing, never>> = true;
   const commandIsClean: Expect<Equal<CommandPlumbing, never>> = true;
   const argumentIsTerminal: Expect<Equal<ArgumentMutation, never>> = true;
@@ -166,12 +155,9 @@ test('hides runtime definitions and type carriers from factory values', () => {
 });
 
 test('rejects objects that did not come from the command factory', () => {
-  expect(() => getCommandDefinition({} as CommandType)).toThrow(
-    'Expected a command created by command()',
-  );
+  expect(() => getCommandDefinition({} as CommandType)).toThrow('Expected a command created by command()');
 });
 
 test('renders the configured long description', () => {
-  expect(command('build', { longAbout: 'Detailed build help.' }).renderHelp())
-    .toContain('Detailed build help.');
+  expect(command('build', { longAbout: 'Detailed build help.' }).renderHelp()).toContain('Detailed build help.');
 });

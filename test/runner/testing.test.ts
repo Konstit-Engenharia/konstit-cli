@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   CommandFailure,
@@ -12,15 +13,17 @@ import { invoke } from '../../src/testing';
 
 test('invoke captures synchronous and awaited writes in order and returns the handler exit code', async () => {
   const cli = command('tool', {
-    subcommands: [command('work', {
-      handler: async (_args, { output, stdout, stderr }) => {
-        await stdout('starting ');
-        output.warn('warning');
-        output.info('processed %d', 3);
-        await stderr('details');
-        return 7;
-      },
-    })],
+    subcommands: [
+      command('work', {
+        handler: async (_args, { output, stdout, stderr }) => {
+          await stdout('starting ');
+          output.warn('warning');
+          output.info('processed %d', 3);
+          await stderr('details');
+          return 7;
+        },
+      }),
+    ],
     subcommandRequired: true,
   });
 
@@ -60,8 +63,17 @@ test('invoke forwards the text formatter and exit code override independently of
     parseErrorExitCode: 7,
     formatParseError: ({ argumentName, valuePath }) => `${argumentName}[${valuePath?.[0]}]`,
   });
-  expect(result).toEqual({ exitCode: 7, stdout: '', stderr: 'ids[2]\n', writes: [{ stream: 'stderr', chunk: 'ids[2]\n' }] });
-  const json = await invoke(cli, argv, { diagnostics: 'json', parseErrorExitCode: 7, formatParseError: () => 'unused' });
+  expect(result).toEqual({
+    exitCode: 7,
+    stdout: '',
+    stderr: 'ids[2]\n',
+    writes: [{ stream: 'stderr', chunk: 'ids[2]\n' }],
+  });
+  const json = await invoke(cli, argv, {
+    diagnostics: 'json',
+    parseErrorExitCode: 7,
+    formatParseError: () => 'unused',
+  });
   expect(JSON.parse(json.stderr)).toMatchObject({ exitCode: 7, valuePath: [2], argumentName: 'ids' });
 });
 
@@ -113,7 +125,11 @@ test('invoke isolates environment variables across concurrent invocations', asyn
     invoke(cli, [], { env: { [envName]: '9000' } }),
     invoke(cli, [], { env: {}, config: { values: { port: '4000' } } }),
   ]);
-  expect(results.map(({ exitCode, stdout }) => [exitCode, stdout])).toEqual([[0, '8080'], [0, '9000'], [0, '4000']]);
+  expect(results.map(({ exitCode, stdout }) => [exitCode, stdout])).toEqual([
+    [0, '8080'],
+    [0, '9000'],
+    [0, '4000'],
+  ]);
   expect(Bun.env[envName]).toBe(original);
 });
 

@@ -32,10 +32,7 @@ export function getValueSource<Values extends object>(
  * @param {AnyArgument} argument - Argument declaration.
  * @returns {ValueSource | undefined} Origin of the value, if recorded.
  */
-export function getValueSource(
-  parsedValue: object,
-  argument: AnyArgument,
-): ValueSource | undefined;
+export function getValueSource(parsedValue: object, argument: AnyArgument): ValueSource | undefined;
 export function getValueSource<Values extends object>(
   parsedValue: Values,
   argumentName: ParsedArgumentName<Values> | AnyArgument,
@@ -71,20 +68,14 @@ export function getConfigValueFile<Values extends object>(
   return typeof source === 'object' ? source.file : undefined;
 }
 
-function lookupSource(
-  parsedValue: object,
-  argumentName: string | AnyArgument,
-): TrackedValueSource | undefined {
+function lookupSource(parsedValue: object, argumentName: string | AnyArgument): TrackedValueSource | undefined {
   const name = typeof argumentName === 'string'
-    ? sourceNamesByValue.get(parsedValue)?.get(argumentName) ?? argumentName
+    ? (sourceNamesByValue.get(parsedValue)?.get(argumentName) ?? argumentName)
     : getArgumentDefinition(argumentName).name;
   return sourcesByValue.get(parsedValue)?.get(name);
 }
 
-export function setValueSources(
-  parsedValue: object,
-  sources: ReadonlyMap<string, TrackedValueSource>,
-): void {
+export function setValueSources(parsedValue: object, sources: ReadonlyMap<string, TrackedValueSource>): void {
   sourcesByValue.set(parsedValue, new Map(sources));
 }
 
@@ -95,11 +86,7 @@ export function setValueSources(
  * @param {object} target - Projected object receiving source information.
  * @param {ReadonlyMap<string, string>} sourceNames - Mapping between projected and original names.
  */
-export function copyValueSources(
-  source: object,
-  target: object,
-  sourceNames: ReadonlyMap<string, string>,
-): void {
+export function copyValueSources(source: object, target: object, sourceNames: ReadonlyMap<string, string>): void {
   const sources = sourcesByValue.get(source);
   if (sources !== undefined) {
     sourcesByValue.set(target, sources);

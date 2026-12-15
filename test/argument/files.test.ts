@@ -13,6 +13,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
 import { resolveDynamicCompletion } from '../../src/completion.js';
 import {
   command,
@@ -38,10 +39,12 @@ describe('argument files', () => {
 
   const cli = command('tool', {
     args: [flag('quiet', { short: 'q' }), flag('trace', { short: 't' })],
-    subcommands: [command('send', {
-      args: [option('count', parsers.integer), positional('items', parsers.string, { trailingVarArg: true })],
-      handler: async (args, { stdout }) => stdout(JSON.stringify(args)),
-    })],
+    subcommands: [
+      command('send', {
+        args: [option('count', parsers.integer), positional('items', parsers.string, { trailingVarArg: true })],
+        handler: async (args, { stdout }) => stdout(JSON.stringify(args)),
+      }),
+    ],
   });
 
   test('expands relative includes in place, with one literal argument per line', async () => {
@@ -54,7 +57,10 @@ describe('argument files', () => {
       type: 'value',
       value: { quiet: true, subcommand: { name: 'send', args } },
     });
-    expect(await invoke(cli, argv, { argumentFiles: true })).toMatchObject({ exitCode: 0, stdout: JSON.stringify(args) });
+    expect(await invoke(cli, argv, { argumentFiles: true })).toMatchObject({
+      exitCode: 0,
+      stdout: JSON.stringify(args),
+    });
     expect(cli.tryParse(argv)).toMatchObject({ type: 'error' });
   });
 
@@ -87,7 +93,9 @@ describe('argument files', () => {
     expect(result).toMatchObject({
       value: {
         subcommand: {
-          args: { items: ['start', 'before', '@literal', 'after', 'middle', 'before', '@literal', 'after', 'end', 'last'] },
+          args: {
+            items: ['start', 'before', '@literal', 'after', 'middle', 'before', '@literal', 'after', 'end', 'last'],
+          },
         },
       },
     });
@@ -163,17 +171,21 @@ describe('argument files', () => {
     const env = { KONSTIT_CLI_COMPLETE: '1' };
     const completed = await invoke(completionCli, [`@${file}`, '--co'], { argumentFiles: true, env });
     expect(completed.stdout).toBe(`${Buffer.from('--count').toString('hex')}\t\n`);
-    expect(await invoke(completionCli, [`@${join(directory, 'missing')}`, '--co'], { argumentFiles: true, env })).toMatchObject({
+    expect(
+      await invoke(completionCli, [`@${join(directory, 'missing')}`, '--co'], { argumentFiles: true, env }),
+    ).toMatchObject({
       exitCode: 0,
       stdout: '',
       stderr: '',
     });
     const failedProvider = command('tool', {
-      args: [option('option', parsers.string, {
-        complete() {
-          throw new Error('completion failed');
-        },
-      })],
+      args: [
+        option('option', parsers.string, {
+          complete() {
+            throw new Error('completion failed');
+          },
+        }),
+      ],
     });
     await assert.rejects(invoke(failedProvider, ['--option', ''], { env }), /completion failed/);
   });
@@ -187,13 +199,15 @@ describe('argument files', () => {
       args: [profile, flag('reset', { global: true, short: 'r' })],
       overrides: [['reset', 'profile']],
       defaultSubcommand: 'deploy',
-      subcommands: [command('deploy', {
-        args: [
-          option('mode', parsers.enum(['fast', 'safe']), { short: 'm' }),
-          option('region', parsers.string, { prompt: true }),
-        ],
-        handler: async ({ mode, region }, context) => context.stdout(JSON.stringify({ mode, region, profile: context.global(profile) })),
-      })],
+      subcommands: [
+        command('deploy', {
+          args: [
+            option('mode', parsers.enum(['fast', 'safe']), { short: 'm' }),
+            option('region', parsers.string, { prompt: true }),
+          ],
+          handler: async ({ mode, region }, context) => context.stdout(JSON.stringify({ mode, region, profile: context.global(profile) })),
+        }),
+      ],
     });
     const asked: string[] = [];
     const result = await invoke(deploy, [`@${file}`], {
@@ -220,11 +234,13 @@ describe('argument files', () => {
       cleanup: ({ get }) => {
         lifecycle.push(get(project));
       },
-      subcommands: [command('deploy', {
-        args: [option('port', parsers.integer, { required: true, prompt: 'Port' })],
-        enableJsonFlag: true,
-        handler: ({ port }, context) => ({ project: context.get(project), account: context.global(account), port }),
-      })],
+      subcommands: [
+        command('deploy', {
+          args: [option('port', parsers.integer, { required: true, prompt: 'Port' })],
+          enableJsonFlag: true,
+          handler: ({ port }, context) => ({ project: context.get(project), account: context.global(account), port }),
+        }),
+      ],
     });
     const result = await invoke(deploy, [`@${file}`], {
       argumentFiles: true,
@@ -237,7 +253,11 @@ describe('argument files', () => {
         return '8080';
       },
     });
-    expect(result).toMatchObject({ exitCode: 0, stdout: '{"project":"workspace","account":"production","port":8080}\n', stderr: '' });
+    expect(result).toMatchObject({
+      exitCode: 0,
+      stdout: '{"project":"workspace","account":"production","port":8080}\n',
+      stderr: '',
+    });
     expect(lifecycle).toEqual(['workspace']);
   });
 });

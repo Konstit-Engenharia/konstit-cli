@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   describeCommand,
@@ -16,10 +17,7 @@ import { parse } from '../support/parse';
 describe('advanced argument relations', () => {
   test('requires the final parsed target value consistently across entry points', async () => {
     const archive = command('read', {
-      args: [
-        option('entry'),
-        option('compression', parsers.enum([{ value: 'zip', aliases: ['ZIP'] }, 'gzip'])),
-      ],
+      args: [option('entry'), option('compression', parsers.enum([{ value: 'zip', aliases: ['ZIP'] }, 'gzip']))],
       argsOverrideSelf: true,
       requiresValue: [['entry', 'compression', 'zip']],
       handler: () => 0,
@@ -75,10 +73,15 @@ describe('advanced argument relations', () => {
       option('mode', parsers.enum(['strict', 'relaxed'])),
       option('schema'),
     ],
-    requiredIfAny: [{
-      conditions: [['format', 'json'], ['mode', 'strict']],
-      target: 'schema',
-    }],
+    requiredIfAny: [
+      {
+        conditions: [
+          ['format', 'json'],
+          ['mode', 'strict'],
+        ],
+        target: 'schema',
+      },
+    ],
   });
 
   test('requires a target when any value condition matches', () => {
@@ -94,22 +97,23 @@ describe('advanced argument relations', () => {
       format: 'yaml',
       schema: undefined,
     });
-    expect(
-      parse(conditional, ['--format', 'json', '--schema', 'schema.json']),
-    ).toMatchObject({ schema: 'schema.json' });
+    expect(parse(conditional, ['--format', 'json', '--schema', 'schema.json'])).toMatchObject({
+      schema: 'schema.json',
+    });
   });
 
   test('requires a target only when all value conditions match', () => {
     const cli = command('all', {
-      args: [
-        option('format', parsers.enum(['json', 'yaml'])),
-        flag('strict'),
-        option('schema'),
+      args: [option('format', parsers.enum(['json', 'yaml'])), flag('strict'), option('schema')],
+      requiredIfAll: [
+        {
+          conditions: [
+            ['format', 'json'],
+            ['strict', true],
+          ],
+          target: 'schema',
+        },
       ],
-      requiredIfAll: [{
-        conditions: [['format', 'json'], ['strict', true]],
-        target: 'schema',
-      }],
     });
 
     expect(parse(cli, ['--format', 'json'])).toMatchObject({
@@ -158,10 +162,12 @@ describe('advanced argument relations', () => {
   test('requires a target unless all alternatives are present', () => {
     const cli = command('unless-all', {
       args: [option('token'), option('profile'), flag('interactive')],
-      requiredUnlessAll: [{
-        alternatives: ['profile', 'interactive'],
-        target: 'token',
-      }],
+      requiredUnlessAll: [
+        {
+          alternatives: ['profile', 'interactive'],
+          target: 'token',
+        },
+      ],
     });
 
     expect(cli.tryParse([])).toMatchObject({
@@ -221,46 +227,38 @@ describe('advanced argument relations', () => {
 
   test('applies requirements and conflicts to argument groups', () => {
     const cli = command('auth', {
-      args: [
-        option('token'),
-        option('user'),
-        option('endpoint'),
-        flag('anonymous'),
+      args: [option('token'), option('user'), option('endpoint'), flag('anonymous')],
+      groups: [
+        {
+          name: 'credentials',
+          members: ['token', 'user'],
+          multiple: true,
+          requires: ['endpoint'],
+          conflicts: ['anonymous'],
+        },
       ],
-      groups: [{
-        name: 'credentials',
-        members: ['token', 'user'],
-        multiple: true,
-        requires: ['endpoint'],
-        conflicts: ['anonymous'],
-      }],
     });
 
     expect(cli.tryParse(['--token', 'secret'])).toMatchObject({
       ok: false,
       error: { kind: ErrorKind.MissingDependency },
     });
-    expect(
-      cli.tryParse([
-        '--token',
-        'secret',
-        '--endpoint',
-        'api',
-        '--anonymous',
-      ]),
-    ).toMatchObject({
+    expect(cli.tryParse(['--token', 'secret', '--endpoint', 'api', '--anonymous'])).toMatchObject({
       ok: false,
       error: { kind: ErrorKind.ArgumentConflict },
     });
     expect(parse(cli, ['--anonymous'])).toMatchObject({ anonymous: true });
-    expect(
-      parse(cli, ['--user', 'alice', '--endpoint', 'api']),
-    ).toMatchObject({ user: 'alice', endpoint: 'api' });
+    expect(parse(cli, ['--user', 'alice', '--endpoint', 'api'])).toMatchObject({ user: 'alice', endpoint: 'api' });
   });
 
   test('requires a supplied member of a named group and describes the alternatives in help', () => {
     const cli = command('publish', {
-      args: [flag('upload'), option('file', parsers.string, { default: 'default.txt' }), option('url'), flag('offline')],
+      args: [
+        flag('upload'),
+        option('file', parsers.string, { default: 'default.txt' }),
+        option('url'),
+        flag('offline'),
+      ],
       groups: [{ name: 'destination', members: ['file', 'url'] }],
       requiresGroup: [['upload', 'destination']],
       exclusive: ['offline'],
@@ -307,16 +305,18 @@ describe('advanced argument relations', () => {
       expect(result.output).not.toContain('hidden-destination');
     }
     expect(describeCommand(cli).groupRequirements).toBeUndefined();
-    expect(describeCommand(cli, { includeHidden: true }).groupRequirements)
-      .toEqual([{ source: 'file', group: 'hidden-destination' }]);
+    expect(describeCommand(cli, { includeHidden: true }).groupRequirements).toEqual([
+      { source: 'file', group: 'hidden-destination' },
+    ]);
   });
 
   test('reports direct contradictions when strict relation checking is enabled', () => {
     const args = [flag('publish'), flag('file'), flag('url')] as const;
     const conflictRules = { args, requires: [['publish', 'file']], conflicts: [['file', 'publish']] } as const;
     expect(command('backup', conflictRules).tryParse(['--publish']).ok).toBe(false);
-    expect(() => command('backup', { ...conflictRules, strictRelations: true }))
-      .toThrow('\'requires\' from \'publish\' to \'file\' because of \'conflicts\'');
+    expect(() => command('backup', { ...conflictRules, strictRelations: true })).toThrow(
+      '\'requires\' from \'publish\' to \'file\' because of \'conflicts\'',
+    );
     expect(() =>
       command('backup', {
         args,
@@ -331,7 +331,9 @@ describe('advanced argument relations', () => {
         groups: [{ name: 'destination', members: ['file', 'url'], requires: ['file'] }],
         strictRelations: true,
       })
-    ).toThrow('argument \'url\' cannot satisfy group \'destination\' requirement \'file\' because of argument group \'destination\'');
+    ).toThrow(
+      'argument \'url\' cannot satisfy group \'destination\' requirement \'file\' because of argument group \'destination\'',
+    );
 
     const groupRules = {
       args,
@@ -340,27 +342,28 @@ describe('advanced argument relations', () => {
       strictRelations: true,
     } as const;
     expect(() => command('backup', { ...groupRules, conflicts: [['publish', 'file']] })).not.toThrow();
-    expect(() => command('backup', { ...groupRules, exclusive: ['publish'] }))
-      .toThrow('\'requiresGroup\' from \'publish\' to \'destination\' because of \'exclusive\'');
+    expect(() => command('backup', { ...groupRules, exclusive: ['publish'] })).toThrow(
+      '\'requiresGroup\' from \'publish\' to \'destination\' because of \'exclusive\'',
+    );
   });
 
   test('validates group references and the input policy for untyped callers', () => {
     const cliOptions = { args: [flag('publish')], groups: [{ name: 'destination', members: ['publish'] }] };
-    expect(() => command('bad-group', { ...cliOptions, requiresGroup: [['publish', 1]] } as never))
-      .toThrow('entries must contain an argument name and a group name');
-    expect(() => command('bad-group', { ...cliOptions, requiresGroup: [['publish', 'missing']] } as never))
-      .toThrow('references unknown argument group \'missing\'');
-    expect(() => command('bad-policy', { ...cliOptions, requirementConditionInput: 'default' } as never))
-      .toThrow('\'requirementConditionInput\' must be \'supplied\' or \'resolved\'');
+    expect(() => command('bad-group', { ...cliOptions, requiresGroup: [['publish', 1]] } as never)).toThrow(
+      'entries must contain an argument name and a group name',
+    );
+    expect(() => command('bad-group', { ...cliOptions, requiresGroup: [['publish', 'missing']] } as never)).toThrow(
+      'references unknown argument group \'missing\'',
+    );
+    expect(() => command('bad-policy', { ...cliOptions, requirementConditionInput: 'default' } as never)).toThrow(
+      '\'requirementConditionInput\' must be \'supplied\' or \'resolved\'',
+    );
   });
 });
 
 export function _checkRelationTypes() {
   command('bad-value', {
-    args: [
-      option('mode', parsers.enum(['dev', 'prod'])),
-      option('config'),
-    ],
+    args: [option('mode', parsers.enum(['dev', 'prod'])), option('config')],
     // @ts-expect-error expected values must match the source argument type
     requiredIfAny: [{ conditions: [['mode', 'preview']], target: 'config' }],
   });
@@ -392,11 +395,13 @@ export function _checkRelationTypes() {
   });
   command('bad-group-conflict', {
     args: [option('mode')],
-    groups: [{
-      name: 'settings',
-      members: ['mode'],
-      // @ts-expect-error group relation targets must be declared arguments
-      conflicts: ['missing'],
-    }],
+    groups: [
+      {
+        name: 'settings',
+        members: ['mode'],
+        // @ts-expect-error group relation targets must be declared arguments
+        conflicts: ['missing'],
+      },
+    ],
   });
 }

@@ -16,11 +16,7 @@ export type ArgvState = WordState | OptionValueState;
 type WordKind = 'end-options' | 'long-option' | 'short-options' | 'command-word' | 'positional';
 type OptionValueAction = 'take-value' | 'take-terminator' | 'resume-command';
 
-export function recognizeWord(
-  state: WordState,
-  word: string,
-  consumeAsPositional: boolean,
-): WordKind {
+export function recognizeWord(state: WordState, word: string, consumeAsPositional: boolean): WordKind {
   if (state.kind === 'literal') {
     return 'positional';
   }
@@ -57,7 +53,10 @@ export function recognizeOptionValue(
  * @param {number} consumed - Number of values already read.
  * @returns {OptionValueState | typeof commandWords} Whether the option can accept further values.
  */
-export function optionStateAfter(argument: ArgumentDefinition, consumed: number): OptionValueState | typeof commandWords {
+export function optionStateAfter(
+  argument: ArgumentDefinition,
+  consumed: number,
+): OptionValueState | typeof commandWords {
   return argument.maxValues !== null && consumed >= argument.maxValues
     ? commandWords
     : { kind: 'option-values', argument, consumed };
@@ -74,9 +73,7 @@ export type SubcommandMatch =
   | { readonly kind: 'unique'; readonly command: CommandDefinition; }
   | { readonly kind: 'ambiguous'; readonly commands: readonly CommandDefinition[]; };
 
-export function argumentLongNames(
-  argument: ArgumentDefinition,
-): readonly string[] {
+export function argumentLongNames(argument: ArgumentDefinition): readonly string[] {
   return [argument.long, argument.negativeLong, ...argument.aliases].filter(
     (value): value is string => value !== undefined,
   );
@@ -169,19 +166,11 @@ export function isNegativeNumberToken(token: string): boolean {
   return /^-(?:\d|\.\d)/.test(token);
 }
 
-export function splitArgumentValue(
-  argument: ArgumentDefinition,
-  raw: string,
-): readonly string[] {
-  return argument.valueDelimiter === undefined
-    ? [raw]
-    : raw.split(argument.valueDelimiter);
+export function splitArgumentValue(argument: ArgumentDefinition, raw: string): readonly string[] {
+  return argument.valueDelimiter === undefined ? [raw] : raw.split(argument.valueDelimiter);
 }
 
-function stopsOptionValueCollection(
-  argument: ArgumentDefinition,
-  token: string,
-): boolean {
+function stopsOptionValueCollection(argument: ArgumentDefinition, token: string): boolean {
   if (argument.allowHyphenValues) {
     return false;
   }
@@ -191,10 +180,7 @@ function stopsOptionValueCollection(
   return token === '--' || (token.startsWith('-') && token !== '-');
 }
 
-export function matchSubcommand(
-  definition: CommandDefinition,
-  token: string,
-): SubcommandMatch {
+export function matchSubcommand(definition: CommandDefinition, token: string): SubcommandMatch {
   const exact = definition.subcommands.find(
     (child) => child.name === token || child.aliases.some(({ name }) => name === token),
   );
@@ -206,14 +192,10 @@ export function matchSubcommand(
   }
 
   const commands = definition.subcommands.filter(
-    (child) =>
-      child.name.startsWith(token)
-      || child.aliases.some(({ name }) => name.startsWith(token)),
+    (child) => child.name.startsWith(token) || child.aliases.some(({ name }) => name.startsWith(token)),
   );
   if (commands.length === 1) {
     return { kind: 'unique', command: commands[0] as CommandDefinition };
   }
-  return commands.length === 0
-    ? { kind: 'none' }
-    : { kind: 'ambiguous', commands };
+  return commands.length === 0 ? { kind: 'none' } : { kind: 'ambiguous', commands };
 }

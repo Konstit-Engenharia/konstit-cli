@@ -191,7 +191,10 @@ import {
 
 const report = command('report', {
   args: [flag('mapped'), flag('json'), flag('headers')],
-  requires: [['mapped', 'json'], ['mapped', 'headers']],
+  requires: [
+    ['mapped', 'json'],
+    ['mapped', 'headers'],
+  ],
   handler: (args) => console.log(args),
 });
 
@@ -260,14 +263,16 @@ the supplied host, offers each visible mode, and asks for the missing port.
 
 ```ts
 const deploy = command('deploy', {
-  args: [option(
-    'server',
-    parsers.object({
-      host: parsers.string,
-      mode: parsers.enum(['fast', 'safe']),
-      port: parsers.integer,
-    }),
-  )],
+  args: [
+    option(
+      'server',
+      parsers.object({
+        host: parsers.string,
+        mode: parsers.enum(['fast', 'safe']),
+        port: parsers.integer,
+      }),
+    ),
+  ],
 });
 const [server,] = deploy.repairTemplates(['--server=host=api,mode=fst']);
 // server?.argv is ['--server=host=api,mode=fast,port=<PORT>']
@@ -386,11 +391,13 @@ import {
 const started = hookToken<number>('start time');
 const cli = command('tool', {
   setup: ({ provide }) => provide(started, Date.now()),
-  subcommands: [command('status', {
-    handler: async (_args, { get, stdout }) => {
-      await stdout(`Elapsed: ${Date.now() - get(started)} ms\n`);
-    },
-  })],
+  subcommands: [
+    command('status', {
+      handler: async (_args, { get, stdout }) => {
+        await stdout(`Elapsed: ${Date.now() - get(started)} ms\n`);
+      },
+    }),
+  ],
 });
 ```
 
@@ -425,9 +432,7 @@ input method.
 
 ```ts
 const login = command('login', {
-  args: [
-    option('user', parsers.string, { required: true, prompt: 'Username' }),
-  ],
+  args: [option('user', parsers.string, { required: true, prompt: 'Username' })],
   handler: async ({ user }, { stdout }) => stdout(`Signed in as ${user}\n`),
 });
 
@@ -759,9 +764,11 @@ import {
 
 const cli = command('tool', {
   args: [count('verbose', { global: true })],
-  subcommands: [command('serve', {
-    args: [option('port', parsers.integer), flag('watch')],
-  })],
+  subcommands: [
+    command('serve', {
+      args: [option('port', parsers.integer), flag('watch')],
+    }),
+  ],
 });
 
 const config = {
@@ -809,11 +816,7 @@ import {
   loadConfigs,
 } from '@konstit/cli';
 
-const config = await loadConfigs([
-  './user.json',
-  './project.json',
-  './local.json',
-]);
+const config = await loadConfigs(['./user.json', './project.json', './local.json']);
 const result = cli.parse(['serve'], { config });
 if (result.type === 'value') {
   console.log(getConfigValueFile(result.value, 'host'));
@@ -915,19 +918,14 @@ returns concrete command declarations.
 const clone = command('clone', {
   visibleAliases: ['copy'],
   aliases: ['cp'],
-  args: [
-    positional('url', parsers.string, { required: true }),
-    flag('bare'),
-  ],
+  args: [positional('url', parsers.string, { required: true }), flag('bare')],
   handler: ({ url, bare }) => {
     console.log(`clone ${url}${bare ? ' --bare' : ''}`);
   },
 });
 
 const commit = command('commit', {
-  args: [
-    option('message', parsers.string, { short: 'm', required: true }),
-  ],
+  args: [option('message', parsers.string, { short: 'm', required: true })],
   handler: ({ message }) => {
     console.log(`commit: ${message}`);
   },
@@ -958,12 +956,14 @@ const cli = command('demo', {
   handler: (args) => {
     console.log('build dry-run:', args['dry-run']);
   },
-  subcommands: [command('clean', {
-    args: [flag('dry-run', { short: 'n' })],
-    handler: (args) => {
-      console.log('clean dry-run:', args['dry-run']);
-    },
-  })],
+  subcommands: [
+    command('clean', {
+      args: [flag('dry-run', { short: 'n' })],
+      handler: (args) => {
+        console.log('clean dry-run:', args['dry-run']);
+      },
+    }),
+  ],
 });
 
 process.exitCode = await cli.run();
@@ -1000,18 +1000,17 @@ const profile = option('profile', parsers.string, {
 });
 
 const tool = command('tool', {
-  args: [
-    profile,
-    option('input', parsers.string, { required: 'without-subcommand' }),
-  ],
+  args: [profile, option('input', parsers.string, { required: 'without-subcommand' })],
   handler: ({ input }, ctx) => {
     ctx.output.log(input); // input is string
   },
-  subcommands: [command('clean', {
-    handler: (_args, ctx) => {
-      ctx.output.log(ctx.global(profile)); // profile is string
-    },
-  })],
+  subcommands: [
+    command('clean', {
+      handler: (_args, ctx) => {
+        ctx.output.log(ctx.global(profile)); // profile is string
+      },
+    }),
+  ],
 });
 ```
 
@@ -1035,11 +1034,10 @@ const verbose = count('verbose', {
   describe: 'Increase verbosity',
 });
 
-const color = option(
-  'color',
-  parsers.enum(['auto', 'always', 'never']),
-  { global: true, default: 'auto' },
-);
+const color = option('color', parsers.enum(['auto', 'always', 'never']), {
+  global: true,
+  default: 'auto',
+});
 ```
 
 All argument kinds accept `describe`, `helpHeading`, `env`, `hide`, `sensitive`, and `deprecated`.
@@ -1189,9 +1187,7 @@ const serve = command('serve', {
       defaultValues: ['local', 'debug'],
     }),
   ],
-  defaultIf: [
-    { source: 'mode', equals: 'production', target: 'port', value: 443 },
-  ],
+  defaultIf: [{ source: 'mode', equals: 'production', target: 'port', value: 443 }],
   argsOverrideSelf: true,
 });
 ```
@@ -1354,10 +1350,7 @@ parsers. The first one that returns a defined value wins, so put broad fallbacks
 alternative fails, the error lists the parser labels and omits individual error messages.
 
 ```ts
-const workers = parsers.union(
-  parsers.literal('auto'),
-  parsers.range(1, 128, { integer: true }),
-);
+const workers = parsers.union(parsers.literal('auto'), parsers.range(1, 128, { integer: true }));
 // ValueParser<'auto' | number>
 workers.parse('auto'); // 'auto'
 workers.parse('4'); // 4
@@ -1540,11 +1533,14 @@ is supplied. [Joined scalar path example](#joined-file-paths)
 Enum entries may include aliases, descriptions, and visibility settings:
 
 ```ts
-const mode = parsers.enum([
-  { value: 'development', aliases: ['dev'], describe: 'Local development' },
-  { value: 'production', aliases: ['prod'], describe: 'Production deployment' },
-  { value: 'legacy', hide: true },
-], { ignoreCase: true });
+const mode = parsers.enum(
+  [
+    { value: 'development', aliases: ['dev'], describe: 'Local development' },
+    { value: 'production', aliases: ['prod'], describe: 'Production deployment' },
+    { value: 'legacy', hide: true },
+  ],
+  { ignoreCase: true },
+);
 
 mode.parse('PROD'); // 'production'
 ```
@@ -1566,10 +1562,7 @@ type-guard predicate narrows the parser output type. Static completions rejected
 parser or predicate are removed when the refined parser is created:
 
 ```ts
-const seconds = parsers.map(
-  parsers.duration,
-  (milliseconds) => milliseconds / 1_000,
-);
+const seconds = parsers.map(parsers.duration, (milliseconds) => milliseconds / 1_000);
 const httpsUrl = parsers.refine(
   parsers.url,
   (value) => value.protocol === 'https:',
@@ -1677,31 +1670,37 @@ const sync = command('sync', {
     option('region'),
   ],
   requirementConditionInput: 'supplied',
-  requiredIfAny: [{
-    conditions: [['remote', true], ['batch', true]],
-    target: 'log',
-  }],
-  requiredIfAll: [{
-    conditions: [['remote', true], ['batch', true]],
-    target: 'token',
-  }],
+  requiredIfAny: [
+    {
+      conditions: [
+        ['remote', true],
+        ['batch', true],
+      ],
+      target: 'log',
+    },
+  ],
+  requiredIfAll: [
+    {
+      conditions: [
+        ['remote', true],
+        ['batch', true],
+      ],
+      target: 'token',
+    },
+  ],
   requiredUnlessPresent: [{ alternatives: ['interactive'], target: 'profile' }],
-  requiredUnlessAll: [{
-    alternatives: ['interactive', 'profile'],
-    target: 'region',
-  }],
+  requiredUnlessAll: [
+    {
+      alternatives: ['interactive', 'profile'],
+      target: 'region',
+    },
+  ],
 });
 
 console.log(sync.tryParse(['--interactive', '--profile=dev'])); // Success
 console.log(sync.tryParse(['--interactive', '--profile=dev', '--batch'])); // MissingDependency for --log
 console.log(
-  sync.tryParse([
-    '--interactive',
-    '--profile=dev',
-    '--batch',
-    '--remote',
-    '--log=sync.log',
-  ]),
+  sync.tryParse(['--interactive', '--profile=dev', '--batch', '--remote', '--log=sync.log']),
 ); // MissingDependency for --token
 console.log(sync.tryParse(['--interactive'])); // MissingRequiredArgument for --region
 ```
@@ -1727,9 +1726,7 @@ const exportCommand = command('export', {
   ],
 });
 
-console.log(
-  exportCommand.tryParse(['--mode=pair', '--input=one', '--input=two']),
-); // Success
+console.log(exportCommand.tryParse(['--mode=pair', '--input=one', '--input=two'])); // Success
 console.log(exportCommand.tryParse(['--mode=pair', '--input=one'])); // TooFewValues
 ```
 
@@ -1794,12 +1791,14 @@ const build = command('build', {
     option('mode'),
   ],
   overrides: [['reset', 'profile']],
-  defaultIf: [{
-    source: 'profile',
-    equals: 'prod',
-    target: 'mode',
-    value: 'live',
-  }],
+  defaultIf: [
+    {
+      source: 'profile',
+      equals: 'prod',
+      target: 'mode',
+      value: 'live',
+    },
+  ],
 });
 
 console.log(build.tryParse(['--profile=prod'])); // profile is prod and mode is live
@@ -1822,29 +1821,21 @@ import {
 } from '@konstit/cli';
 
 const publish = command('publish', {
-  args: [
-    flag('upload'),
-    option('file'),
-    option('url'),
-    option('format'),
-    flag('preview'),
-  ],
+  args: [flag('upload'), option('file'), option('url'), option('format'), flag('preview')],
   requiresGroup: [['upload', 'destination']],
-  groups: [{
-    name: 'destination',
-    members: ['file', 'url'],
-    requires: ['format'],
-    conflicts: ['preview'],
-  }],
+  groups: [
+    {
+      name: 'destination',
+      members: ['file', 'url'],
+      requires: ['format'],
+      conflicts: ['preview'],
+    },
+  ],
 });
 
-console.log(
-  publish.tryParse(['--upload', '--file=report.txt', '--format=text']),
-); // Success
+console.log(publish.tryParse(['--upload', '--file=report.txt', '--format=text'])); // Success
 console.log(publish.tryParse(['--upload'])); // MissingDependency for the destination group
-console.log(
-  publish.tryParse(['--file=report.txt', '--format=text', '--preview']),
-); // ArgumentConflict
+console.log(publish.tryParse(['--file=report.txt', '--format=text', '--preview'])); // ArgumentConflict
 console.log(publish.tryParse(['--help'])); // Shows the group alternatives
 ```
 
@@ -1929,15 +1920,15 @@ import {
 
 const completion = command('completion', {
   about: 'Generate a shell completion script',
-  args: [
-    positional('shell', parsers.enum(completionShells), { required: true }),
-  ],
+  args: [positional('shell', parsers.enum(completionShells), { required: true })],
   handler: async ({ shell }) => {
     const { generateCompletion } = await import('@konstit/cli/completion');
-    process.stdout.write(generateCompletion(cli, shell, {
-      executable: 'tiny-git',
-      dynamic: true,
-    }));
+    process.stdout.write(
+      generateCompletion(cli, shell, {
+        executable: 'tiny-git',
+        dynamic: true,
+      }),
+    );
   },
 });
 
@@ -2262,6 +2253,7 @@ import {
   diffCommands,
   type CommandMetadata,
 } from '@konstit/cli';
+
 import { cli } from './cli';
 
 const previous: CommandMetadata = await Bun.file('cli.json').json();

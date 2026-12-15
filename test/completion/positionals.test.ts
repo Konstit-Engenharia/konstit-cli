@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   flag,
@@ -46,10 +47,7 @@ describe('positional and trailing value completion', () => {
       ],
     });
 
-    const result = await resolveDynamicCompletion(
-      cli,
-      ['left,right', ';', 'tail', '--literal', 'n'],
-    );
+    const result = await resolveDynamicCompletion(cli, ['left,right', ';', 'tail', '--literal', 'n']);
     expect(result.argument?.name).toBe('rest');
     expect(result.candidates.map(({ value }) => value)).toEqual(['next']);
     expect(context?.values).toMatchObject({
@@ -57,10 +55,7 @@ describe('positional and trailing value completion', () => {
       rest: ['tail', '--literal'],
     });
 
-    const noPositional = await resolveDynamicCompletion(
-      command('empty'),
-      ['unused', ''],
-    );
+    const noPositional = await resolveDynamicCompletion(command('empty'), ['unused', '']);
     expect(noPositional.commandPath).toEqual(['empty']);
   });
 
@@ -115,18 +110,20 @@ describe('positional and trailing value completion', () => {
   test('supplies scalar joined output to completion providers', async () => {
     let context: DynamicCompletionContext | undefined;
     const cli = command('wrap', {
-      args: [positional('path', parsers.path({ kind: 'file' }), {
-        trailingVarArg: true,
-        literal: true,
-        joinWith: ' ',
-        output: 'scalar',
-        valueDelimiter: ',',
-        env: 'TEST_SCALAR_PATH_COMPLETION',
-        complete: (received) => {
-          context = received;
-          return [];
-        },
-      })],
+      args: [
+        positional('path', parsers.path({ kind: 'file' }), {
+          trailingVarArg: true,
+          literal: true,
+          joinWith: ' ',
+          output: 'scalar',
+          valueDelimiter: ',',
+          env: 'TEST_SCALAR_PATH_COMPLETION',
+          complete: (received) => {
+            context = received;
+            return [];
+          },
+        }),
+      ],
     });
     await resolveDynamicCompletion(cli, ['My', 'Documents/a.txt', '']);
     expect(context?.values['path']).toBe('My Documents/a.txt');

@@ -4,6 +4,7 @@ import {
   mock,
   test,
 } from 'bun:test';
+
 import {
   command,
   ErrorKind,
@@ -16,8 +17,7 @@ import {
 } from '../../src';
 import { invoke } from '../../src/testing';
 
-type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends (<Value>() => Value extends Right ? 1 : 2) ? true
-  : false;
+type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends <Value>() => Value extends Right ? 1 : 2 ? true : false;
 type Expect<Value extends true> = Value;
 
 describe('default and external subcommands', () => {
@@ -201,7 +201,7 @@ describe('default and external subcommands', () => {
     const status = command('status');
     const cli = command('tool', {
       subcommands: [status],
-      externalSubcommand: (name) => name === 'remote' ? remote : undefined,
+      externalSubcommand: (name) => (name === 'remote' ? remote : undefined),
       validate: (value) => {
         if (value.subcommand?.name === 'remote') {
           value.subcommand.args.verbose satisfies boolean;
@@ -245,7 +245,7 @@ describe('default and external subcommands', () => {
     const report = command('report', {
       handler: async (_args, context) => context.stdout(context.global(verbose) ? 'verbose' : 'quiet'),
     });
-    const resolver = mock((name: string) => name === 'report' ? report : undefined);
+    const resolver = mock((name: string) => (name === 'report' ? report : undefined));
     const cli = command('tool', { args: [verbose], externalSubcommand: resolver });
     const parsed = cli.tryParse(['report', '--verbose']);
     const stdout: string[] = [];
@@ -262,7 +262,7 @@ describe('default and external subcommands', () => {
 
   test('accepts external-only commands and preserves direct-invocation argument types', async () => {
     const report = command('report', { handler: () => 3 });
-    const externalSubcommand = (name: string) => name === 'report' ? report : undefined;
+    const externalSubcommand = (name: string) => (name === 'report' ? report : undefined);
     const required = command('tool', { externalSubcommand, subcommandRequired: true });
     expect(required.tryParse([])).toMatchObject({ type: 'error', error: { kind: ErrorKind.MissingSubcommand } });
     expect(await invoke(required, ['report'])).toMatchObject({ exitCode: 3 });
@@ -271,8 +271,13 @@ describe('default and external subcommands', () => {
       args: [option('input', parsers.string, { required: 'without-subcommand' })],
       externalSubcommand,
     });
-    true satisfies Expect<Equal<Extract<Infer<typeof direct>, { subcommand: { name: 'report'; }; }>['input'], string | undefined>>;
-    expect(direct.tryParse(['report'])).toMatchObject({ type: 'value', value: { input: undefined, subcommand: { name: 'report' } } });
+    true satisfies Expect<
+      Equal<Extract<Infer<typeof direct>, { subcommand: { name: 'report'; }; }>['input'], string | undefined>
+    >;
+    expect(direct.tryParse(['report'])).toMatchObject({
+      type: 'value',
+      value: { input: undefined, subcommand: { name: 'report' } },
+    });
   });
 
   test('prompts for missing values on an external command', async () => {
@@ -281,7 +286,10 @@ describe('default and external subcommands', () => {
       args: [option('port', parsers.integer, { required: true, prompt: 'Port' })],
       handler: ({ port }, { stdout }) => stdout(String(port)),
     });
-    const cli = command('tool', { args: [verbose], externalSubcommand: (name) => name === 'report' ? report : undefined });
+    const cli = command('tool', {
+      args: [verbose],
+      externalSubcommand: (name) => (name === 'report' ? report : undefined),
+    });
     expect(await invoke(cli, ['report'], { prompt: () => '8080' })).toMatchObject({ exitCode: 0, stdout: '8080' });
     expect(await invoke(cli, ['report', '--port', 'bad'])).toMatchObject({ exitCode: 2 });
   });

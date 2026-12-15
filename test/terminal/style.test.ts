@@ -2,7 +2,9 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import type { Style } from '../../src';
+
 import { createStyle } from '../../src/terminal/style';
 
 const enabled = { enabled: true, format: 'ansi-16m' } as const;
@@ -11,8 +13,9 @@ const style = createStyle({ stdout: enabled, stderr: { ...enabled, enabled: fals
 test('styles foreground, background, and every modifier while retaining exact text', () => {
   expect(style('hello  ', { color: '#ff0000' })).toBe('\x1b[38;2;255;0;0mhello  \x1b[0m');
   expect(style('hello', { background: 'rgb(0, 0, 255)' })).toBe('\x1b[48;2;0;0;255mhello\x1b[0m');
-  expect(style('hello', { bold: true, dim: true, italic: true, underline: true, inverse: true }))
-    .toBe('\x1b[1m\x1b[2m\x1b[3m\x1b[4m\x1b[7mhello\x1b[0m');
+  expect(style('hello', { bold: true, dim: true, italic: true, underline: true, inverse: true })).toBe(
+    '\x1b[1m\x1b[2m\x1b[3m\x1b[4m\x1b[7mhello\x1b[0m',
+  );
   expect(style('plain', {})).toBe('plain');
   expect(style('', { color: 'red' })).toBe('');
   expect(style('plain', { color: 'red', bold: true, stream: 'stderr' })).toBe('plain');
@@ -39,9 +42,7 @@ test('validates CSS colors even for disabled output and supports every output de
   for (const format of ['ansi-16', 'ansi-256'] as const) {
     const color = createStyle({ stdout: { enabled: true, format }, stderr: enabled }, undefined);
     expect(color('red', { color: 'red', background: 'blue' })).toBe(
-      format === 'ansi-16'
-        ? '\x1b[91m\x1b[104mred\x1b[0m'
-        : '\x1b[38;5;196m\x1b[48;5;21mred\x1b[0m',
+      format === 'ansi-16' ? '\x1b[91m\x1b[104mred\x1b[0m' : '\x1b[38;5;196m\x1b[48;5;21mred\x1b[0m',
     );
   }
   expect(style('css', { color: 'oklch(65% 0.2 30)' })).toContain('\x1b[38;2;');
@@ -62,7 +63,9 @@ test('formats terminal links and uses plain text for disabled streams', () => {
 test('rejects invalid link targets and raw terminal control characters', () => {
   expect(() => style.link('/docs')).toThrow(TypeError);
   expect(() => style.link('https://example.com/\x1b\\')).toThrow('Link URL contains control characters');
-  expect(() => style.link('https://example.com/\x9c', { stream: 'stderr' })).toThrow('Link URL contains control characters');
+  expect(() => style.link('https://example.com/\x9c', { stream: 'stderr' })).toThrow(
+    'Link URL contains control characters',
+  );
 });
 
 export function _checkStyleTypes() {

@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   completionShells,
@@ -24,14 +25,11 @@ const cli = command('quoted', {
 });
 
 function runShell(commandName: string | readonly string[], script: string) {
-  const result = Bun.spawnSync(
-    typeof commandName === 'string' ? [commandName] : [...commandName],
-    {
-      stdin: Buffer.from(script),
-      stdout: 'pipe',
-      stderr: 'pipe',
-    },
-  );
+  const result = Bun.spawnSync(typeof commandName === 'string' ? [commandName] : [...commandName], {
+    stdin: Buffer.from(script),
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
   return {
     exitCode: result.exitCode,
     stdout: result.stdout.toString(),
@@ -176,9 +174,7 @@ for (const shell of completionShells) {
   for (const completionCase of cases) {
     shellTest(shell + ' preserves ' + completionCase.name, async () => {
       const argv = [...completionCase.prefix, completionCase.current];
-      const expected = (await resolveDynamicCompletion(cli, argv)).candidates
-        .map(({ value }) => value)
-        .sort();
+      const expected = (await resolveDynamicCompletion(cli, argv)).candidates.map(({ value }) => value).sort();
       const result = completeStatic(shell, completionCase.prefix, completionCase.current);
       expect(result.stderr).toBe('');
       expect(result.exitCode).toBe(0);

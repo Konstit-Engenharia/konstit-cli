@@ -9,11 +9,7 @@ export function finiteNumber(input: string): number {
   return value;
 }
 
-export function scaledInteger(
-  input: string,
-  units: Readonly<Record<string, number>>,
-  errorMessage: string,
-): number {
+export function scaledInteger(input: string, units: Readonly<Record<string, number>>, errorMessage: string): number {
   const match = /^(\d+)(?:\.(\d+))?([A-Za-z]*)$/.exec(input);
   if (match === null) {
     throw new Error(errorMessage);

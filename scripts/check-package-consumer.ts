@@ -13,6 +13,7 @@ import {
   resolve,
 } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import { createPackedPackage } from './packed-package';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,23 +30,16 @@ try {
 }
 
 async function verifyManifest(packageDirectory: string): Promise<void> {
-  const manifest = await Bun.file(resolve(packageDirectory, 'package.json')).json() as {
+  const manifest = (await Bun.file(resolve(packageDirectory, 'package.json')).json()) as {
     readonly exports?: Record<string, unknown>;
   };
-  assert.deepEqual(
-    Object.keys(manifest.exports ?? {}).sort(),
-    entries.toSorted(),
-    'Published entry points changed',
-  );
+  assert.deepEqual(Object.keys(manifest.exports ?? {}).sort(), entries.toSorted(), 'Published entry points changed');
 }
 
 async function verifyConsumer(packageDirectory: string): Promise<void> {
   const consumerDirectory = await mkdtemp(join(tmpdir(), 'konstit-cli-consumer-'));
   try {
-    const installedPackage = resolve(
-      consumerDirectory,
-      'node_modules/@konstit/cli',
-    );
+    const installedPackage = resolve(consumerDirectory, 'node_modules/@konstit/cli');
     await mkdir(dirname(installedPackage), { recursive: true });
     await cp(packageDirectory, installedPackage, { recursive: true });
     await cp(fixturePath, resolve(consumerDirectory, 'consumer.ts'));
@@ -80,7 +74,11 @@ async function verifyConsumer(packageDirectory: string): Promise<void> {
     const executable = resolve(root, 'node_modules/typescript/bin/tsc');
     const result = Bun.spawnSync(
       [process.execPath, executable, '--project', resolve(consumerDirectory, 'tsconfig.json')],
-      { cwd: consumerDirectory, stdout: 'pipe', stderr: 'pipe' },
+      {
+        cwd: consumerDirectory,
+        stdout: 'pipe',
+        stderr: 'pipe',
+      },
     );
     assert.equal(
       result.exitCode,

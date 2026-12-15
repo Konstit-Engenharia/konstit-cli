@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   flag,
@@ -31,18 +32,15 @@ test('CommandFailure accepts a message and a nonzero exit code', () => {
 describe('structured CLI errors', () => {
   test('rejects exit codes outside the supported integer range', () => {
     for (const exitCode of [0, -1, 256, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(() => new CliError(ErrorKind.InvalidValue, 'invalid', 'error: invalid\n', exitCode))
-        .toThrow(RangeError);
+      expect(() => new CliError(ErrorKind.InvalidValue, 'invalid', 'error: invalid\n', exitCode)).toThrow(RangeError);
     }
     for (const exitCode of [1, 255]) {
-      expect(new CliError(ErrorKind.InvalidValue, 'invalid', 'error: invalid\n', exitCode).exitCode)
-        .toBe(exitCode);
+      expect(new CliError(ErrorKind.InvalidValue, 'invalid', 'error: invalid\n', exitCode).exitCode).toBe(exitCode);
     }
   });
 
   test('reports unknown help subcommands with suggestions and original indices', () => {
-    const result = command('tool', { subcommands: [command('run')] })
-      .tryParse(['help', 'rn']);
+    const result = command('tool', { subcommands: [command('run')] }).tryParse(['help', 'rn']);
     expect(result).toMatchObject({
       type: 'error',
       error: { kind: ErrorKind.InvalidSubcommand, commandPath: ['tool'], tokenIndex: 1, suggestions: ['run'] },
@@ -66,19 +64,13 @@ describe('structured CLI errors', () => {
     const commandPath = ['tool', 'run'];
     const suggestions = ['--output'];
     const relatedArguments = ['input'];
-    const error = new CliError(
-      ErrorKind.UnknownArgument,
-      'unknown',
-      'error: unknown\n',
-      2,
-      {
-        argumentName: 'output',
-        commandPath,
-        tokenIndex: 3,
-        suggestions,
-        relatedArguments,
-      },
-    );
+    const error = new CliError(ErrorKind.UnknownArgument, 'unknown', 'error: unknown\n', 2, {
+      argumentName: 'output',
+      commandPath,
+      tokenIndex: 3,
+      suggestions,
+      relatedArguments,
+    });
 
     commandPath.push('later');
     suggestions.push('--other');
@@ -113,9 +105,11 @@ describe('structured CLI errors', () => {
   test('reports original indices for nested, inline, clustered, and positional failures', () => {
     const nested = command('tool', {
       args: [flag('verbose')],
-      subcommands: [command('run', {
-        args: [option('port', parsers.integer)],
-      })],
+      subcommands: [
+        command('run', {
+          args: [option('port', parsers.integer)],
+        }),
+      ],
     });
 
     const separate = nested.tryParse(['--verbose', 'run', '--port', 'invalid']);
@@ -157,9 +151,11 @@ describe('structured CLI errors', () => {
 
   test('suggests unknown tokens and keeps their original indices', () => {
     const cli = command('tool', {
-      subcommands: [command('run', {
-        args: [option('port', parsers.integer, { short: 'p' })],
-      })],
+      subcommands: [
+        command('run', {
+          args: [option('port', parsers.integer, { short: 'p' })],
+        }),
+      ],
     });
 
     const unknownLong = cli.tryParse(['run', '--por']);
@@ -272,13 +268,19 @@ describe('structured CLI errors', () => {
 
   test('locates ambiguous subcommands in normal, help, and option-value parsing', () => {
     const cli = command('tool', {
-      subcommands: [command('run', {
-        inferSubcommands: true,
-        args: [option('tag', parsers.string, { numArgs: { min: 0 } })],
-        subcommands: [command('start'), command('status')],
-      })],
+      subcommands: [
+        command('run', {
+          inferSubcommands: true,
+          args: [option('tag', parsers.string, { numArgs: { min: 0 } })],
+          subcommands: [command('start'), command('status')],
+        }),
+      ],
     });
-    for (const argv of [['run', 'sta'], ['help', 'run', 'sta'], ['run', '--tag', 'x', 'sta']]) {
+    for (const argv of [
+      ['run', 'sta'],
+      ['help', 'run', 'sta'],
+      ['run', '--tag', 'x', 'sta'],
+    ]) {
       const result = cli.tryParse(argv);
       expect(result.type).toBe('error');
       if (result.type === 'error') {
@@ -303,10 +305,12 @@ describe('structured CLI errors', () => {
     const cli = command('tool', {
       deprecated: 'Use tool-new.\n',
       args: [option('old', parsers.string, { deprecated: 'Use --current.' })],
-      subcommands: [command('legacy', {
-        about: 'Legacy mode',
-        deprecated: 'Use run instead.',
-      })],
+      subcommands: [
+        command('legacy', {
+          about: 'Legacy mode',
+          deprecated: 'Use run instead.',
+        }),
+      ],
     });
     const help = cli.renderHelp();
 

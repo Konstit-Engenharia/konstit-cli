@@ -43,8 +43,11 @@ function letters(value: string) {
 export function rankSpellings(raw: string | undefined, values: readonly string[], nearbyOnly = false): Spelling[] {
   const input = raw ? letters(raw) : [];
   const limit = nearbyOnly ? Math.max(1, Math.floor(input.length / 3)) : Infinity;
-  return values.map((value) => ({
-    value,
-    distance: input.length ? editDistance(input, letters(value), true) : 0,
-  })).filter(({ distance }) => distance <= limit).sort((a, b) => a.distance - b.distance);
+  return values
+    .map((value) => ({
+      value,
+      distance: input.length ? editDistance(input, letters(value), true) : 0,
+    }))
+    .filter(({ distance }) => distance <= limit)
+    .sort((a, b) => a.distance - b.distance);
 }

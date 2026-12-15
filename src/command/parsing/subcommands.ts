@@ -1,4 +1,7 @@
 import type { ArgumentDefinition } from '../../argument/index.js';
+import type { CommandDefinition } from '../schema.js';
+import type { GlobalBinding } from './types.js';
+
 import {
   commandError,
   suggestToken,
@@ -9,9 +12,7 @@ import {
   ErrorKind,
   type ParseDisplay,
 } from '../../result/error.js';
-import type { CommandDefinition } from '../schema.js';
 import { matchSubcommand } from './recognition.js';
-import type { GlobalBinding } from './types.js';
 
 export function ambiguousSubcommandError(
   commands: readonly CommandDefinition[],
@@ -46,7 +47,15 @@ export function resolveSubcommandWithArguments(
     return match.command;
   }
   if (match.kind === 'ambiguous') {
-    throw ambiguousSubcommandError(match.commands, definition, token, path, inheritedArguments, tokenIndex, redactToken);
+    throw ambiguousSubcommandError(
+      match.commands,
+      definition,
+      token,
+      path,
+      inheritedArguments,
+      tokenIndex,
+      redactToken,
+    );
   }
   return undefined;
 }
@@ -65,17 +74,8 @@ export function renderSubcommandHelp(
   let hideStandardFlags = parentHidesStandardFlags;
 
   for (const [tokenIndex, token,] of tokens.entries()) {
-    const globalsForChild = [
-      ...inheritedArguments,
-      ...current.arguments.filter(({ global }) => global),
-    ];
-    const child = resolveSubcommandWithArguments(
-      current,
-      token,
-      currentPath,
-      globalsForChild,
-      argvOffset + tokenIndex,
-    );
+    const globalsForChild = [...inheritedArguments, ...current.arguments.filter(({ global }) => global)];
+    const child = resolveSubcommandWithArguments(current, token, currentPath, globalsForChild, argvOffset + tokenIndex);
     if (child === undefined) {
       const suggestions = suggestTokenCandidates(token, current, globalsForChild);
       throw commandError(

@@ -43,12 +43,20 @@ async function inspectReleaseAsset(
   sha256: string,
   github: PublicationReads['github'],
 ): Promise<ArtifactState> {
-  const releaseId = (await github(['api', `repos/{owner}/{repo}/releases/tags/${encodeURIComponent(tag)}`, '--jq', '.id']))
-    .toString().trim();
+  const releaseId = (
+    await github(['api', `repos/{owner}/{repo}/releases/tags/${encodeURIComponent(tag)}`, '--jq', '.id'])
+  )
+    .toString()
+    .trim();
   if (!/^[1-9]\d*$/.test(releaseId)) {
     throw new Error(`GitHub did not return a release ID for ${tag}`);
   }
-  const response = await github(['api', '--paginate', '--slurp', `repos/{owner}/{repo}/releases/${releaseId}/assets?per_page=100`]);
+  const response = await github([
+    'api',
+    '--paginate',
+    '--slurp',
+    `repos/{owner}/{repo}/releases/${releaseId}/assets?per_page=100`,
+  ]);
   const pages = JSON.parse(response.toString()) as readonly (readonly ReleaseAsset[])[];
   if (!Array.isArray(pages) || !pages.every(Array.isArray)) {
     throw new Error(`GitHub returned an invalid asset list for ${tag}`);
@@ -61,12 +69,13 @@ async function inspectReleaseAsset(
     throw new Error(`GitHub asset ${filename} for ${tag} is in state ${asset.state}`);
   }
   // Older assets may lack a server digest. Compare their downloaded bytes.
-  const digest = asset.digest ?? await github([
-    'api',
-    `repos/{owner}/{repo}/releases/assets/${asset.id}`,
-    '-H',
-    'Accept: application/octet-stream',
-  ]).then((bytes) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`);
+  const digest = asset.digest
+    ?? (await github([
+      'api',
+      `repos/{owner}/{repo}/releases/assets/${asset.id}`,
+      '-H',
+      'Accept: application/octet-stream',
+    ]).then((bytes) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`));
   if (digest !== sha256) {
     throw new Error(`GitHub asset ${filename} for ${tag} differs from the built tarball`);
   }
@@ -80,7 +89,10 @@ async function inspectRegistryVersion(
 ): Promise<ArtifactState> {
   const response = await fetch(
     `https://registry.npmjs.org/${encodeURIComponent(name)}/${encodeURIComponent(version)}`,
-    { headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(30_000) },
+    {
+      headers: { 'Cache-Control': 'no-cache' },
+      signal: AbortSignal.timeout(30_000),
+    },
   );
   if (response.status === 404) {
     return 'missing';
@@ -88,7 +100,7 @@ async function inspectRegistryVersion(
   if (!response.ok) {
     throw new Error(`npm lookup for ${name}@${version} failed with HTTP ${response.status}`);
   }
-  const published = await response.json() as { readonly dist?: { readonly integrity?: string; }; };
+  const published = (await response.json()) as { readonly dist?: { readonly integrity?: string; }; };
   if (published.dist?.integrity !== integrity) {
     throw new Error(`npm version ${name}@${version} differs from the built tarball`);
   }
@@ -114,7 +126,10 @@ if (import.meta.main) {
   if (tag === undefined || tarball === undefined || output === undefined) {
     throw new Error('Expected the release tag, tarball path, and GITHUB_OUTPUT');
   }
-  const { name, version } = await Bun.file('package.json').json() as { readonly name?: unknown; readonly version?: unknown; };
+  const { name, version } = (await Bun.file('package.json').json()) as {
+    readonly name?: unknown;
+    readonly version?: unknown;
+  };
   if (typeof name !== 'string' || typeof version !== 'string' || tag.replace(/^v/, '') !== version) {
     throw new Error('Release tag and package manifest must identify the same version');
   }

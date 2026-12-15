@@ -4,6 +4,7 @@ import {
 } from 'bun:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+
 import { inspectPublication } from '../../scripts/package-publication';
 
 const artifact = {
@@ -73,7 +74,10 @@ test.each([
 });
 
 test.each([
-  { response: () => Response.json({ dist: { integrity: 'sha512-different' } }), error: 'differs from the built tarball' },
+  {
+    response: () => Response.json({ dist: { integrity: 'sha512-different' } }),
+    error: 'differs from the built tarball',
+  },
   { response: () => new Response(null, { status: 503 }), error: 'failed with HTTP 503' },
 ])('rejects an npm conflict or lookup failure', async ({ response, error }) => {
   await assert.rejects(

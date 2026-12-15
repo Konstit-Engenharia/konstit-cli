@@ -1,4 +1,5 @@
 import type { CompletionShell } from './shell.js';
+
 import bashWordsTemplate from './templates/bash-words.txt' with { type: 'text' };
 import bashTemplate from './templates/bash.txt' with { type: 'text' };
 import bourneDefaultTemplate from './templates/bourne-default.txt' with { type: 'text' };
@@ -31,19 +32,15 @@ export const bournePendingTransition = bournePendingTemplate.replaceAll('\r\n', 
  * @param {Readonly<Record<string, string>>} replacements - Generated sections keyed by placeholder.
  * @returns {string} Shell template with sections inserted.
  */
-export function renderTemplate(
-  shell: CompletionShell,
-  replacements: Readonly<Record<string, string>>,
-): string {
+export function renderTemplate(shell: CompletionShell, replacements: Readonly<Record<string, string>>): string {
   const replace = (placeholder: string, name: string): string => {
     return replacements[name] ?? placeholder;
   };
-  const blocksRendered = completionTemplates[shell].replaceAll('\r\n', '\n').replace(
-    blockTemplatePlaceholder,
-    (placeholder, name: string) => {
+  const blocksRendered = completionTemplates[shell]
+    .replaceAll('\r\n', '\n')
+    .replace(blockTemplatePlaceholder, (placeholder, name: string) => {
       const replacement = replace(placeholder, name);
       return replacement.length === 0 ? '' : `${replacement}\n`;
-    },
-  );
+    });
   return blocksRendered.replace(templatePlaceholder, replace);
 }

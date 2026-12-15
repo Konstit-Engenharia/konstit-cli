@@ -14,8 +14,7 @@ import {
 } from '../../src';
 import { generateCompletion } from '../../src/completion';
 
-type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends (<Value>() => Value extends Right ? 1 : 2) ? true
-  : false;
+type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends <Value>() => Value extends Right ? 1 : 2 ? true : false;
 type Expect<Value extends true> = Value;
 
 export function _checkReadonlyParsers(list: typeof parsers.list) {
@@ -127,10 +126,7 @@ const initializedCli = command('release', {
   version: '1.0.0',
   about: 'Create a release',
   argsConflictWithSubcommands: true,
-  args: [
-    option('port', parsers.integer, { required: true }),
-    flag('dryRun'),
-  ],
+  args: [option('port', parsers.integer, { required: true }), flag('dryRun')],
   subcommands: [
     command('init', { args: [flag('bare')] }),
     command('remote', {
@@ -154,9 +150,7 @@ type InitializedExpected = {
     | { readonly name: 'remote'; readonly args: { readonly url: string; }; }
     | undefined;
 };
-export type _InitializerResultIsExact = Expect<
-  Equal<InitializedActual, InitializedExpected>
->;
+export type _InitializerResultIsExact = Expect<Equal<InitializedActual, InitializedExpected>>;
 
 const requiredSubcommandHandler = command('required-handler', {
   subcommands: [command('child', { args: [flag('force')] })],
@@ -199,12 +193,7 @@ const configuredColor = option('color', colorParser, {
 });
 const configuredOutputColor = colorFlag('outputColor');
 const configuredArgumentsCli = command('configured-arguments', {
-  args: [
-    configuredVerbose,
-    configuredColor,
-    configuredOutputColor,
-    option('fallback', colorParser),
-  ],
+  args: [configuredVerbose, configuredColor, configuredOutputColor, option('fallback', colorParser)],
   handler: ({ color, fallback }, context) => {
     color satisfies 'auto' | 'always' | 'never';
     fallback satisfies 'auto' | 'always' | 'never' | undefined;
@@ -220,9 +209,7 @@ type ConfiguredArgumentsExpected = {
   readonly outputColor: boolean;
   readonly fallback: 'auto' | 'always' | 'never' | undefined;
 };
-export type _ConfiguredArgumentsAreExact = Expect<
-  Equal<ConfiguredArgumentsActual, ConfiguredArgumentsExpected>
->;
+export type _ConfiguredArgumentsAreExact = Expect<Equal<ConfiguredArgumentsActual, ConfiguredArgumentsExpected>>;
 
 const requiredDefinedParser = command('required-defined-parser', {
   args: [
@@ -233,9 +220,7 @@ const requiredDefinedParser = command('required-defined-parser', {
     ),
   ],
 });
-export type _RequiredParserValueIsDefined = Expect<
-  Equal<Infer<typeof requiredDefinedParser>['value'], string>
->;
+export type _RequiredParserValueIsDefined = Expect<Equal<Infer<typeof requiredDefinedParser>['value'], string>>;
 
 const advancedConfiguredCli = command('advanced-configured', {
   args: [
@@ -270,19 +255,14 @@ type AdvancedConfiguredExpected = {
   readonly command: readonly string[];
   readonly debug: boolean;
 };
-export type _AdvancedConfiguredArgumentsAreExact = Expect<
-  Equal<AdvancedConfiguredActual, AdvancedConfiguredExpected>
->;
+export type _AdvancedConfiguredArgumentsAreExact = Expect<Equal<AdvancedConfiguredActual, AdvancedConfiguredExpected>>;
 
 const broadOptions = {} as OptionOptions<string>;
 const broadConfiguredCli = command('broad-configured', {
   args: [option('value', parsers.string, broadOptions)],
 });
 export type _BroadConfiguredOutputIsSafe = Expect<
-  Equal<
-    Infer<typeof broadConfiguredCli>['value'],
-    string | readonly string[] | undefined
-  >
+  Equal<Infer<typeof broadConfiguredCli>['value'], string | readonly string[] | undefined>
 >;
 
 const optionalPairOptions: { readonly numArgs?: 2; } = { numArgs: 2 };
@@ -290,10 +270,7 @@ const optionalPairCli = command('optional-pair', {
   args: [option('pair', parsers.string, optionalPairOptions)],
 });
 export type _OptionalPairConfigKeepsPrecision = Expect<
-  Equal<
-    Infer<typeof optionalPairCli>['pair'],
-    string | readonly [string, string] | undefined
-  >
+  Equal<Infer<typeof optionalPairCli>['pair'], string | readonly [string, string] | undefined>
 >;
 
 const disabledRepeatOptions: { readonly repeatable?: false; } = {};
@@ -307,9 +284,7 @@ export type _DisabledOptionalRepeatStaysScalar = Expect<
 const envScalarCli = command('env', {
   args: [option('port', parsers.integer, { env: 'PORT' })],
 });
-export type _EnvScalarIsExact = Expect<
-  Equal<Infer<typeof envScalarCli>['port'], number | undefined>
->;
+export type _EnvScalarIsExact = Expect<Equal<Infer<typeof envScalarCli>['port'], number | undefined>>;
 
 const parsedOutcome = typedCli.parse(['--port', '3000', 'init']);
 if (parsedOutcome.type !== 'value') {
@@ -378,13 +353,11 @@ const handlerCommand = command('handler', {
     return 4;
   },
 });
-export type _HandlerKeepsCommandResult = Expect<
-  Equal<Infer<typeof handlerCommand>, HandlerArguments>
->;
+export type _HandlerKeepsCommandResult = Expect<Equal<Infer<typeof handlerCommand>, HandlerArguments>>;
 
 const asyncHandlerCommand = command('async-handler', {
   args: [positional('file', parsers.string, { required: true })],
-  handler: async ({ file }) => file === 'ok' ? 0 : 1,
+  handler: async ({ file }) => (file === 'ok' ? 0 : 1),
 });
 
 const nestedHandler = command('serve', {
@@ -575,10 +548,7 @@ export function _checkCommandConfigurationAndRunTypes() {
   // @ts-expect-error value hints are a closed union
   option('database', parsers.string, { valueHint: 'database' });
   command('bad-relation-value', {
-    args: [
-      option('mode', parsers.enum(['dev', 'prod'])),
-      option('config'),
-    ],
+    args: [option('mode', parsers.enum(['dev', 'prod'])), option('config')],
     // @ts-expect-error conditional relation values match the source parser
     requiresIf: [['mode', 'preview', 'config']],
   });
@@ -595,7 +565,10 @@ export function _checkCommandConfigurationAndRunTypes() {
   command('archive', { args: valueArgs, requiresValue: [['format', 'format', 'zip']] });
   // @ts-expect-error both argument names must exist
   command('archive', { args: valueArgs, requiresValue: [['missing', 'format', 'zip']] });
-  const countArgs = [option('mode', parsers.enum(['pair', 'any'])), option('input', parsers.string, { repeatable: true })] as const;
+  const countArgs = [
+    option('mode', parsers.enum(['pair', 'any'])),
+    option('input', parsers.string, { repeatable: true }),
+  ] as const;
   command('export', { args: countArgs, requiresIf: [['mode', 'pair', 'input', { exactValues: 2 }]] });
   // @ts-expect-error count constraints still check the source value type
   command('export', { args: countArgs, requiresIf: [['mode', 'other', 'input', { exactValues: 2 }]] });

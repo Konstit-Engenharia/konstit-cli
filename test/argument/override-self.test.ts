@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   colorFlag,
   command,
@@ -35,20 +36,22 @@ describe('argsOverrideSelf', () => {
       ],
     });
 
-    expect(cli.parse([
-      '--name=first',
-      '--name=second',
-      '--pair',
-      'left',
-      'right',
-      '--pair',
-      'new-left',
-      'new-right',
-      '--maybe=present',
-      '--maybe',
-      '--format=json',
-      '--format',
-    ])).toMatchObject({
+    expect(
+      cli.parse([
+        '--name=first',
+        '--name=second',
+        '--pair',
+        'left',
+        'right',
+        '--pair',
+        'new-left',
+        'new-right',
+        '--maybe=present',
+        '--maybe',
+        '--format=json',
+        '--format',
+      ]),
+    ).toMatchObject({
       ok: true,
       type: 'value',
       value: {
@@ -63,10 +66,7 @@ describe('argsOverrideSelf', () => {
   test('keeps repeatable values appended and count switches incremented', () => {
     const cli = command('demo', {
       argsOverrideSelf: true,
-      args: [
-        option('tag', parsers.string, { repeatable: true }),
-        count('verbose', { short: 'v' }),
-      ],
+      args: [option('tag', parsers.string, { repeatable: true }), count('verbose', { short: 'v' })],
     });
 
     expect(cli.parse(['--tag=one', '--tag=two', '-vv'])).toMatchObject({
@@ -82,18 +82,10 @@ describe('argsOverrideSelf', () => {
   test('replaces repeated ordinary boolean flags', () => {
     const cli = command('demo', {
       argsOverrideSelf: true,
-      args: [
-        flag('enabled'),
-        flag('disabled', { negated: true }),
-      ],
+      args: [flag('enabled'), flag('disabled', { negated: true })],
     });
 
-    expect(cli.parse([
-      '--enabled',
-      '--enabled',
-      '--disabled',
-      '--disabled',
-    ])).toMatchObject({
+    expect(cli.parse(['--enabled', '--enabled', '--disabled', '--disabled'])).toMatchObject({
       ok: true,
       type: 'value',
       value: { enabled: true, disabled: false },
@@ -106,22 +98,18 @@ describe('argsOverrideSelf', () => {
       args: [option('profile', parsers.string, { global: true })],
       subcommands: [command('child', { argsOverrideSelf: false })],
     });
-    expect(rootOverrides.parse([
-      '--profile=before',
-      'child',
-      '--profile=after',
-    ])).toMatchObject({ ok: true, type: 'value', value: { profile: 'after' } });
+    expect(rootOverrides.parse(['--profile=before', 'child', '--profile=after'])).toMatchObject({
+      ok: true,
+      type: 'value',
+      value: { profile: 'after' },
+    });
 
     const childOverrides = command('root', {
       argsOverrideSelf: false,
       args: [option('profile', parsers.string, { global: true })],
       subcommands: [command('child', { argsOverrideSelf: true })],
     });
-    expect(childOverrides.tryParse([
-      '--profile=before',
-      'child',
-      '--profile=after',
-    ])).toMatchObject({
+    expect(childOverrides.tryParse(['--profile=before', 'child', '--profile=after'])).toMatchObject({
       ok: false,
       type: 'error',
       error: { kind: 'argument-conflict' },
@@ -132,11 +120,7 @@ describe('argsOverrideSelf', () => {
       args: [flag('verbose', { global: true })],
       subcommands: [command('child', { argsOverrideSelf: false })],
     });
-    expect(inheritedFlag.parse([
-      '--verbose',
-      'child',
-      '--verbose',
-    ])).toMatchObject({
+    expect(inheritedFlag.parse(['--verbose', 'child', '--verbose'])).toMatchObject({
       ok: true,
       type: 'value',
       value: {
@@ -150,11 +134,7 @@ describe('argsOverrideSelf', () => {
       args: [flag('verbose', { global: true })],
       subcommands: [command('child', { argsOverrideSelf: true })],
     });
-    expect(childCannotOverrideInheritedFlag.tryParse([
-      '--verbose',
-      'child',
-      '--verbose',
-    ])).toMatchObject({
+    expect(childCannotOverrideInheritedFlag.tryParse(['--verbose', 'child', '--verbose'])).toMatchObject({
       ok: false,
       type: 'error',
       error: { kind: 'argument-conflict' },
@@ -164,21 +144,19 @@ describe('argsOverrideSelf', () => {
   test('replaces inherited default-missing values through long aliases and short forms', () => {
     const cli = command('root', {
       argsOverrideSelf: true,
-      args: [option('profile', parsers.string, {
-        aliases: ['profile-file'],
-        defaultMissing: 'auto',
-        global: true,
-        short: 'p',
-      })],
+      args: [
+        option('profile', parsers.string, {
+          aliases: ['profile-file'],
+          defaultMissing: 'auto',
+          global: true,
+          short: 'p',
+        }),
+      ],
       subcommands: [command('child')],
     });
 
     for (const secondOccurrence of ['--profile-file', '-p']) {
-      const result = cli.parse([
-        '--profile-file=before',
-        'child',
-        secondOccurrence,
-      ]);
+      const result = cli.parse(['--profile-file=before', 'child', secondOccurrence]);
       expect(result).toMatchObject({
         ok: true,
         type: 'value',

@@ -1,3 +1,9 @@
+import type {
+  CommandDefinition,
+  CommandExampleDefinition,
+  CommandExampleInput,
+} from './schema.js';
+
 import {
   ArgumentAction,
   collectsArgumentValues,
@@ -15,11 +21,6 @@ import {
   matchSubcommand,
   splitArgumentValue,
 } from './parsing/recognition.js';
-import type {
-  CommandDefinition,
-  CommandExampleDefinition,
-  CommandExampleInput,
-} from './schema.js';
 
 interface ExampleValue {
   readonly token: string;
@@ -54,7 +55,9 @@ function exampleValues(definition: CommandDefinition, argument: ArgumentDefiniti
   }
   return values.flatMap((value) => {
     if (
-      typeof value !== 'string' && typeof value !== 'boolean' && typeof value !== 'bigint'
+      typeof value !== 'string'
+      && typeof value !== 'boolean'
+      && typeof value !== 'bigint'
       && (typeof value !== 'number' || !Number.isFinite(value))
     ) {
       throw exampleError(definition, `'${argument.name}' requires printable scalar values`);
@@ -126,7 +129,9 @@ function namedExampleTokens(
     const first = group[0];
     if (
       first !== undefined
-      && (argument.requireEquals || first.startsWith('-') || first === argument.valueTerminator
+      && (argument.requireEquals
+        || first.startsWith('-')
+        || first === argument.valueTerminator
         || matchSubcommand(definition, first).kind !== 'none')
     ) {
       tokens.push(`${option}=${first}`, ...group.slice(1));
@@ -134,7 +139,8 @@ function namedExampleTokens(
       tokens.push(option, ...group);
     }
     if (
-      argument.valueTerminator !== undefined && (argument.maxValues === null || occurrence.length < argument.maxValues)
+      argument.valueTerminator !== undefined
+      && (argument.maxValues === null || occurrence.length < argument.maxValues)
       && !(first === undefined && argument.requireEquals && argument.hasDefaultMissingValue)
     ) {
       tokens.push(argument.valueTerminator);
@@ -168,11 +174,9 @@ function bindExample(definition: CommandDefinition, args: Readonly<Record<string
   });
 }
 
-type ExampleLayout =
-  | { kind: 'interleaved'; }
-  | { kind: 'escaped'; }
-  | { kind: 'terminated'; boundary: number; }
-  | { kind: 'literal-tail'; };
+type ExampleLayout = { kind: 'interleaved'; } | { kind: 'escaped'; } | { kind: 'terminated'; boundary: number; } | {
+  kind: 'literal-tail';
+};
 
 function layoutExample(definition: CommandDefinition, bindings: readonly ExampleBinding[]): string[] {
   const options: string[] = [];
@@ -188,15 +192,20 @@ function layoutExample(definition: CommandDefinition, bindings: readonly Example
     }
     // A leading escape would consume the first positional if it owns the double dash.
     if (
-      layout.kind === 'interleaved' && canEscape && argument.literal !== true
-      && tokens.some((token) => token.startsWith('-') || token === 'help' || matchSubcommand(definition, token).kind !== 'none')
+      layout.kind === 'interleaved'
+      && canEscape
+      && argument.literal !== true
+      && tokens.some(
+        (token) => token.startsWith('-') || token === 'help' || matchSubcommand(definition, token).kind !== 'none',
+      )
     ) {
       layout = { kind: 'escaped' };
     }
     const destination = argument.trailingVarArg ? trailing : positionals;
     destination.push(...tokens);
     if (
-      index < last && argument.valueTerminator !== undefined
+      index < last
+      && argument.valueTerminator !== undefined
       && (argument.maxValues === null || tokens.length < argument.maxValues)
     ) {
       if (argument.valueTerminator === '--' && layout.kind === 'interleaved') {
@@ -228,7 +237,11 @@ function layoutExample(definition: CommandDefinition, bindings: readonly Example
  * @param {readonly ExampleBinding[]} bindings - Argument bindings in scope.
  * @param {readonly string[]} argv - Command-line tokens without the runtime or script name.
  */
-function validateExample(definition: CommandDefinition, bindings: readonly ExampleBinding[], argv: readonly string[]): void {
+function validateExample(
+  definition: CommandDefinition,
+  bindings: readonly ExampleBinding[],
+  argv: readonly string[],
+): void {
   const remaining: ArrayIterator<ExampleValue>[] = [];
   const argumentsForValidation = bindings.map(({ argument, values }) => {
     const parser = argument.parser;
@@ -246,12 +259,18 @@ function validateExample(definition: CommandDefinition, bindings: readonly Examp
           if (next.done || next.value.token !== token) {
             throw new TypeError('value cannot be assigned to this argument');
           }
-          return contextFreeParsers.has(parser) || isAuthoritativeEnumParser(parser) ? parser.parse(token) : next.value.value;
+          return contextFreeParsers.has(parser) || isAuthoritativeEnumParser(parser)
+            ? parser.parse(token)
+            : next.value.value;
         },
       },
     };
   });
-  const subcommands = definition.subcommands.map(({ validate: _validate, ...child }) => ({ ...child, arguments: [], subcommands: [] }));
+  const subcommands = definition.subcommands.map(({ validate: _validate, ...child }) => ({
+    ...child,
+    arguments: [],
+    subcommands: [],
+  }));
   const result = tryParseConfigured<Record<string, unknown>>(
     { ...definition, arguments: argumentsForValidation, subcommands },
     argv,
@@ -264,7 +283,9 @@ function validateExample(definition: CommandDefinition, bindings: readonly Examp
   const assigned = result.type === 'display'
     ? argv.length === 0
     : (subcommands.length === 0 || result.value['subcommand'] === undefined)
-      && bindings.every(({ argument, tokens }) => tokens.length === 0 || getValueSource(result.value, argument.name) === 'cli')
+      && bindings.every(
+        ({ argument, tokens }) => tokens.length === 0 || getValueSource(result.value, argument.name) === 'cli',
+      )
       && remaining.every((values) => values.next().done);
   if (!assigned) {
     throw exampleError(definition, 'the provided arguments cannot be represented in this command line');
@@ -275,7 +296,7 @@ function compileExampleArgs(definition: CommandDefinition, args: Readonly<Record
   const bindings = bindExample(definition, args);
   const argv = layoutExample(definition, bindings);
   validateExample(definition, bindings, argv);
-  return argv.map((token) => /^[a-zA-Z0-9_./:@%+=,-]+$/.test(token) ? token : shellQuote(token)).join(' ');
+  return argv.map((token) => (/^[a-zA-Z0-9_./:@%+=,-]+$/.test(token) ? token : shellQuote(token))).join(' ');
 }
 
 /**
@@ -291,7 +312,9 @@ export function prepareCommandExamples(
 ): readonly CommandExampleDefinition[] {
   return Object.freeze(
     examples.map(({ command, args, description = '' }) =>
-      Object.freeze(command === undefined ? { args: compileExampleArgs(definition, args), description } : { command, description })
+      Object.freeze(
+        command === undefined ? { args: compileExampleArgs(definition, args), description } : { command, description },
+      )
     ),
   );
 }

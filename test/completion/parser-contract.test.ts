@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   count,
@@ -39,7 +40,10 @@ test('replays default child options after a pending value and keeps absolute err
     candidates: [{ value: 'stdout' }],
   });
   expect(cli.parse([...words, 'stdout'])).toMatchObject({
-    value: { tag: ['one'], subcommand: { args: { subcommand: { args: { level: 2, colors: ['blue', 'red'], output: 'stdout' } } } } },
+    value: {
+      tag: ['one'],
+      subcommand: { args: { subcommand: { args: { level: 2, colors: ['blue', 'red'], output: 'stdout' } } } },
+    },
   });
 });
 
@@ -236,7 +240,12 @@ describe('parser and completion scanner contract', () => {
 
   test('[intentional difference] completion keeps help as positional input when the parser displays help', async () => {
     const cli = command('tool', {
-      args: [positional('files', parsers.string, { repeatable: true, complete: ({ rawValues }) => rawValues['files'] ?? [] })],
+      args: [
+        positional('files', parsers.string, {
+          repeatable: true,
+          complete: ({ rawValues }) => rawValues['files'] ?? [],
+        }),
+      ],
       subcommands: [command('run')],
     });
     expect(cli.tryParse(['help'])).toMatchObject({ type: 'display' });
@@ -252,7 +261,9 @@ describe('parser and completion scanner contract', () => {
       const result = await resolveDynamicCompletion(cli, [`${prefix}blue📎r`]);
       expect(result.current).toBe('r');
       expect(result.candidates).toEqual([{ value: `${prefix}blue📎red` }]);
-      expect(cli.tryParse(result.candidates.map(({ value }) => value))).toMatchObject({ value: { tag: ['blue', 'red'] } });
+      expect(cli.tryParse(result.candidates.map(({ value }) => value))).toMatchObject({
+        value: { tag: ['blue', 'red'] },
+      });
     }
   });
 
@@ -260,10 +271,12 @@ describe('parser and completion scanner contract', () => {
     const cli = command('tool', {
       args: [option('tag', parsers.string, { numArgs: { min: 1, max: 3 }, valueTerminator: 'end' })],
       defaultSubcommand: 'group',
-      subcommands: [command('group', {
-        defaultSubcommand: 'run',
-        subcommands: [command('run', { args: [option('mode', parsers.enum(['fast', 'safe']))] })],
-      })],
+      subcommands: [
+        command('group', {
+          defaultSubcommand: 'run',
+          subcommands: [command('run', { args: [option('mode', parsers.enum(['fast', 'safe']))] })],
+        }),
+      ],
     });
     for (const argv of [['--tag=a'], ['--tag', 'a', 'end'], ['--tag', 'a', 'b', 'c']]) {
       const result = await resolveDynamicCompletion(cli, [...argv, '--mode', 's']);
@@ -311,19 +324,14 @@ describe('parser and completion scanner contract', () => {
 
       expect(cli.tryParse(rule.parseArgv)).toMatchObject(rule.parseExpected);
 
-      const result = await resolveDynamicCompletion(
-        cli,
-        rule.completionArgv,
-      );
+      const result = await resolveDynamicCompletion(cli, rule.completionArgv);
       expect(result.argument?.name).toBe(rule.completionExpected.argument);
       if (observed === undefined) {
         throw new Error(`Completion provider did not run for '${rule.name}'`);
       }
       expect(observed.values).toMatchObject(rule.completionExpected.values);
       if (rule.completionExpected.rawValues !== undefined) {
-        expect(observed.rawValues).toMatchObject(
-          rule.completionExpected.rawValues,
-        );
+        expect(observed.rawValues).toMatchObject(rule.completionExpected.rawValues);
       }
     });
   }
@@ -387,10 +395,7 @@ describe('parser and completion scanner contract', () => {
         },
       },
     });
-    const result = await resolveDynamicCompletion(
-      cli,
-      ['remot', '--child', '--query', ''],
-    );
+    const result = await resolveDynamicCompletion(cli, ['remot', '--child', '--query', '']);
     expect(result.commandPath).toEqual(['contract', 'remote']);
     expect(observed?.values).toMatchObject({ child: true });
   });

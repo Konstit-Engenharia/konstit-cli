@@ -10,6 +10,7 @@ import * as syncFs from 'node:fs';
 import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
 import { parseLsColors } from '../../src/terminal/ls-colors';
 import { createStyle } from '../../src/terminal/style';
 
@@ -47,7 +48,9 @@ test('matches suffixes in declaration order and uses metadata before suffixes', 
   expect(style.file('name.csv', { label: 'name', stats: { mode: 0o100755, nlink: 2 } })).toBe(wrap('32'));
   expect(style.file('name.csv', { label: 'name', stats: { ...regular, nlink: 2 } })).toBe(wrap('35'));
   expect(style.file('name')).toBe(wrap('37'));
-  expect(createStyle(colors, 'ex=0:*.csv=31').file('name.csv', { stats: { mode: 0o100755 } })).toBe(wrap('31', 'name.csv'));
+  expect(createStyle(colors, 'ex=0:*.csv=31').file('name.csv', { stats: { mode: 0o100755 } })).toBe(
+    wrap('31', 'name.csv'),
+  );
   expect(createStyle(colors, 'fi=0:*.csv=00:di=34').file('name.csv')).toBe('name.csv');
   expect(createStyle(colors, 'fi=:*.csv=:di=34').file('name.csv')).toBe('name.csv');
   expect(createStyle(colors, 'di=34').file('name')).toBe('name');
@@ -68,12 +71,14 @@ test('handles duplicate suffixes and GNU ASCII case distinctions', () => {
 
 test('keeps parsed suffixes separate from resolved precedence state', () => {
   const rules = parseLsColors('*.txt=31:*.TXT=32:*.txt=33');
-  expect(rules.suffixes.map(({ suffix, sequence, caseSensitive, shadowed }) => ({
-    suffix,
-    sequence,
-    caseSensitive,
-    shadowed,
-  }))).toEqual([
+  expect(
+    rules.suffixes.map(({ suffix, sequence, caseSensitive, shadowed }) => ({
+      suffix,
+      sequence,
+      caseSensitive,
+      shadowed,
+    })),
+  ).toEqual([
     { suffix: '.txt', sequence: '33', caseSensitive: true, shadowed: false },
     { suffix: '.TXT', sequence: '32', caseSensitive: true, shadowed: false },
   ]);
@@ -149,27 +154,29 @@ test('decodes escaped suffixes and retains indexed colors, RGB colors, and SGR a
 });
 
 test('skips malformed and unsupported rules without discarding valid entries', () => {
-  const style = createStyle(colors, 'di=31:broken:*bad=38;5;256:*bad=38;2;1;2:*bad=38;3;1:*bad=999:*bad=red:lc=hello:di=32:a=b=c');
+  const style = createStyle(
+    colors,
+    'di=31:broken:*bad=38;5;256:*bad=38;2;1;2:*bad=38;3;1:*bad=999:*bad=red:lc=hello:di=32:a=b=c',
+  );
   expect(style.file('name', { stats: directory })).toBe(wrap('32'));
   expect(style.file('bad')).toBe('bad');
-  expect(style(`before ${style.file('name', { stats: directory })} after`, { bold: true }))
-    .toContain('\x1b[0m\x1b[1m after');
+  expect(style(`before ${style.file('name', { stats: directory })} after`, { bold: true })).toContain(
+    '\x1b[0m\x1b[1m after',
+  );
 });
 
 test('inspects real paths, links, directories, and native file modes', () => {
   const style = createStyle(colors, 'fi=37:di=34:ln=target:or=31:mi=35:ex=32:*.csv=36');
-  for (
-    const [name, sequence,] of [
-      ['data.csv', '36'],
-      ['dir.csv', '34'],
-      ['run.csv', process.platform === 'win32' ? '36' : '32'],
-      ['link.csv', '36'],
-      ['broken.csv', '31'],
-      ['loop.csv', '31'],
-      ['missing', '35'],
-      ['data.csv/child', '35'],
-    ]
-  ) {
+  for (const [name, sequence,] of [
+    ['data.csv', '36'],
+    ['dir.csv', '34'],
+    ['run.csv', process.platform === 'win32' ? '36' : '32'],
+    ['link.csv', '36'],
+    ['broken.csv', '31'],
+    ['loop.csv', '31'],
+    ['missing', '35'],
+    ['data.csv/child', '35'],
+  ]) {
     expect(style.path(join(temporary, name as string), { label: 'name' })).toBe(wrap(sequence as string));
   }
   expect(style.path(join(temporary, 'dir.csv'))).toBe(wrap('34', join(temporary, 'dir.csv')));
@@ -216,18 +223,37 @@ test.skipIf(gnuLs === undefined)('matches GNU ls for supported type, suffix, and
   if (process.platform !== 'win32') {
     names.push('run.csv');
   }
-  const cleared = ['no', 'fi', 'di', 'ln', 'pi', 'so', 'bd', 'cd', 'or', 'mi', 'ex', 'su', 'sg', 'st', 'ow', 'tw', 'mh', 'ca', 'do']
-    .map((name) => `${name}=0`).join(':');
-  for (
-    const rules of [
-      'fi=37:di=34:ln=36:or=31:ex=32:mh=35:*.csv=33',
-      'ln=target:or=31:di=34:*.csv=32',
-      'ln=target:or=31:mh=35:*.csv=32',
-      '*.csv=31:*.CSV=32:*.csv=33',
-      '*.csv=31:*.CSV=31',
-      'ex=0:*.csv=31',
-    ]
-  ) {
+  const cleared = [
+    'no',
+    'fi',
+    'di',
+    'ln',
+    'pi',
+    'so',
+    'bd',
+    'cd',
+    'or',
+    'mi',
+    'ex',
+    'su',
+    'sg',
+    'st',
+    'ow',
+    'tw',
+    'mh',
+    'ca',
+    'do',
+  ]
+    .map((name) => `${name}=0`)
+    .join(':');
+  for (const rules of [
+    'fi=37:di=34:ln=36:or=31:ex=32:mh=35:*.csv=33',
+    'ln=target:or=31:di=34:*.csv=32',
+    'ln=target:or=31:mh=35:*.csv=32',
+    '*.csv=31:*.CSV=32:*.csv=33',
+    '*.csv=31:*.CSV=31',
+    'ex=0:*.csv=31',
+  ]) {
     const setting = `${cleared}:${rules}`;
     const style = createStyle(colors, setting);
     for (const name of names) {

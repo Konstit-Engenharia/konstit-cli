@@ -108,14 +108,7 @@ export interface ArgumentType<
   out Global extends boolean = boolean,
 > {
   /** Carries the argument's inferred schema and output types. */
-  readonly [argumentTypeKey]: readonly [
-    Name,
-    Value,
-    Output,
-    Kind,
-    Cardinality,
-    Global,
-  ];
+  readonly [argumentTypeKey]: readonly [Name, Value, Output, Kind, Cardinality, Global];
 }
 
 /** Internal type-level brand for an argument declared as global. */
@@ -141,8 +134,9 @@ export interface RequiredArgument {
   readonly [requiredArgumentKey]: true;
 }
 
-export type RequiredArgumentFromOptions<Options> = [Options] extends [{ readonly required: true | 'without-subcommand'; }]
-  ? RequiredArgument
+export type RequiredArgumentFromOptions<Options> = [Options] extends [
+  { readonly required: true | 'without-subcommand'; },
+] ? RequiredArgument
   : unknown;
 
 declare const requiredWithoutSubcommandKey: unique symbol;
@@ -150,8 +144,11 @@ export interface RequiredWithoutSubcommand<out Output = unknown> {
   readonly [requiredWithoutSubcommandKey]: Output;
 }
 
-export type RequiredWithoutSubcommandFromOptions<Value, Options> = [Options] extends [{ readonly required: 'without-subcommand'; }]
-  ? RequiredWithoutSubcommand<ConfiguredValueOutput<Value, Options, 'defaultMissing' extends keyof Options ? Value | undefined : Value>>
+export type RequiredWithoutSubcommandFromOptions<Value, Options> = [Options] extends [
+  { readonly required: 'without-subcommand'; },
+] ? RequiredWithoutSubcommand<
+    ConfiguredValueOutput<Value, Options, 'defaultMissing' extends keyof Options ? Value | undefined : Value>
+  >
   : unknown;
 
 declare const trailingPositionalKey: unique symbol;

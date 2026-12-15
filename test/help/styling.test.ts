@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   flag,
@@ -13,10 +14,7 @@ test('styles generated example rows without styling Options-like long help prose
   delete Bun.env['NO_COLOR'];
   const cli = command('tool', {
     about: 'Manage tools.',
-    args: [
-      flag('verbose', { describe: 'Show details\n  Extended explanation.' }),
-      option('config'),
-    ],
+    args: [flag('verbose', { describe: 'Show details\n  Extended explanation.' }), option('config')],
     author: 'Tool authors\n  Maintainer information.',
     longAbout: 'Options:\n  This is prose, not an option row.',
     examples: [

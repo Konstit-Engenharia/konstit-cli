@@ -1,6 +1,8 @@
 import type { Environment } from '../../command/environment.js';
 import type { CommandType } from '../../command/types.js';
 import type { CommandConfig } from '../../configuration/shape.js';
+import type { DynamicCompletionResult } from './types.js';
+
 import {
   CliError,
   ErrorKind,
@@ -10,7 +12,6 @@ import {
   type OutputWriter,
 } from '../../terminal/output.js';
 import { resolveCompletion } from './resolve.js';
-import type { DynamicCompletionResult } from './types.js';
 
 /** Internal inputs used by Command.run for one shell completion request. */
 export interface DynamicCompletionRequestOptions {
@@ -59,9 +60,9 @@ export async function runDynamicCompletionRequest(
   }
   if (result.candidates.length > 0) {
     const output = `${
-      result.candidates.map(({ value, description }) => `${encodeProtocolField(value)}\t${encodeProtocolField(description ?? '')}`).join(
-        '\n',
-      )
+      result.candidates
+        .map(({ value, description }) => `${encodeProtocolField(value)}\t${encodeProtocolField(description ?? '')}`)
+        .join('\n')
     }\n`;
     await writeOutput('stdout', output, options.stdout);
   }

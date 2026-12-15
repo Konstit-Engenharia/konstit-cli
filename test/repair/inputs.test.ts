@@ -4,6 +4,7 @@ import {
 } from 'bun:test';
 import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
+
 import {
   command,
   flag,
@@ -22,7 +23,10 @@ const report = command('report', {
     option('file', parsers.string, { valueName: 'PATH' }),
     option('token', parsers.string, { sensitive: true }),
   ],
-  requiresValue: [['mapped', 'format', 'json'], ['internal', 'format', 'private']],
+  requiresValue: [
+    ['mapped', 'format', 'json'],
+    ['internal', 'format', 'private'],
+  ],
 });
 
 test('infers required values and corrects only the rejected token', () => {
@@ -50,7 +54,10 @@ test('handles positional choices, literals, booleans and exact primitive require
   });
   expect(cli.repair([])[0]?.argv).toEqual(['app']);
   expect(cli.repair(['oops'])[0]?.argv).toEqual(['app']);
-  expect(cli.repair(['app', '--enabled']).map((c) => c.argv)).toEqual([['app', '--enabled=true'], ['app', '--enabled=false']]);
+  expect(cli.repair(['app', '--enabled']).map((c) => c.argv)).toEqual([
+    ['app', '--enabled=true'],
+    ['app', '--enabled=false'],
+  ]);
   expect(cli.repair(['app', '--local', '--'])[0]?.argv).toEqual(['app', '--local', '--port=8080', '--']);
   const complex = command('decode', {
     args: [flag('require'), option('value', parsers.json())],
@@ -61,13 +68,15 @@ test('handles positional choices, literals, booleans and exact primitive require
 
 test('leaves dynamic providers idle and rechecks static choices against custom validation', () => {
   const cli = command('tool', {
-    args: [option('mode', parsers.custom('MODE', String, { completions: ['bad', 'ok'] }), {
-      required: true,
-      complete: () => {
-        throw Error('provider');
-      },
-    })],
-    validate: (args) => args.mode === 'ok' ? undefined : { argumentName: 'mode', message: 'unsupported' },
+    args: [
+      option('mode', parsers.custom('MODE', String, { completions: ['bad', 'ok'] }), {
+        required: true,
+        complete: () => {
+          throw Error('provider');
+        },
+      }),
+    ],
+    validate: (args) => (args.mode === 'ok' ? undefined : { argumentName: 'mode', message: 'unsupported' }),
   });
   expect(cli.repair([]).map((c) => c.argv)).toEqual([['--mode=ok']]);
   expect(cli.repair(['--mode=bad'])).toEqual([]);
@@ -94,7 +103,12 @@ test('templates are separate from verified repairs and fill only their own slot'
   expect(cli.repair(argv).map((c) => c.argv)).toEqual([[...argv, '--json', '--stdout']]);
   const { stderr } = await invoke(cli, argv, { repair: 'suggest', diagnostics: 'json' });
   expect(stderr).not.toContain('secret');
-  expect(JSON.parse(stderr).repairTemplates[0].input).toEqual({ argumentName: 'file', index: 3, prefix: '--file=', placeholder: '<PATH>' });
+  expect(JSON.parse(stderr).repairTemplates[0].input).toEqual({
+    argumentName: 'file',
+    index: 3,
+    prefix: '--file=',
+    placeholder: '<PATH>',
+  });
   expect((await invoke(cli, argv, { repair: 'suggest' })).stderr).toContain('[edit] add --json, add --file=<PATH>');
   expect(report.repairTemplates(['--file'])[0]?.fill('x')).toEqual(['--file=x']);
   const input = command('tool', { args: [positional('path', parsers.string, { required: true })] });
@@ -170,10 +184,9 @@ test('dynamic requests share the scanned scope and never dispatch or run validat
   const cli = command('csv', { subcommands: [child] });
   const opts = { repair: true };
   expect((await resolveDynamicCompletion(cli, ['linnes'], opts)).candidates.map((c) => c.value)).toEqual(['lines']);
-  expect((await resolveDynamicCompletion(cli, ['lines', '--mapped', '--'], opts)).candidates.slice(0, 2).map((c) => c.value)).toEqual([
-    '--headers',
-    '--labels',
-  ]);
+  expect(
+    (await resolveDynamicCompletion(cli, ['lines', '--mapped', '--'], opts)).candidates.slice(0, 2).map((c) => c.value),
+  ).toEqual(['--headers', '--labels']);
   const { stdout, stderr } = await invoke(cli, ['lines', '--mapped', ''], {
     env: { KONSTIT_CLI_COMPLETE: '1' },
     repair: () => {
@@ -195,9 +208,13 @@ test('prioritizes required named inputs and preserves provider and configuration
   });
   const opts = { repair: true, env: {} };
   expect((await resolveDynamicCompletion(cli, [''], opts)).candidates[0]?.value).toBe('--mode=fast');
-  expect((await resolveDynamicCompletion(cli, [''], { ...opts, env: { MODE: 'slow' } })).candidates[0]?.value).toBe('--log');
+  expect((await resolveDynamicCompletion(cli, [''], { ...opts, env: { MODE: 'slow' } })).candidates[0]?.value).toBe(
+    '--log',
+  );
   expect((await resolveDynamicCompletion(cli, ['--log', '--user', ''], opts)).candidates[0]?.value).toBe('Ada');
-  expect((await resolveDynamicCompletion(cli, ['--log', '--m'], opts)).candidates.map((c) => c.value)).toEqual(['--mode']);
+  expect((await resolveDynamicCompletion(cli, ['--log', '--m'], opts)).candidates.map((c) => c.value)).toEqual([
+    '--mode',
+  ]);
 });
 
 test('uses an active value constraint even when a required or incomplete option fails first', () => {
@@ -225,12 +242,17 @@ test('completion respects hidden targets and propagates unexpected errors from a
       throw Error('invalid metadata');
     },
   };
-  const cli = command('tool', { args: [flag('mapped'), option('obj', parsers.json())], requiresValue: [['mapped', 'obj', expected]] });
+  const cli = command('tool', {
+    args: [flag('mapped'), option('obj', parsers.json())],
+    requiresValue: [['mapped', 'obj', expected]],
+  });
   await assert.rejects(resolveDynamicCompletion(cli, ['--mapped', ''], { repair: true }), /invalid metadata/);
 });
 
 test('edits an equals-only input in place and preserves surrounding options', () => {
-  const cli = command('save', { args: [flag('verbose'), option('path', parsers.string, { requireEquals: true, short: 'p' })] });
+  const cli = command('save', {
+    args: [flag('verbose'), option('path', parsers.string, { requireEquals: true, short: 'p' })],
+  });
   for (const spelling of ['--path', '-p']) {
     const argv = ['--verbose', spelling];
     const [template,] = cli.repairTemplates(argv);

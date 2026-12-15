@@ -11,11 +11,16 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
 import { createPackedPackage } from '../../scripts/packed-package';
 
 test.each([
   { name: 'packing fails', manifest: undefined, error: 'Package archive creation failed' },
-  { name: 'declaration validation fails', manifest: { name: '@konstit/cli', version: '1.0.0' }, error: 'does not contain dist/index.d.ts' },
+  {
+    name: 'declaration validation fails',
+    manifest: { name: '@konstit/cli', version: '1.0.0' },
+    error: 'does not contain dist/index.d.ts',
+  },
 ])('cleans up the temporary package when $name', async ({ manifest, error }) => {
   const directory = await mkdtemp(join(tmpdir(), 'konstit-cli-package-test-'));
   try {

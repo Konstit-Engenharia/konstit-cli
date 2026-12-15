@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   flag,
@@ -11,36 +12,47 @@ import {
 } from '../../src';
 
 const csv = command('csv', {
-  subcommands: [command('lines', {
-    args: [
-      positional('path', parsers.string, { required: true }),
-      flag('mapped'),
-      flag('json'),
-      flag('headers'),
-      option('headers-json'),
-      flag('hidden', { hide: true }),
-    ],
-    groups: [{ name: 'source', members: ['headers', 'headers-json', 'hidden'] }],
-    requires: [['mapped', 'json']],
-    requiresGroup: [['mapped', 'source']],
-    handler: () => 0,
-  })],
+  subcommands: [
+    command('lines', {
+      args: [
+        positional('path', parsers.string, { required: true }),
+        flag('mapped'),
+        flag('json'),
+        flag('headers'),
+        option('headers-json'),
+        flag('hidden', { hide: true }),
+      ],
+      groups: [{ name: 'source', members: ['headers', 'headers-json', 'hidden'] }],
+      requires: [['mapped', 'json']],
+      requiresGroup: [['mapped', 'source']],
+      handler: () => 0,
+    }),
+  ],
 });
 
 test('chains spelling corrections and dependencies without guessing option values', () => {
   const argv = ['linnes', 'data.csv', '--mappd'];
-  expect(csv.repair(argv)).toEqual([{
-    argv: ['lines', 'data.csv', '--mapped', '--json', '--headers'],
-    cost: 4,
-    edits: [
-      { type: 'replace', index: 0, token: 'lines' },
-      { type: 'replace', index: 2, token: '--mapped' },
-      { type: 'insert', index: 3, token: '--json' },
-      { type: 'insert', index: 4, token: '--headers' },
-    ],
-  }]);
+  expect(csv.repair(argv)).toEqual([
+    {
+      argv: ['lines', 'data.csv', '--mapped', '--json', '--headers'],
+      cost: 4,
+      edits: [
+        { type: 'replace', index: 0, token: 'lines' },
+        { type: 'replace', index: 2, token: '--mapped' },
+        { type: 'insert', index: 3, token: '--json' },
+        { type: 'insert', index: 4, token: '--headers' },
+      ],
+    },
+  ]);
   expect(argv).toEqual(['linnes', 'data.csv', '--mappd']);
-  expect(csv.repair(['lines', '--mapped', '--', '-data'])[0]?.argv).toEqual(['lines', '--mapped', '--json', '--headers', '--', '-data']);
+  expect(csv.repair(['lines', '--mapped', '--', '-data'])[0]?.argv).toEqual([
+    'lines',
+    '--mapped',
+    '--json',
+    '--headers',
+    '--',
+    '-data',
+  ]);
   expect(csv.repair(['lines', '--mapped'])).toEqual([]);
   expect(csv.repair(['lines', 'data.csv'])).toEqual([]);
   expect(csv.repair(['--help'])).toEqual([]);
@@ -52,7 +64,7 @@ test('ranks alternatives by edit count and respects custom validation', () => {
     args: [flag('first'), flag('second'), flag('third'), flag('extra')],
     groups: [{ name: 'pick', members: ['first', 'second', 'third'], required: true }],
     requires: [['first', 'extra']],
-    validate: (args) => args.third ? { argumentName: 'third', message: 'unavailable' } : undefined,
+    validate: (args) => (args.third ? { argumentName: 'third', message: 'unavailable' } : undefined),
   });
   expect(cli.repair([]).map((r) => r.argv)).toEqual([['--second'], ['--first', '--extra']]);
 });
@@ -109,14 +121,16 @@ test('requires explicit selection before dispatch', async () => {
   expect(await cli.run({ ...options, repair: () => 0, signal: AbortSignal.abort() })).toBe(2);
   expect(await cli.run({ ...options, argv: ['--unrelated'], repair: 'suggest' })).toBe(2);
   expect(calls).toBe(0);
-  expect(await cli.run({ ...options, repair: (choices) => choices.findIndex((item) => item.argv[0] === '--debug') })).toBe(0);
+  expect(
+    await cli.run({ ...options, repair: (choices) => choices.findIndex((item) => item.argv[0] === '--debug') }),
+  ).toBe(0);
   expect(calls).toBe(1);
 });
 
 test('skips configuration failures, external scopes and ambiguous short clusters', () => {
   const cli = command('tool', {
     args: [flag('debug', { short: 'd', global: true })],
-    externalSubcommand: (name) => name === 'other' ? command('other') : undefined,
+    externalSubcommand: (name) => (name === 'other' ? command('other') : undefined),
   });
   expect(cli.repair([], { config: { values: { oops: true } } })).toEqual([]);
   expect(cli.repair(['other', '--oops'])).toEqual([]);
@@ -126,7 +140,15 @@ test('skips configuration failures, external scopes and ambiguous short clusters
 test('stops at depth and result limits and skips previously visited invocations', () => {
   const chain = command('tool', {
     args: [flag('a'), flag('b'), flag('c'), flag('d'), flag('e'), flag('f'), flag('g'), flag('h')],
-    requires: [['a', 'b'], ['b', 'c'], ['c', 'd'], ['d', 'e'], ['e', 'f'], ['f', 'g'], ['g', 'h']],
+    requires: [
+      ['a', 'b'],
+      ['b', 'c'],
+      ['c', 'd'],
+      ['d', 'e'],
+      ['e', 'f'],
+      ['f', 'g'],
+      ['g', 'h'],
+    ],
   });
   expect(chain.repair(['--a'])).toEqual([]);
   const many = command('tool', {
@@ -134,7 +156,11 @@ test('stops at depth and result limits and skips previously visited invocations'
     groups: [{ name: 'letters', members: ['a', 'b', 'c', 'd', 'e', 'f'], required: true }],
   });
   expect(many.repair([])).toHaveLength(5);
-  const conflict = command('tool', { args: [flag('a'), flag('b'), flag('c')], requires: [['a', 'b']], conflicts: [['b', 'c']] });
+  const conflict = command('tool', {
+    args: [flag('a'), flag('b'), flag('c')],
+    requires: [['a', 'b']],
+    conflicts: [['b', 'c']],
+  });
   expect(conflict.repair(['--a', '--c']).map((r) => r.argv)).toEqual([['--a', '--b']]);
 });
 
@@ -153,7 +179,7 @@ test('accepts an explicit terminal choice', async () => {
   Object.defineProperty(process, 'stdin', { value: input, configurable: true });
   Object.defineProperty(process, 'stderr', { value: output, configurable: true });
   try {
-    const cli = command('tool', { args: [flag('debug')], handler: ({ debug }) => debug ? 0 : 1 });
+    const cli = command('tool', { args: [flag('debug')], handler: ({ debug }) => (debug ? 0 : 1) });
     const running = cli.run({ argv: ['--debg'], repair: 'interactive' });
     input.end('1\n');
     expect(await running).toBe(0);

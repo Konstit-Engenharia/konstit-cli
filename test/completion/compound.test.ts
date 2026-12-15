@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   dynamicCompletionEnvironment,
   resolveDynamicCompletion,
@@ -15,20 +16,28 @@ import {
 } from '../../src/index.js';
 import { invoke } from '../../src/testing.js';
 
-const steps = parsers.enum([
-  'trim',
-  { value: 'upper', aliases: ['up'], describe: 'Uppercase' },
-  { value: 'unsafe', hide: true },
-], { ignoreCase: true });
+const steps = parsers.enum(
+  ['trim', { value: 'upper', aliases: ['up'], describe: 'Uppercase' }, { value: 'unsafe', hide: true }],
+  {
+    ignoreCase: true,
+  },
+);
 const transform = parsers.pair(parsers.list(parsers.integer), parsers.list(steps, { maxItems: 2 }));
 const cli = command('plan', {
   args: [
     flag('verbose', { short: 'v' }),
-    option('transform', parsers.map(parsers.refine(transform, () => true), ({ value }) => value), {
-      short: 't',
-      repeatable: true,
-      valueDelimiter: ';',
-    }),
+    option(
+      'transform',
+      parsers.map(
+        parsers.refine(transform, () => true),
+        ({ value }) => value,
+      ),
+      {
+        short: 't',
+        repeatable: true,
+        valueDelimiter: ';',
+      },
+    ),
   ],
 });
 
@@ -63,7 +72,9 @@ test('stops at the item limit, empty completed list items and missing pair keys'
 });
 
 test('completes both sides of positional pairs, matching the first literal separator only', async () => {
-  const pair = parsers.pair(steps, parsers.custom('VALUE', String, { completions: ['a=>b', 'a::b', 'abc'] }), { separator: '=>' });
+  const pair = parsers.pair(steps, parsers.custom('VALUE', String, { completions: ['a=>b', 'a::b', 'abc'] }), {
+    separator: '=>',
+  });
   const app = command('labels', { args: [positional('labels', parsers.list(pair, { separator: '::' }))] });
   const complete = async (input: string) => (await resolveDynamicCompletion(app, [input])).candidates.map(({ value }) => value);
   expect(await complete('U')).toEqual(['upper']);

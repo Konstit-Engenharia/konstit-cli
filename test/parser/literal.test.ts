@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   generateCompletion,
   resolveDynamicCompletion,
@@ -18,7 +19,7 @@ import {
   type ValueParser,
 } from '../../src/index.js';
 
-type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends (<T>() => T extends Right ? 1 : 2) ? true : false;
+type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends <T>() => T extends Right ? 1 : 2 ? true : false;
 type Expect<Value extends true> = Value;
 
 const auto = parsers.literal('auto');
@@ -70,7 +71,16 @@ test('matches exact strings and returns the declared primitive without coercing 
 });
 
 test('rejects unsupported definitions before converting them to text', () => {
-  for (const invalid of [undefined, NaN, Infinity, -Infinity, Symbol('auto'), ['auto'], { toString: () => 'auto' }, () => 'auto']) {
+  for (const invalid of [
+    undefined,
+    NaN,
+    Infinity,
+    -Infinity,
+    Symbol('auto'),
+    ['auto'],
+    { toString: () => 'auto' },
+    () => 'auto',
+  ]) {
     expect(() => parsers.literal(invalid as never)).toThrow('A literal must be');
   }
 });
@@ -79,17 +89,28 @@ test('uses exact raw spellings in configuration, examples and environment fallba
   const config = { values: { format: '2', mode: 'auto' } };
   expect(cli.parse([], { config, env: {} })).toMatchObject({ value: { format: 2, mode: 'auto' } });
   expect(cli.parse(['--queue=api:auto', '--queue=web:4'], { env: { JOBS_FORMAT: '2' } })).toMatchObject({
-    value: { format: 2, queue: [['api', 'auto'], ['web', 4]] },
+    value: {
+      format: 2,
+      queue: [
+        ['api', 'auto'],
+        ['web', 4],
+      ],
+    },
   });
   expect(validateConfig(cli, { values: { format: '02' } }).valid).toBe(false);
   expect(generateConfigSchema(cli).properties.values.properties['format']).toMatchObject({
-    anyOf: [{ type: 'string', enum: ['2'] }, { type: 'array', items: { type: 'string', enum: ['2'] } }],
+    anyOf: [
+      { type: 'string', enum: ['2'] },
+      { type: 'array', items: { type: 'string', enum: ['2'] } },
+    ],
   });
   expect(cli.renderHelp()).toContain('jobs auto --format 2');
-  expect(() => command('bad', {
-    args: [option('mode', auto)],
-    examples: [{ args: { mode: 'manual' } } as never],
-  })).toThrow('Invalid example');
+  expect(() =>
+    command('bad', {
+      args: [option('mode', auto)],
+      examples: [{ args: { mode: 'manual' } } as never],
+    })
+  ).toThrow('Invalid example');
 });
 
 test('preserves literal metadata and completes nested alternatives', async () => {

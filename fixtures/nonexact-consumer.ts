@@ -25,7 +25,7 @@ function writeRows(args: InferHandlerArgs<typeof exportRows>): void {
   args.selectIds?.[0] satisfies number | undefined;
   args.outputFile satisfies string | undefined;
   // @ts-expect-error handler names follow the command's casing policy
-  type _CanonicalKey = typeof args['output-file'];
+  type _CanonicalKey = (typeof args)['output-file'];
 }
 
 function _configure(camelCaseArgs?: true) {

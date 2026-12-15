@@ -1,24 +1,12 @@
-import {
-  collectsArgumentValues,
-  type AnyArgument,
-} from '../argument/index.js';
 import type { ParseOptions } from '../configuration/shape.js';
 import type {
   ParseOutcome,
   ParseResult,
 } from '../result/error.js';
-import { Command } from './configurator.js';
-import { prepareCommandExamples } from './examples.js';
-import { validateHandlerArgumentNames } from './handler-args.js';
 import type {
   CommandRepair,
   RepairTemplate,
 } from './repair.js';
-import {
-  copyCommand,
-  getCommandDefinition,
-  setCommandDefinition,
-} from './store.js';
 import type {
   AnyCommand,
   CheckedCommandOptions,
@@ -35,6 +23,19 @@ import type {
   StringKeyOf,
   SubcommandsFromTuple,
 } from './types.js';
+
+import {
+  collectsArgumentValues,
+  type AnyArgument,
+} from '../argument/index.js';
+import { Command } from './configurator.js';
+import { prepareCommandExamples } from './examples.js';
+import { validateHandlerArgumentNames } from './handler-args.js';
+import {
+  copyCommand,
+  getCommandDefinition,
+  setCommandDefinition,
+} from './store.js';
 import { validateCommandName } from './validation/definition.js';
 import { validateCommandOptions } from './validation/options.js';
 import {
@@ -42,40 +43,39 @@ import {
   validateRelationConsistency,
 } from './validation/relations.js';
 
-function emptyCommand<const Name extends string>(
-  name: Name,
-  camelCaseArgs: boolean,
-): Command<Name> {
+function emptyCommand<const Name extends string>(name: Name, camelCaseArgs: boolean): Command<Name> {
   validateCommandName(name);
-  return new Command(Object.freeze({
-    name,
-    aliases: Object.freeze([]),
-    arguments: Object.freeze([]),
-    subcommands: Object.freeze([]),
-    requirements: Object.freeze([]),
-    conditionalRequirements: Object.freeze([]),
-    requiresValue: Object.freeze([]),
-    conditionalSetRequirements: Object.freeze([]),
-    requiredUnless: Object.freeze([]),
-    requiredUnlessAll: Object.freeze([]),
-    defaultIf: Object.freeze([]),
-    exclusiveArguments: Object.freeze([]),
-    overrides: Object.freeze([]),
-    conflicts: Object.freeze([]),
-    groups: Object.freeze([]),
-    subcommandRequired: false,
-    argsConflictWithSubcommands: false,
-    argsOverrideSelf: false,
-    argRequiredElseHelp: false,
-    inferSubcommands: false,
-    disableHelpSubcommand: false,
-    disableHelpFlag: false,
-    disableVersionFlag: false,
-    hideStandardFlagsInSubcommandHelp: false,
-    hidden: false,
-    enableJsonFlag: false,
-    camelCaseArgs,
-  }));
+  return new Command(
+    Object.freeze({
+      name,
+      aliases: Object.freeze([]),
+      arguments: Object.freeze([]),
+      subcommands: Object.freeze([]),
+      requirements: Object.freeze([]),
+      conditionalRequirements: Object.freeze([]),
+      requiresValue: Object.freeze([]),
+      conditionalSetRequirements: Object.freeze([]),
+      requiredUnless: Object.freeze([]),
+      requiredUnlessAll: Object.freeze([]),
+      defaultIf: Object.freeze([]),
+      exclusiveArguments: Object.freeze([]),
+      overrides: Object.freeze([]),
+      conflicts: Object.freeze([]),
+      groups: Object.freeze([]),
+      subcommandRequired: false,
+      argsConflictWithSubcommands: false,
+      argsOverrideSelf: false,
+      argRequiredElseHelp: false,
+      inferSubcommands: false,
+      disableHelpSubcommand: false,
+      disableHelpFlag: false,
+      disableVersionFlag: false,
+      hideStandardFlagsInSubcommandHelp: false,
+      hidden: false,
+      enableJsonFlag: false,
+      camelCaseArgs,
+    }),
+  );
 }
 
 // An optional true can be absent at runtime. Inferring only the value of an
@@ -105,10 +105,7 @@ export function command<
   const Arguments extends readonly AnyArgument[] = readonly [],
   const Subcommands extends readonly AnyCommand[] = readonly [],
   const SubcommandRequired extends boolean = false,
-  const Groups extends readonly CommandGroupOptions<
-    string,
-    StringKeyOf<FieldsFromArguments<Arguments>>
-  >[] = readonly [],
+  const Groups extends readonly CommandGroupOptions<string, StringKeyOf<FieldsFromArguments<Arguments>>>[] = readonly [],
   const ExternalSubcommand extends AnyCommand = never,
   const CamelCaseArgs extends boolean = false,
   const Casing extends object = EmptyObject,
@@ -152,12 +149,16 @@ export function command(
     configured = configured.helpHeading(options.helpHeading);
   }
   if (options.deprecated !== undefined || options.deprecatedAliases !== undefined) {
-    configured = new Command(copyCommand(getCommandDefinition(configured), {
-      ...(options.deprecated === undefined ? {} : { deprecated: options.deprecated }),
-      ...(options.deprecatedAliases === undefined ? {} : {
-        deprecatedAliases: Object.freeze({ ...options.deprecatedAliases }),
+    configured = new Command(
+      copyCommand(getCommandDefinition(configured), {
+        ...(options.deprecated === undefined ? {} : { deprecated: options.deprecated }),
+        ...(options.deprecatedAliases === undefined
+          ? {}
+          : {
+            deprecatedAliases: Object.freeze({ ...options.deprecatedAliases }),
+          }),
       }),
-    }));
+    );
   }
   if (options.about !== undefined) {
     configured = configured.about(options.about);
@@ -214,9 +215,11 @@ export function command(
     configured = configured.defaultSubcommand(options.defaultSubcommand);
   }
   if (options.externalSubcommand !== undefined) {
-    configured = new Command(copyCommand(getCommandDefinition(configured), {
-      externalSubcommand: options.externalSubcommand,
-    }));
+    configured = new Command(
+      copyCommand(getCommandDefinition(configured), {
+        externalSubcommand: options.externalSubcommand,
+      }),
+    );
   }
   if (options.inferSubcommands !== undefined) {
     configured = configured.inferSubcommands(options.inferSubcommands);
@@ -241,17 +244,27 @@ export function command(
   validateHandlerArgumentNames(definition);
   validateCommandRelations(options, definition);
   if (options.requirementConditionInput !== undefined || options.requiresGroup !== undefined) {
-    configured = new Command(copyCommand(getCommandDefinition(configured), {
-      ...(options.requirementConditionInput === undefined ? {} : { requirementConditionInput: options.requirementConditionInput }),
-      ...(options.requiresGroup === undefined ? {} : {
-        groupRequirements: Object.freeze(options.requiresGroup.map(([source, group,]) => Object.freeze({ source, group }))),
+    configured = new Command(
+      copyCommand(getCommandDefinition(configured), {
+        ...(options.requirementConditionInput === undefined
+          ? {}
+          : { requirementConditionInput: options.requirementConditionInput }),
+        ...(options.requiresGroup === undefined
+          ? {}
+          : {
+            groupRequirements: Object.freeze(
+              options.requiresGroup.map(([source, group,]) => Object.freeze({ source, group })),
+            ),
+          }),
       }),
-    }));
+    );
   }
   if (options.requiresValue !== undefined) {
-    configured = new Command(copyCommand(getCommandDefinition(configured), {
-      requiresValue: options.requiresValue.map(([source, target, expected,]) => ({ source, target, expected })),
-    }));
+    configured = new Command(
+      copyCommand(getCommandDefinition(configured), {
+        requiresValue: options.requiresValue.map(([source, target, expected,]) => ({ source, target, expected })),
+      }),
+    );
   }
   if (options.defaultIf !== undefined) {
     const defaultIf = options.defaultIf as readonly {
@@ -261,23 +274,24 @@ export function command(
       readonly value: unknown;
     }[];
     const currentDefinition = getCommandDefinition(configured);
-    const argumentsByName = new Map(
-      currentDefinition.arguments.map((argument) => [argument.name, argument]),
-    );
-    configured = new Command(copyCommand(currentDefinition, {
-      defaultIf: Object.freeze(defaultIf.map((rule) =>
-        Object.freeze({
-          source: rule.source,
-          ...(Object.hasOwn(rule, 'equals') ? { equals: rule.equals } : {}),
-          target: rule.target,
-          value: collectsArgumentValues(argumentsByName.get(rule.target))
-              && Array.isArray(rule.value)
-            ? Object.freeze([...rule.value])
-            : rule.value,
-          hasEquals: Object.hasOwn(rule, 'equals'),
-        })
-      )),
-    })) as unknown as typeof configured;
+    const argumentsByName = new Map(currentDefinition.arguments.map((argument) => [argument.name, argument]));
+    configured = new Command(
+      copyCommand(currentDefinition, {
+        defaultIf: Object.freeze(
+          defaultIf.map((rule) =>
+            Object.freeze({
+              source: rule.source,
+              ...(Object.hasOwn(rule, 'equals') ? { equals: rule.equals } : {}),
+              target: rule.target,
+              value: collectsArgumentValues(argumentsByName.get(rule.target)) && Array.isArray(rule.value)
+                ? Object.freeze([...rule.value])
+                : rule.value,
+              hasEquals: Object.hasOwn(rule, 'equals'),
+            })
+          ),
+        ),
+      }),
+    ) as unknown as typeof configured;
   }
 
   for (const [source, target,] of options.requires ?? []) {
@@ -293,56 +307,34 @@ export function command(
     configured = configured.requiredIfAll(conditions as never, target as never);
   }
   for (const { alternatives, target } of options.requiredUnlessPresent ?? []) {
-    configured = configured.requiredUnlessPresent(
-      alternatives as never,
-      target as never,
-    );
+    configured = configured.requiredUnlessPresent(alternatives as never, target as never);
   }
   for (const { alternatives, target } of options.requiredUnlessAll ?? []) {
-    configured = configured.requiredUnlessAll(
-      alternatives as never,
-      target as never,
-    );
+    configured = configured.requiredUnlessAll(alternatives as never, target as never);
   }
   for (const [source, target,] of options.overrides ?? []) {
     configured = configured.overrides(source as never, target as never);
   }
   for (const conflict of options.conflicts ?? []) {
     const [first, second, ...rest] = conflict;
-    configured = configured.conflicts(
-      first as never,
-      second as never,
-      ...rest as never,
-    );
+    configured = configured.conflicts(first as never, second as never, ...(rest as never));
   }
   if (options.exclusive !== undefined) {
     const [first, ...rest] = options.exclusive;
-    configured = configured.exclusive(first as never, ...rest as never);
+    configured = configured.exclusive(first as never, ...(rest as never));
   }
   for (const group of options.groups ?? []) {
-    configured = configured.group(
-      group.name,
-      group.members as never,
-      {
-        ...(group.required === undefined ? {} : { required: group.required }),
-        ...(group.multiple === undefined ? {} : { multiple: group.multiple }),
-      },
-    ) as unknown as typeof configured;
+    configured = configured.group(group.name, group.members as never, {
+      ...(group.required === undefined ? {} : { required: group.required }),
+      ...(group.multiple === undefined ? {} : { multiple: group.multiple }),
+    }) as unknown as typeof configured;
     if (group.requires !== undefined && group.requires.length > 0) {
       const [first, ...rest] = group.requires;
-      configured = configured.groupRequires(
-        group.name as never,
-        first as never,
-        ...rest as never,
-      );
+      configured = configured.groupRequires(group.name as never, first as never, ...(rest as never));
     }
     if (group.conflicts !== undefined && group.conflicts.length > 0) {
       const [first, ...rest] = group.conflicts;
-      configured = configured.groupConflicts(
-        group.name as never,
-        first as never,
-        ...rest as never,
-      );
+      configured = configured.groupConflicts(group.name as never, first as never, ...(rest as never));
     }
   }
   if (options.strictRelations === true) {
@@ -350,7 +342,9 @@ export function command(
   }
   if (options.examples !== undefined && options.examples.length > 0) {
     const definition = getCommandDefinition(configured);
-    configured = new Command(copyCommand(definition, { examples: prepareCommandExamples(definition, options.examples) }));
+    configured = new Command(
+      copyCommand(definition, { examples: prepareCommandExamples(definition, options.examples) }),
+    );
   }
   if (options.validate !== undefined) {
     configured = new Command(copyCommand(getCommandDefinition(configured), { validate: options.validate }));
@@ -395,9 +389,6 @@ function terminalCommand(configured: InternalTerminalCommand): HandledCommand {
     renderHelp: () => configured.renderHelp(),
     renderUsage: () => configured.renderUsage(),
   });
-  setCommandDefinition(
-    terminal,
-    getCommandDefinition(configured as unknown as CommandType),
-  );
+  setCommandDefinition(terminal, getCommandDefinition(configured as unknown as CommandType));
   return terminal as unknown as HandledCommand;
 }

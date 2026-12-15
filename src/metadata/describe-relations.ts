@@ -4,6 +4,7 @@ import type {
   ConditionalRequirementMetadata,
   RequiredUnlessMetadata,
 } from './types.js';
+
 import { toMetadataValue } from './value.js';
 
 export function describeRelations(
@@ -83,17 +84,9 @@ export function describeRelations(
       });
     })
     .filter((relation): relation is NonNullable<typeof relation> => relation !== undefined);
-  const requiredUnless = describeRequiredUnless(
-    definition.requiredUnless,
-    isVisible,
-  );
-  const requiredUnlessAll = describeRequiredUnless(
-    definition.requiredUnlessAll,
-    isVisible,
-  );
-  const exclusiveArguments = definition.exclusiveArguments.every(isVisible)
-    ? definition.exclusiveArguments
-    : [];
+  const requiredUnless = describeRequiredUnless(definition.requiredUnless, isVisible);
+  const requiredUnlessAll = describeRequiredUnless(definition.requiredUnlessAll, isVisible);
+  const exclusiveArguments = definition.exclusiveArguments.every(isVisible) ? definition.exclusiveArguments : [];
   const overrides = definition.overrides
     .filter(({ source, target }) => isVisible(source) && isVisible(target))
     .map(({ source, target }) => Object.freeze({ source, target }));
@@ -102,11 +95,7 @@ export function describeRelations(
     .map((conflict) => Object.freeze([...conflict]));
   const groups = definition.groups
     .map((group) => {
-      if (
-        !group.members.every(isVisible)
-        || !group.requires.every(isVisible)
-        || !group.conflicts.every(isVisible)
-      ) {
+      if (!group.members.every(isVisible) || !group.requires.every(isVisible) || !group.conflicts.every(isVisible)) {
         return undefined;
       }
       return Object.freeze({
@@ -120,13 +109,17 @@ export function describeRelations(
     })
     .filter((group): group is NonNullable<typeof group> => group !== undefined);
   const visibleGroups = new Set(groups.map(({ name }) => name));
-  const groupRequirements = definition.groupRequirements?.filter(({ source, group }) => isVisible(source) && visibleGroups.has(group));
+  const groupRequirements = definition.groupRequirements?.filter(
+    ({ source, group }) => isVisible(source) && visibleGroups.has(group),
+  );
   return {
     requirements: Object.freeze(requirements),
     ...(groupRequirements === undefined || groupRequirements.length === 0
       ? {}
       : { groupRequirements: Object.freeze(groupRequirements) }),
-    ...(definition.requirementConditionInput === undefined ? {} : { requirementConditionInput: definition.requirementConditionInput }),
+    ...(definition.requirementConditionInput === undefined
+      ? {}
+      : { requirementConditionInput: definition.requirementConditionInput }),
     defaultIf: Object.freeze(defaultIf),
     conditionalRequirements: describeExpectedValues(definition.conditionalRequirements, 'source'),
     requiresValue: describeExpectedValues(definition.requiresValue, 'target'),
@@ -146,10 +139,12 @@ function describeRequiredUnless(
 ): readonly RequiredUnlessMetadata[] {
   return relations.flatMap(({ target, alternatives }) => {
     return isVisible(target) && alternatives.length > 0 && alternatives.every(isVisible)
-      ? [Object.freeze({
-        target,
-        alternatives: Object.freeze([...alternatives]),
-      })]
+      ? [
+        Object.freeze({
+          target,
+          alternatives: Object.freeze([...alternatives]),
+        }),
+      ]
       : [];
   });
 }

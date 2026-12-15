@@ -3,6 +3,7 @@ import type {
   CommandDefinition,
   CommandExampleDefinition,
 } from '../command/schema.js';
+
 import {
   renderEqualsValueCount as renderSyntaxEqualsValueCount,
   renderPositionalUsage,
@@ -47,22 +48,15 @@ export function renderUsageText(
   if (definition.overrideUsage !== undefined) {
     return definition.overrideUsage;
   }
-  const visibleArguments = [...definition.arguments, ...inheritedArguments]
-    .filter(({ hidden, color }) => !hidden && (!hideColorFlags || !color));
+  const visibleArguments = [...definition.arguments, ...inheritedArguments].filter(
+    ({ hidden, color }) => !hidden && (!hideColorFlags || !color),
+  );
   const requiredOptions = visibleArguments.filter(
-    (argument) =>
-      argument.kind !== 'positional'
-      && argument.presence === 'required',
+    (argument) => argument.kind !== 'positional' && argument.presence === 'required',
   );
-  const options = visibleArguments.some(
-    ({ kind, presence }) =>
-      kind !== 'positional'
-      && presence !== 'required',
-  );
+  const options = visibleArguments.some(({ kind, presence }) => kind !== 'positional' && presence !== 'required');
   const requiredOptionUsage = requiredOptions.map((argument) => {
-    const value = argument.requireEquals
-      ? renderEqualsValueCount(argument)
-      : renderValueCount(argument);
+    const value = argument.requireEquals ? renderEqualsValueCount(argument) : renderValueCount(argument);
     return `${displayArgument(argument)}${value}`;
   });
   const positionalUsage = definition.arguments
@@ -98,10 +92,7 @@ function valueLabel(argument: ArgumentDefinition): string {
   return argument.valueName ?? (argument.sensitive ? undefined : argument.parser?.label) ?? 'VALUE';
 }
 
-export function renderValueCount(
-  argument: ArgumentDefinition,
-  minimum = argument.minValues,
-): string {
+export function renderValueCount(argument: ArgumentDefinition, minimum = argument.minValues): string {
   if (argument.kind !== 'option' || argument.maxValues === 0) {
     return '';
   }

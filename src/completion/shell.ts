@@ -1,12 +1,5 @@
 /** The shell identifiers accepted by the completion generator. */
-export const completionShells = Object.freeze(
-  [
-    'bash',
-    'zsh',
-    'fish',
-    'powershell',
-  ] as const,
-);
+export const completionShells = Object.freeze(['bash', 'zsh', 'fish', 'powershell'] as const);
 
 /** A shell supported by the completion generator. */
 export type CompletionShell = (typeof completionShells)[number];

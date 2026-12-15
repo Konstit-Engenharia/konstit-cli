@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   DisplayKind,
@@ -37,29 +38,26 @@ describe('parse errors and suggestions', () => {
   test('reports nested errors with inherited global context', () => {
     const cli = command('tool', {
       args: [flag('global', { global: true })],
-      subcommands: [command('child', {
-        args: [
-          flag('switch', { short: 's' }),
-          option('config', parsers.string, { short: 'c', requireEquals: true }),
-        ],
-        subcommands: [command('grand')],
-      })],
+      subcommands: [
+        command('child', {
+          args: [flag('switch', { short: 's' }), option('config', parsers.string, { short: 'c', requireEquals: true })],
+          subcommands: [command('grand')],
+        }),
+      ],
     });
 
-    expect(parse(cli, ['child', '--switch', '--config=value', 'grand']))
-      .toMatchObject({ subcommand: { name: 'child' } });
-    expect(parse(cli, ['child', '-s', '-cvalue', 'grand']))
-      .toMatchObject({ subcommand: { name: 'child' } });
+    expect(parse(cli, ['child', '--switch', '--config=value', 'grand'])).toMatchObject({
+      subcommand: { name: 'child' },
+    });
+    expect(parse(cli, ['child', '-s', '-cvalue', 'grand'])).toMatchObject({ subcommand: { name: 'child' } });
 
-    for (
-      const argv of [
-        ['child', 'unknown'],
-        ['child', '--unknown'],
-        ['child', '-x'],
-        ['child', '--config'],
-        ['child', '-c'],
-      ]
-    ) {
+    for (const argv of [
+      ['child', 'unknown'],
+      ['child', '--unknown'],
+      ['child', '-x'],
+      ['child', '--config'],
+      ['child', '-c'],
+    ]) {
       expect(cli.tryParse(argv).ok).toBe(false);
     }
 

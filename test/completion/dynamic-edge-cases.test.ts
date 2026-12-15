@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   count,
@@ -20,7 +21,10 @@ describe('dynamic completion request context', () => {
     const cli = command('tool', {
       args: [option('query', parsers.string)],
     });
-    const result = await resolveDynamicCompletion(cli, ['--query', ''], { config: { values: { unknown: 'ignored' } }, env: {} });
+    const result = await resolveDynamicCompletion(cli, ['--query', ''], {
+      config: { values: { unknown: 'ignored' } },
+      env: {},
+    });
     expect(result.argument?.name).toBe('query');
   });
 
@@ -28,9 +32,7 @@ describe('dynamic completion request context', () => {
     const cli = command('tool');
     for (const cursor of [-1, 0.5, 2]) {
       // oxlint-disable-next-line typescript/await-thenable -- Bun async matchers must be awaited.
-      await expect(
-        resolveDynamicCompletion(cli, [''], { cursor }),
-      ).rejects.toThrow('completion cursor');
+      await expect(resolveDynamicCompletion(cli, [''], { cursor })).rejects.toThrow('completion cursor');
     }
   });
 
@@ -47,47 +49,50 @@ describe('dynamic completion request context', () => {
     } as const;
     let context: DynamicCompletionContext | undefined;
 
-    await withEnvironment({
-      [names.enabled]: '',
-      [names.disabled]: 'off',
-      [names.invalidFlag]: 'not-a-boolean',
-      [names.count]: '3',
-      [names.invalidCount]: '3.5',
-      [names.port]: '8080',
-      [names.broken]: 'bad',
-      [names.tags]: 'one,two',
-    }, async () => {
-      const cli = command('env', {
-        args: [
-          flag('enabled', { env: names.enabled }),
-          flag('disabled', { env: names.disabled, negated: true }),
-          flag('invalidFlag', { env: names.invalidFlag }),
-          count('verbose', { env: names.count }),
-          count('invalidCount', { env: names.invalidCount }),
-          option('port', parsers.integer, { env: names.port }),
-          option(
-            'broken',
-            parsers.custom('BROKEN', () => {
-              throw new Error('invalid');
+    await withEnvironment(
+      {
+        [names.enabled]: '',
+        [names.disabled]: 'off',
+        [names.invalidFlag]: 'not-a-boolean',
+        [names.count]: '3',
+        [names.invalidCount]: '3.5',
+        [names.port]: '8080',
+        [names.broken]: 'bad',
+        [names.tags]: 'one,two',
+      },
+      async () => {
+        const cli = command('env', {
+          args: [
+            flag('enabled', { env: names.enabled }),
+            flag('disabled', { env: names.disabled, negated: true }),
+            flag('invalidFlag', { env: names.invalidFlag }),
+            count('verbose', { env: names.count }),
+            count('invalidCount', { env: names.invalidCount }),
+            option('port', parsers.integer, { env: names.port }),
+            option(
+              'broken',
+              parsers.custom('BROKEN', () => {
+                throw new Error('invalid');
+              }),
+              { env: names.broken },
+            ),
+            option('tags', parsers.string, {
+              repeatable: true,
+              valueDelimiter: ',',
+              env: names.tags,
             }),
-            { env: names.broken },
-          ),
-          option('tags', parsers.string, {
-            repeatable: true,
-            valueDelimiter: ',',
-            env: names.tags,
-          }),
-          option('query', parsers.string, {
-            complete: (received) => {
-              context = received;
-              return ['result'];
-            },
-          }),
-        ],
-      });
+            option('query', parsers.string, {
+              complete: (received) => {
+                context = received;
+                return ['result'];
+              },
+            }),
+          ],
+        });
 
-      await resolveDynamicCompletion(cli, ['--query', '']);
-    });
+        await resolveDynamicCompletion(cli, ['--query', '']);
+      },
+    );
 
     expect(context?.values).toMatchObject({
       enabled: true,
@@ -113,19 +118,17 @@ describe('dynamic completion request context', () => {
       completionHint: 'directory',
     });
     const cli = command('cursor', {
-      args: [option('path', parser, {
-        complete: (received) => {
-          context = received;
-          return ['project'];
-        },
-      })],
+      args: [
+        option('path', parser, {
+          complete: (received) => {
+            context = received;
+            return ['project'];
+          },
+        }),
+      ],
     });
 
-    const result = await resolveDynamicCompletion(
-      cli,
-      ['--path', 'pr', 'ignored'],
-      { cursor: 1 },
-    );
+    const result = await resolveDynamicCompletion(cli, ['--path', 'pr', 'ignored'], { cursor: 1 });
     expect(result.candidates.map(({ value }) => value)).toEqual(['project']);
     expect(result.valueHint).toBe('directory');
     expect(context?.argv).toEqual(['--path', 'pr', 'ignored']);
@@ -133,10 +136,7 @@ describe('dynamic completion request context', () => {
   });
 });
 
-async function withEnvironment(
-  values: Readonly<Record<string, string>>,
-  callback: () => Promise<void>,
-): Promise<void> {
+async function withEnvironment(values: Readonly<Record<string, string>>, callback: () => Promise<void>): Promise<void> {
   const previous = new Map<string, string | undefined>();
   for (const [name, value,] of Object.entries(values)) {
     previous.set(name, Bun.env[name]);

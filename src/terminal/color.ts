@@ -1,13 +1,14 @@
-import {
-  readEnv,
-  type Environment,
-} from '../command/environment.js';
 import type { ColorMode } from '../command/parse.js';
 import type { RunOptions } from '../command/types.js';
 import type {
   OutputChannel,
   OutputWriter,
 } from './output.js';
+
+import {
+  readEnv,
+  type Environment,
+} from '../command/environment.js';
 
 export type AnsiColorFormat = 'ansi-16' | 'ansi-256' | 'ansi-16m';
 
@@ -43,7 +44,7 @@ export function resolveOutputColor(
   }
   const stream = process[channel];
   const enabled = writer === undefined && stream.isTTY === true && readEnv(environment, 'TERM') !== 'dumb';
-  const depth = enabled ? stream.getColorDepth?.(env) ?? 4 : 4;
+  const depth = enabled ? (stream.getColorDepth?.(env) ?? 4) : 4;
   return {
     enabled,
     format: depth >= 24 ? 'ansi-16m' : depth >= 8 ? 'ansi-256' : 'ansi-16',

@@ -1,7 +1,8 @@
 import type { ArgumentDefinition } from '../argument/index.js';
 import type { CommandDefinition } from '../command/schema.js';
-import { getCommandDefinition } from '../command/store.js';
 import type { CommandType } from '../command/types.js';
+
+import { getCommandDefinition } from '../command/store.js';
 import { isAuthoritativeEnumParser } from '../parser/index.js';
 
 interface StringSchema {
@@ -69,9 +70,7 @@ function valueSchema(argument: ArgumentDefinition): ValueSchema {
           || choices.some(({ hide }) => hide === true)
         ? undefined
         : choices.flatMap(({ value, aliases }) => [value, ...(aliases ?? [])]);
-      const stringSchema: StringSchema = enumValues === undefined
-        ? { type: 'string' }
-        : { type: 'string', enum: [...enumValues] };
+      const stringSchema: StringSchema = enumValues === undefined ? { type: 'string' } : { type: 'string', enum: [...enumValues] };
       const arraySchema: ArraySchema = {
         type: 'array',
         items: stringSchema,
@@ -79,23 +78,17 @@ function valueSchema(argument: ArgumentDefinition): ValueSchema {
       };
       return {
         ...annotations,
-        anyOf: [
-          ...(supportsScalarConfigValue(argument) ? [stringSchema] : []),
-          arraySchema,
-        ],
+        anyOf: [...(supportsScalarConfigValue(argument) ? [stringSchema] : []), arraySchema],
       };
     }
   }
 }
 
 function supportsScalarConfigValue(argument: ArgumentDefinition): boolean {
-  return argument.maxValues !== 0
-    && (argument.valueDelimiter !== undefined || argument.minValues <= 1);
+  return argument.maxValues !== 0 && (argument.valueDelimiter !== undefined || argument.minValues <= 1);
 }
 
-function arrayAritySchema(
-  argument: ArgumentDefinition,
-): Pick<ArraySchema, 'minItems' | 'maxItems'> {
+function arrayAritySchema(argument: ArgumentDefinition): Pick<ArraySchema, 'minItems' | 'maxItems'> {
   // Repeated occurrences can be partitioned in several valid ways, so JSON
   // Schema cannot express their complete occurrence arithmetic faithfully.
   if (argument.valueDelimiter !== undefined && argument.output !== 'scalar') {
@@ -121,9 +114,9 @@ function commandSchema(definition: CommandDefinition, inheritedGlobals: readonly
   return {
     ...objectSchema({
       values: objectSchema(Object.fromEntries(args.map((argument) => [argument.name, valueSchema(argument)]))),
-      subcommands: objectSchema(Object.fromEntries(
-        definition.subcommands.map((child) => [child.name, commandSchema(child, childGlobals)]),
-      )),
+      subcommands: objectSchema(
+        Object.fromEntries(definition.subcommands.map((child) => [child.name, commandSchema(child, childGlobals)])),
+      ),
     }),
     ...(definition.about === undefined ? {} : { description: definition.about }),
   };

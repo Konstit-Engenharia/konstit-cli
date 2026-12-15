@@ -1,43 +1,14 @@
-import {
-  getArgumentDefinition,
-  type ArgumentCardinality,
-  type ArgumentKind,
-  type ArgumentType,
-} from '../argument/index.js';
 import type { ParseOptions } from '../configuration/shape.js';
-import { renderHelp } from '../help/render.js';
-import { renderUsageText } from '../help/usage.js';
 import type {
   ParseOutcome,
   ParseResult,
 } from '../result/error.js';
-import { handlerColorEnabled } from '../terminal/color.js';
-import { readEnv } from './environment.js';
-import {
-  parseConfigured,
-  tryParseConfigured,
-} from './parse.js';
-import {
-  promptConfiguredResult,
-  selectRepair,
-} from './prompt.js';
-import {
-  findRepairs,
-  type CommandRepair,
-  type RepairTemplate,
-} from './repair.js';
-import { runConfiguredHandler } from './runner.js';
 import type {
   CommandDefinition,
   GroupDefinition,
   GroupOptions,
   ValueConditionDefinition,
 } from './schema.js';
-import {
-  copyCommand,
-  getCommandDefinition,
-  setCommandDefinition,
-} from './store.js';
 import type {
   CommandArguments,
   CommandHook,
@@ -59,6 +30,36 @@ import type {
   Simplify,
   StringKeyOf,
 } from './types.js';
+
+import {
+  getArgumentDefinition,
+  type ArgumentCardinality,
+  type ArgumentKind,
+  type ArgumentType,
+} from '../argument/index.js';
+import { renderHelp } from '../help/render.js';
+import { renderUsageText } from '../help/usage.js';
+import { handlerColorEnabled } from '../terminal/color.js';
+import { readEnv } from './environment.js';
+import {
+  parseConfigured,
+  tryParseConfigured,
+} from './parse.js';
+import {
+  promptConfiguredResult,
+  selectRepair,
+} from './prompt.js';
+import {
+  findRepairs,
+  type CommandRepair,
+  type RepairTemplate,
+} from './repair.js';
+import { runConfiguredHandler } from './runner.js';
+import {
+  copyCommand,
+  getCommandDefinition,
+  setCommandDefinition,
+} from './store.js';
 import {
   validateArgument,
   validateCommandAlias,
@@ -66,21 +67,15 @@ import {
 } from './validation/definition.js';
 import { validateCommandHelpHeading } from './validation/options.js';
 
-function toValueConditions(
-  conditions: readonly (readonly [string, unknown])[],
-): readonly ValueConditionDefinition[] {
+function toValueConditions(conditions: readonly (readonly [string, unknown])[]): readonly ValueConditionDefinition[] {
   return conditions.map(([source, expected,]) => ({ source, expected }));
 }
 
-function validateValueConditions(
-  conditions: readonly ValueConditionDefinition[],
-): void {
+function validateValueConditions(conditions: readonly ValueConditionDefinition[]): void {
   const duplicate = conditions.some(
     (condition, index) =>
       conditions.findIndex(
-        (candidate) =>
-          candidate.source === condition.source
-          && Object.is(candidate.expected, condition.expected),
+        (candidate) => candidate.source === condition.source && Object.is(candidate.expected, condition.expected),
       ) !== index,
   );
   if (duplicate) {
@@ -102,7 +97,7 @@ function updateGroupRelations(
   if (new Set(combined).size !== combined.length) {
     throw new TypeError(`Group '${groupName}' has duplicate ${relation}`);
   }
-  return groups.map((current) => current.name === groupName ? { ...current, [relation]: combined } : current);
+  return groups.map((current) => (current.name === groupName ? { ...current, [relation]: combined } : current));
 }
 
 /** Internal immutable command configurator. */
@@ -113,14 +108,7 @@ export class Command<
   SubcommandRequired extends boolean = false,
   Groups extends string = never,
 > implements CommandType<Name, Fields, Subcommands, SubcommandRequired, Groups> {
-  declare readonly [commandTypeKey]: readonly [
-    Name,
-    Fields,
-    Subcommands,
-    SubcommandRequired,
-    Groups,
-    EmptyObject,
-  ];
+  declare readonly [commandTypeKey]: readonly [Name, Fields, Subcommands, SubcommandRequired, Groups, EmptyObject];
 
   constructor(definition: CommandDefinition) {
     setCommandDefinition(this, definition);
@@ -131,9 +119,7 @@ export class Command<
     NextSubcommands extends Record<string, unknown> = Subcommands,
     NextRequired extends boolean = SubcommandRequired,
     NextGroups extends string = Groups,
-  >(
-    patch: Partial<CommandDefinition>,
-  ): Command<Name, NextFields, NextSubcommands, NextRequired, NextGroups> {
+  >(patch: Partial<CommandDefinition>): Command<Name, NextFields, NextSubcommands, NextRequired, NextGroups> {
     return new Command(copyCommand(getCommandDefinition(this), patch));
   }
 
@@ -254,9 +240,7 @@ export class Command<
    * @param {boolean} [enabled] - Whether to enable this behavior.
    * @returns {Command} A new command with this setting.
    */
-  inferSubcommands(
-    enabled = true,
-  ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
+  inferSubcommands(enabled = true): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ inferSubcommands: enabled });
   }
 
@@ -266,9 +250,7 @@ export class Command<
    * @param {boolean} [enabled] - Whether to enable this behavior.
    * @returns {Command} A new command with this setting.
    */
-  argsConflictWithSubcommands(
-    enabled = true,
-  ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
+  argsConflictWithSubcommands(enabled = true): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ argsConflictWithSubcommands: enabled });
   }
 
@@ -278,9 +260,7 @@ export class Command<
    * @param {boolean} [enabled] - Whether to enable this behavior.
    * @returns {Command} A new command with this setting.
    */
-  argsOverrideSelf(
-    enabled = true,
-  ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
+  argsOverrideSelf(enabled = true): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ argsOverrideSelf: enabled });
   }
 
@@ -290,9 +270,7 @@ export class Command<
    * @param {boolean} [disabled] - Whether to disable this shortcut.
    * @returns {Command} A new command with this setting.
    */
-  disableHelpSubcommand(
-    disabled = true,
-  ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
+  disableHelpSubcommand(disabled = true): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ disableHelpSubcommand: disabled });
   }
 
@@ -302,9 +280,7 @@ export class Command<
    * @param {boolean} [disabled] - Whether to disable this shortcut.
    * @returns {Command} A new command with this setting.
    */
-  disableHelpFlag(
-    disabled = true,
-  ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
+  disableHelpFlag(disabled = true): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ disableHelpFlag: disabled });
   }
 
@@ -314,9 +290,7 @@ export class Command<
    * @param {boolean} [disabled] - Whether to disable this shortcut.
    * @returns {Command} A new command with this setting.
    */
-  disableVersionFlag(
-    disabled = true,
-  ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
+  disableVersionFlag(disabled = true): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ disableVersionFlag: disabled });
   }
 
@@ -326,9 +300,7 @@ export class Command<
    * @param {boolean} [hidden] - Whether to hide it from display.
    * @returns {Command} A new command with this setting.
    */
-  hideStandardFlagsInSubcommandHelp(
-    hidden = true,
-  ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
+  hideStandardFlagsInSubcommandHelp(hidden = true): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ hideStandardFlagsInSubcommandHelp: hidden });
   }
 
@@ -368,15 +340,8 @@ export class Command<
   >(
     argument:
       & ArgumentType<ArgumentName, Value, Output, Kind, Cardinality, Global>
-      & (ArgumentName extends keyof Fields ? DuplicateArgument<ArgumentName>
-        : unknown),
-  ): Command<
-    Name,
-    Simplify<Fields & Record<ArgumentName, Output>>,
-    Subcommands,
-    SubcommandRequired,
-    Groups
-  > {
+      & (ArgumentName extends keyof Fields ? DuplicateArgument<ArgumentName> : unknown),
+  ): Command<Name, Simplify<Fields & Record<ArgumentName, Output>>, Subcommands, SubcommandRequired, Groups> {
     const definition = getCommandDefinition(this);
     const argumentDefinition = getArgumentDefinition(argument);
     validateArgument(definition, argumentDefinition);
@@ -400,37 +365,24 @@ export class Command<
   >(
     child:
       & CommandType<ChildName, ChildFields, ChildSubcommands, ChildRequired, ChildGroups>
-      & (ChildName extends keyof Subcommands ? DuplicateSubcommand<ChildName>
-        : unknown),
+      & (ChildName extends keyof Subcommands ? DuplicateSubcommand<ChildName> : unknown),
   ): Command<
     Name,
     Fields,
     Simplify<
-      & Subcommands
-      & Record<
-        ChildName,
-        CommandType<ChildName, ChildFields, ChildSubcommands, ChildRequired, ChildGroups>
-      >
+      Subcommands & Record<ChildName, CommandType<ChildName, ChildFields, ChildSubcommands, ChildRequired, ChildGroups>>
     >,
     SubcommandRequired,
     Groups
   > {
     const definition = getCommandDefinition(this);
     const childDefinition = getCommandDefinition(child);
-    const childNames = new Set([
-      childDefinition.name,
-      ...childDefinition.aliases.map(({ name }) => name),
-    ]);
+    const childNames = new Set([childDefinition.name, ...childDefinition.aliases.map(({ name }) => name)]);
     if (!definition.disableHelpSubcommand && childNames.has('help')) {
-      throw new TypeError(
-        'Subcommand name or alias \'help\' conflicts with the generated help subcommand',
-      );
+      throw new TypeError('Subcommand name or alias \'help\' conflicts with the generated help subcommand');
     }
     const duplicate = definition.subcommands
-      .flatMap((current) => [
-        current.name,
-        ...current.aliases.map(({ name }) => name),
-      ])
+      .flatMap((current) => [current.name, ...current.aliases.map(({ name }) => name)])
       .find((name) => childNames.has(name));
     if (duplicate !== undefined) {
       throw new TypeError(`Duplicate subcommand name or alias: ${duplicate}`);
@@ -439,10 +391,7 @@ export class Command<
       Fields,
       Simplify<
         & Subcommands
-        & Record<
-          ChildName,
-          CommandType<ChildName, ChildFields, ChildSubcommands, ChildRequired, ChildGroups>
-        >
+        & Record<ChildName, CommandType<ChildName, ChildFields, ChildSubcommands, ChildRequired, ChildGroups>>
       >
     >({ subcommands: [...definition.subcommands, childDefinition] });
   }
@@ -453,9 +402,7 @@ export class Command<
    * @param {string} name - Child to select by default.
    * @returns {Command} A new command with this setting.
    */
-  defaultSubcommand(
-    name: string,
-  ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
+  defaultSubcommand(name: string): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     const definition = getCommandDefinition(this);
     const child = definition.subcommands.find((candidate) => candidate.name === name);
     if (child === undefined) {
@@ -479,9 +426,7 @@ export class Command<
    * @param {boolean} [enabled] - Whether to enable this behavior.
    * @returns {Command} A new command with this setting.
    */
-  argRequiredElseHelp(
-    enabled = true,
-  ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
+  argRequiredElseHelp(enabled = true): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ argRequiredElseHelp: enabled });
   }
 
@@ -492,10 +437,7 @@ export class Command<
    * @param {Target} target - Argument affected by the rule.
    * @returns {Command} A new command with this setting.
    */
-  requires<
-    const Source extends StringKeyOf<Fields>,
-    const Target extends Exclude<StringKeyOf<Fields>, Source>,
-  >(
+  requires<const Source extends StringKeyOf<Fields>, const Target extends Exclude<StringKeyOf<Fields>, Source>>(
     source: Source,
     target: Target,
   ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
@@ -514,10 +456,7 @@ export class Command<
    * @param {RequiresIfValueCount} [valueCount] - Limits on the total values across all target occurrences.
    * @returns {Command} A new command with this setting.
    */
-  requiresIf<
-    const Source extends StringKeyOf<Fields>,
-    const Target extends Exclude<StringKeyOf<Fields>, Source>,
-  >(
+  requiresIf<const Source extends StringKeyOf<Fields>, const Target extends Exclude<StringKeyOf<Fields>, Source>>(
     source: Source,
     expected: RelationValue<Fields[Source]>,
     target: Target,
@@ -527,7 +466,12 @@ export class Command<
     return this.with({
       conditionalRequirements: [
         ...definition.conditionalRequirements,
-        { source, expected, target, ...(valueCount === undefined ? {} : { valueCount: Object.freeze({ ...valueCount }) }) },
+        {
+          source,
+          expected,
+          target,
+          ...(valueCount === undefined ? {} : { valueCount: Object.freeze({ ...valueCount }) }),
+        },
       ],
     });
   }
@@ -540,15 +484,9 @@ export class Command<
    * @returns {Command} A new command with this setting.
    */
   requiredIfAny<
-    const Conditions extends readonly [
-      FieldCondition<Fields, never>,
-      ...FieldCondition<Fields, never>[],
-    ],
+    const Conditions extends readonly [FieldCondition<Fields, never>, ...FieldCondition<Fields, never>[]],
     const Target extends Exclude<StringKeyOf<Fields>, Conditions[number][0]>,
-  >(
-    conditions: Conditions,
-    target: Target,
-  ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
+  >(conditions: Conditions, target: Target): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     const valueConditions = toValueConditions(conditions);
     validateValueConditions(valueConditions);
     const definition = getCommandDefinition(this);
@@ -568,15 +506,9 @@ export class Command<
    * @returns {Command} A new command with this setting.
    */
   requiredIfAll<
-    const Conditions extends readonly [
-      FieldCondition<Fields, never>,
-      ...FieldCondition<Fields, never>[],
-    ],
+    const Conditions extends readonly [FieldCondition<Fields, never>, ...FieldCondition<Fields, never>[]],
     const Target extends Exclude<StringKeyOf<Fields>, Conditions[number][0]>,
-  >(
-    conditions: Conditions,
-    target: Target,
-  ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
+  >(conditions: Conditions, target: Target): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     const valueConditions = toValueConditions(conditions);
     validateValueConditions(valueConditions);
     const definition = getCommandDefinition(this);
@@ -596,15 +528,9 @@ export class Command<
    * @returns {Command} A new command with this setting.
    */
   requiredUnlessPresent<
-    const Alternatives extends readonly [
-      StringKeyOf<Fields>,
-      ...StringKeyOf<Fields>[],
-    ],
+    const Alternatives extends readonly [StringKeyOf<Fields>, ...StringKeyOf<Fields>[]],
     const Target extends Exclude<StringKeyOf<Fields>, Alternatives[number]>,
-  >(
-    alternatives: Alternatives,
-    target: Target,
-  ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
+  >(alternatives: Alternatives, target: Target): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     if (new Set(alternatives).size !== alternatives.length) {
       throw new TypeError('A required-unless list cannot contain duplicate arguments');
     }
@@ -622,24 +548,15 @@ export class Command<
    * @returns {Command} A new command with this setting.
    */
   requiredUnlessAll<
-    const Alternatives extends readonly [
-      StringKeyOf<Fields>,
-      ...StringKeyOf<Fields>[],
-    ],
+    const Alternatives extends readonly [StringKeyOf<Fields>, ...StringKeyOf<Fields>[]],
     const Target extends Exclude<StringKeyOf<Fields>, Alternatives[number]>,
-  >(
-    alternatives: Alternatives,
-    target: Target,
-  ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
+  >(alternatives: Alternatives, target: Target): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     if (new Set(alternatives).size !== alternatives.length) {
       throw new TypeError('A required-unless-all list cannot contain duplicate arguments');
     }
     const definition = getCommandDefinition(this);
     return this.with({
-      requiredUnlessAll: [
-        ...definition.requiredUnlessAll,
-        { target, alternatives },
-      ],
+      requiredUnlessAll: [...definition.requiredUnlessAll, { target, alternatives }],
     });
   }
 
@@ -650,10 +567,7 @@ export class Command<
    * @param {Target} target - Argument affected by the rule.
    * @returns {Command} A new command with this setting.
    */
-  overrides<
-    const Source extends StringKeyOf<Fields>,
-    const Target extends Exclude<StringKeyOf<Fields>, Source>,
-  >(
+  overrides<const Source extends StringKeyOf<Fields>, const Target extends Exclude<StringKeyOf<Fields>, Source>>(
     source: Source,
     target: Target,
   ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
@@ -675,11 +589,7 @@ export class Command<
     const First extends StringKeyOf<Fields>,
     const Second extends Exclude<StringKeyOf<Fields>, First>,
     const Rest extends readonly Exclude<StringKeyOf<Fields>, First>[],
-  >(
-    first: First,
-    second: Second,
-    ...rest: Rest
-  ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
+  >(first: First, second: Second, ...rest: Rest): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     const names: readonly string[] = [first, second, ...rest];
     if (new Set(names).size !== names.length) {
       throw new TypeError('A conflict list cannot contain duplicate arguments');
@@ -697,10 +607,7 @@ export class Command<
    * @param {Rest} rest - Additional argument names.
    * @returns {Command} A new command with this setting.
    */
-  exclusive<
-    const First extends StringKeyOf<Fields>,
-    const Rest extends readonly Exclude<StringKeyOf<Fields>, First>[],
-  >(
+  exclusive<const First extends StringKeyOf<Fields>, const Rest extends readonly Exclude<StringKeyOf<Fields>, First>[]>(
     first: First,
     ...rest: Rest
   ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
@@ -715,15 +622,13 @@ export class Command<
   /**
    * Defines a clap-style argument group. Member names are checked by TypeScript.
    *
-   * @param {GroupName & (GroupName extends Groups ? DuplicateGroup<GroupName> : unknown)} name - Identifier for group relations.
+   * @param {GroupName & (GroupName extends Groups ? DuplicateGroup<GroupName> : unknown)} name - Identifier for group
+   *   relations.
    * @param {Members} members - Names of arguments in the group.
    * @param {GroupOptions} [options] - Group membership constraints.
    * @returns {Command} A new command with this setting.
    */
-  group<
-    const GroupName extends string,
-    const Members extends readonly StringKeyOf<Fields>[],
-  >(
+  group<const GroupName extends string, const Members extends readonly StringKeyOf<Fields>[]>(
     name: GroupName & (GroupName extends Groups ? DuplicateGroup<GroupName> : unknown),
     members: Members,
     options: GroupOptions = {},
@@ -772,12 +677,7 @@ export class Command<
   ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     const targets: readonly string[] = [target, ...rest];
     return this.with({
-      groups: updateGroupRelations(
-        getCommandDefinition(this).groups,
-        groupName,
-        'requires',
-        targets,
-      ),
+      groups: updateGroupRelations(getCommandDefinition(this).groups, groupName, 'requires', targets),
     });
   }
 
@@ -800,28 +700,19 @@ export class Command<
   ): Command<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     const targets: readonly string[] = [target, ...rest];
     return this.with({
-      groups: updateGroupRelations(
-        getCommandDefinition(this).groups,
-        groupName,
-        'conflicts',
-        targets,
-      ),
+      groups: updateGroupRelations(getCommandDefinition(this).groups, groupName, 'conflicts', targets),
     });
   }
 
   /**
    * Attaches a callback with the exact parsed argument type at this point.
    *
-   * @param {(args: CommandArguments<Fields, Subcommands, SubcommandRequired>, context: HandlerContext) => Result} handler - Callback for the selected command.
+   * @param {(args: CommandArguments<Fields, Subcommands, SubcommandRequired>, context: HandlerContext) => Result} handler
+   *   Callback for the selected command.
    * @returns {HandledCommand} A new command with the callback attached.
    */
-  handler<
-    Result extends HandlerResult | PromiseLike<HandlerResult>,
-  >(
-    handler: (
-      args: CommandArguments<Fields, Subcommands, SubcommandRequired>,
-      context: HandlerContext,
-    ) => Result,
+  handler<Result extends HandlerResult | PromiseLike<HandlerResult>>(
+    handler: (args: CommandArguments<Fields, Subcommands, SubcommandRequired>, context: HandlerContext) => Result,
   ): HandledCommand<Name, Fields, Subcommands, SubcommandRequired, Groups> {
     return this.with({ handler });
   }
@@ -865,12 +756,7 @@ export class Command<
    */
   parse(argv: readonly string[], options: ParseOptions = {}): ParseOutcome<Infer<this>> {
     const definition = getCommandDefinition(this);
-    return parseConfigured<Infer<this>>(
-      definition,
-      argv,
-      handlerColorEnabled(options),
-      options,
-    );
+    return parseConfigured<Infer<this>>(definition, argv, handlerColorEnabled(options), options);
   }
 
   /**
@@ -882,58 +768,62 @@ export class Command<
    */
   tryParse(argv: readonly string[], options: ParseOptions = {}): ParseResult<Infer<this>> {
     const definition = getCommandDefinition(this);
-    return tryParseConfigured<Infer<this>>(
-      definition,
-      argv,
-      handlerColorEnabled(options),
-      options,
-    );
+    return tryParseConfigured<Infer<this>>(definition, argv, handlerColorEnabled(options), options);
   }
 
   repair(argv: readonly string[], options: ParseOptions = {}): readonly CommandRepair[] {
-    return findRepairs(getCommandDefinition(this), argv, this.tryParse(argv, options), handlerColorEnabled(options), options).verified.map(
-      (candidate) => candidate.repair,
-    );
+    return findRepairs(
+      getCommandDefinition(this),
+      argv,
+      this.tryParse(argv, options),
+      handlerColorEnabled(options),
+      options,
+    ).verified.map((candidate) => candidate.repair);
   }
 
   repairTemplates(argv: readonly string[], options: ParseOptions = {}): readonly RepairTemplate<Infer<this>>[] {
-    return findRepairs(getCommandDefinition(this), argv, this.tryParse(argv, options), handlerColorEnabled(options), options).templates;
+    return findRepairs(
+      getCommandDefinition(this),
+      argv,
+      this.tryParse(argv, options),
+      handlerColorEnabled(options),
+      options,
+    ).templates;
   }
 
   /** Parses argv and runs the deepest configured handler. */
   run(argv?: readonly string[]): Promise<number>;
   run(options?: RunOptions): Promise<number>;
   run(argvOrOptions: readonly string[] | RunOptions = {}): Promise<number> {
-    const options: RunOptions = Array.isArray(argvOrOptions)
-      ? { argv: argvOrOptions }
-      : argvOrOptions as RunOptions;
+    const options: RunOptions = Array.isArray(argvOrOptions) ? { argv: argvOrOptions } : (argvOrOptions as RunOptions);
     const argv = options.argv ?? Bun.argv.slice(2);
     const env = options.env ?? Bun.env;
     if (readEnv(env, 'KONSTIT_CLI_COMPLETE') === '1') {
-      return import('../completion/dynamic.js').then(
-        ({ runDynamicCompletionRequest }) =>
-          runDynamicCompletionRequest(this, {
-            argv,
-            env,
-            repair: options.repair !== undefined,
-            ...(options.argumentFiles === undefined ? {} : { argumentFiles: options.argumentFiles }),
-            ...(options.config === undefined ? {} : { config: options.config }),
-            ...(options.stdout === undefined ? {} : { stdout: options.stdout }),
-          }),
+      return import('../completion/dynamic.js').then(({ runDynamicCompletionRequest }) =>
+        runDynamicCompletionRequest(this, {
+          argv,
+          env,
+          repair: options.repair !== undefined,
+          ...(options.argumentFiles === undefined ? {} : { argumentFiles: options.argumentFiles }),
+          ...(options.config === undefined ? {} : { config: options.config }),
+          ...(options.stdout === undefined ? {} : { stdout: options.stdout }),
+        })
       );
     }
     const definition = getCommandDefinition(this);
     const defaultColor = handlerColorEnabled(options);
-    const parsed = tryParseConfigured<Infer<this>>(
-      definition,
-      argv,
-      defaultColor,
-      options,
-    );
+    const parsed = tryParseConfigured<Infer<this>>(definition, argv, defaultColor, options);
     if (parsed.type === 'error' && options.repair !== undefined) {
-      const { verified: candidates, templates } = findRepairs<Infer<this>>(definition, argv, parsed, defaultColor, options);
+      const { verified: candidates, templates } = findRepairs<Infer<this>>(
+        definition,
+        argv,
+        parsed,
+        defaultColor,
+        options,
+      );
       if (
-        candidates.length > 0 || (templates.length > 0 && (options.repair === 'interactive' || (!options.prompt && !options.interactive)))
+        candidates.length > 0
+        || (templates.length > 0 && (options.repair === 'interactive' || (!options.prompt && !options.interactive)))
       ) {
         const choices = candidates.map((candidate) => candidate.repair);
         return selectRepair(definition, defaultColor, options, choices, templates, parsed.error).then((selection) => {
@@ -953,13 +843,9 @@ export class Command<
     if (options.prompt === undefined && options.interactive !== true) {
       return runConfiguredHandler(definition, parsed, options);
     }
-    return promptConfiguredResult(
-      definition,
-      argv,
-      parsed,
-      defaultColor,
-      options,
-    ).then((prompted) => runConfiguredHandler(definition, prompted, options));
+    return promptConfiguredResult(definition, argv, parsed, defaultColor, options).then((prompted) =>
+      runConfiguredHandler(definition, prompted, options)
+    );
   }
 
   /**
@@ -969,10 +855,7 @@ export class Command<
    * @param {RunParsedOptions} [options] - Execution and output settings.
    * @returns {Promise<number>} Exit status after dispatch.
    */
-  runParsed(
-    result: ParseResult<Infer<this>>,
-    options: RunParsedOptions = {},
-  ): Promise<number> {
+  runParsed(result: ParseResult<Infer<this>>, options: RunParsedOptions = {}): Promise<number> {
     return runConfiguredHandler(getCommandDefinition(this), result, options);
   }
 

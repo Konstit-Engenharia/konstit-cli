@@ -1,4 +1,10 @@
 import type { CommandType } from '../command/types.js';
+import type {
+  ArgumentMetadata,
+  CommandMetadata,
+  CommandMetadataOptions,
+} from './types.js';
+
 import {
   aliasesRemoved,
   changeSeverity,
@@ -9,16 +15,11 @@ import {
 import { describeCommand } from './describe.js';
 import { diffParsers } from './diff-parsers.js';
 import { diffRelations } from './diff-relations.js';
-import type {
-  ArgumentMetadata,
-  CommandMetadata,
-  CommandMetadataOptions,
-} from './types.js';
 
 /**
- * Reports changes from the previous release to the current one, classified by CLI compatibility.
- * Pass live commands or saved describeCommand() snapshots in either position.
- * Options apply only when describing live commands. Snapshots retain their original visibility.
+ * Reports changes from the previous release to the current one, classified by CLI compatibility. Pass live commands or
+ * saved describeCommand() snapshots in either position. Options apply only when describing live commands. Snapshots
+ * retain their original visibility.
  *
  * @param {CommandType | CommandMetadata} previous - Earlier command or metadata snapshot.
  * @param {CommandType | CommandMetadata} current - New command or metadata snapshot.
@@ -36,7 +37,11 @@ export function diffCommands(
   return Object.freeze(changes);
 }
 
-function compareCommand(previous: CommandMetadata, current: CommandMetadata | undefined, changes: CommandChange[]): void {
+function compareCommand(
+  previous: CommandMetadata,
+  current: CommandMetadata | undefined,
+  changes: CommandChange[],
+): void {
   const commandPath = Object.freeze([...previous.path]);
   const report: Report = (finding) => changes.push(Object.freeze({ commandPath, severity: changeSeverity(finding), ...finding }));
   const accepted = new Set(current?.aliases.map(({ name }) => name));
@@ -45,7 +50,11 @@ function compareCommand(previous: CommandMetadata, current: CommandMetadata | un
     return;
   }
   accepted.add(current.name);
-  aliasesRemoved(previous.aliases.map(({ name }) => name), (name) => accepted.has(name), report);
+  aliasesRemoved(
+    previous.aliases.map(({ name }) => name),
+    (name) => accepted.has(name),
+    report,
+  );
 
   // Globals are compared once at their declaration, never at each inherited copy.
   const before = new Map(previous.arguments.map((arg) => [arg.name, arg]));
@@ -77,9 +86,18 @@ function compareCommand(previous: CommandMetadata, current: CommandMetadata | un
   }
   for (const { name, presence } of current.arguments) {
     const oldPresence = before.get(name)?.presence;
-    if ((presence === 'required' || presence === 'without-subcommand') && oldPresence !== 'required' && presence !== oldPresence) {
+    if (
+      (presence === 'required' || presence === 'without-subcommand')
+      && oldPresence !== 'required'
+      && presence !== oldPresence
+    ) {
       const when = presence === 'required' ? '' : ' without a subcommand';
-      report({ kind: 'argument-required', argumentName: name, presence, message: `Argument '${name}' is now required${when}` });
+      report({
+        kind: 'argument-required',
+        argumentName: name,
+        presence,
+        message: `Argument '${name}' is now required${when}`,
+      });
     }
   }
   diffRelations(previous, current, report);
@@ -127,7 +145,12 @@ function compareArgument(previous: ArgumentMetadata, current: ArgumentMetadata, 
     });
   }
   if (defaultsChanged(previous, current)) {
-    report({ kind: 'default-changed', argumentName, defaultKind: 'value', message: `Changed default for '${argumentName}'` });
+    report({
+      kind: 'default-changed',
+      argumentName,
+      defaultKind: 'value',
+      message: `Changed default for '${argumentName}'`,
+    });
   }
   if (
     previous.hasDefaultMissingValue !== current.hasDefaultMissingValue

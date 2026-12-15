@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   CliError,
   command,
@@ -20,12 +21,7 @@ import {
   type DynamicCompletionResult,
 } from '../../src/completion';
 
-const propertySeeds = [
-  0x00c0ffee,
-  0x1badb002,
-  0x5eed1234,
-  0xdecafbad,
-] as const;
+const propertySeeds = [0x00c0ffee, 0x1badb002, 0x5eed1234, 0xdecafbad] as const;
 
 function formatSeed(seed: number): string {
   return `0x${seed.toString(16).padStart(8, '0')}`;
@@ -93,18 +89,12 @@ function randomArgv(random: () => number): readonly string[] {
   const argv: string[] = [];
   for (let index = 0; index < length; index += 1) {
     const atom = atoms[randomInteger(random, atoms.length)] ?? '';
-    argv.push(
-      randomInteger(random, 4) === 0
-        ? randomValue(random)
-        : atom,
-    );
+    argv.push(randomInteger(random, 4) === 0 ? randomValue(random) : atom);
   }
   return argv;
 }
 
-function requireCompletionContext(
-  context: DynamicCompletionContext | undefined,
-): DynamicCompletionContext {
+function requireCompletionContext(context: DynamicCompletionContext | undefined): DynamicCompletionContext {
   if (context === undefined) {
     throw new Error('Completion provider did not run');
   }
@@ -159,9 +149,7 @@ function completionSnapshot(result: DynamicCompletionResult): object {
 function expectValidArbitraryValue(value: unknown): void {
   expect(value).toBeObject();
   const parsed = value as Record<string, unknown>;
-  expect(
-    parsed['mode'] === undefined || parsed['mode'] === 'fast' || parsed['mode'] === 'safe',
-  ).toBe(true);
+  expect(parsed['mode'] === undefined || parsed['mode'] === 'fast' || parsed['mode'] === 'safe').toBe(true);
   expect(parsed['number'] === undefined || Number.isInteger(parsed['number'])).toBe(true);
   expect(typeof parsed['quiet']).toBe('boolean');
   expect(Number.isSafeInteger(parsed['verbose'])).toBe(true);
@@ -183,46 +171,29 @@ function expectValidArbitraryValue(value: unknown): void {
   }
 }
 
-function expectValidCompletion(
-  result: DynamicCompletionResult,
-  argv: readonly string[],
-): void {
+function expectValidCompletion(result: DynamicCompletionResult, argv: readonly string[]): void {
   expect((argv.at(-1) ?? '').endsWith(result.current)).toBe(true);
-  expect([
-    JSON.stringify(['arbitrary']),
-    JSON.stringify(['arbitrary', 'run']),
-  ]).toContain(JSON.stringify(result.commandPath));
+  expect([JSON.stringify(['arbitrary']), JSON.stringify(['arbitrary', 'run'])]).toContain(
+    JSON.stringify(result.commandPath),
+  );
   const candidateValues = result.candidates.map(({ value }) => value);
   expect(new Set(candidateValues).size).toBe(candidateValues.length);
-  expect(result.candidates.every(({ description, value }) =>
-    (description === undefined || typeof description === 'string')
-    && typeof value === 'string'
-  )).toBe(true);
+  expect(
+    result.candidates.every(
+      ({ description, value }) => (description === undefined || typeof description === 'string') && typeof value === 'string',
+    ),
+  ).toBe(true);
   if (result.argument !== undefined) {
-    expect([
-      'mode',
-      'number',
-      'pair',
-      'tag',
-      'exact',
-      'quiet',
-      'verbose',
-      'values',
-      'child',
-    ]).toContain(result.argument.name);
+    expect(['mode', 'number', 'pair', 'tag', 'exact', 'quiet', 'verbose', 'values', 'child']).toContain(
+      result.argument.name,
+    );
   }
 }
 
-function propertyFailure(
-  seed: number,
-  index: number,
-  argv: readonly string[],
-  cause: unknown,
-): Error {
-  return new Error(
-    `Property failed with seed=${formatSeed(seed)}, case=${index}, argv=${JSON.stringify(argv)}`,
-    { cause },
-  );
+function propertyFailure(seed: number, index: number, argv: readonly string[], cause: unknown): Error {
+  return new Error(`Property failed with seed=${formatSeed(seed)}, case=${index}, argv=${JSON.stringify(argv)}`, {
+    cause,
+  });
 }
 
 describe('parser and completion properties', () => {
@@ -305,19 +276,17 @@ describe('parser and completion properties', () => {
         try {
           const clusteredResult = cli.tryParse(clustered);
           const separatedResult = cli.tryParse(separated);
-          expect(diagnosticSnapshot(clusteredResult)).toEqual(
-            diagnosticSnapshot(separatedResult),
+          expect(diagnosticSnapshot(clusteredResult)).toEqual(diagnosticSnapshot(separatedResult));
+          const repeatedShortIndex = shorts.findIndex(
+            (short, shortIndex) => short !== 'v' && shorts.slice(0, shortIndex).includes(short),
           );
-          const repeatedShortIndex = shorts.findIndex((short, shortIndex) => short !== 'v' && shorts.slice(0, shortIndex).includes(short));
           if (repeatedShortIndex !== -1) {
             expect(clusteredResult.type).toBe('error');
             expect(separatedResult.type).toBe('error');
             if (clusteredResult.type === 'error' && separatedResult.type === 'error') {
               expect(clusteredResult.error.tokenIndex).toBe(0);
               expect(separatedResult.error.tokenIndex).toBe(repeatedShortIndex);
-              const repeatedArgument = shorts[repeatedShortIndex] === 'q'
-                ? 'quiet'
-                : 'force';
+              const repeatedArgument = shorts[repeatedShortIndex] === 'q' ? 'quiet' : 'force';
               expect(clusteredResult.error.argumentName).toBe(repeatedArgument);
               expect(separatedResult.error.argumentName).toBe(repeatedArgument);
             }
@@ -354,9 +323,11 @@ describe('parser and completion properties', () => {
           count('verbose', { short: 'v' }),
           positional('values', parsers.string, { repeatable: true }),
         ],
-        subcommands: [command('run', {
-          args: [flag('child')],
-        })],
+        subcommands: [
+          command('run', {
+            args: [flag('child')],
+          }),
+        ],
       });
       const expectedErrorKinds: ReadonlySet<string> = new Set([
         ErrorKind.ArgumentConflict,
@@ -391,9 +362,7 @@ describe('parser and completion properties', () => {
 
           const firstCompletion = await resolveDynamicCompletion(cli, argv);
           const secondCompletion = await resolveDynamicCompletion(cli, argv);
-          expect(completionSnapshot(firstCompletion)).toEqual(
-            completionSnapshot(secondCompletion),
-          );
+          expect(completionSnapshot(firstCompletion)).toEqual(completionSnapshot(secondCompletion));
           expectValidCompletion(firstCompletion, argv);
         } catch (error) {
           throw propertyFailure(seed, index, argv, error);

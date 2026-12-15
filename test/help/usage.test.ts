@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   ErrorKind,
@@ -37,14 +38,10 @@ describe('argument labels and value counts', () => {
       ],
     });
 
-    expect(cli.renderUsage()).toBe(
-      'tool [options] --pair <string> <string> --requiredEquals=<string>',
-    );
+    expect(cli.renderUsage()).toBe('tool [options] --pair <string> <string> --requiredEquals=<string>');
     expect(cli.renderHelp()).toContain('  --pair <string> <string>');
     expect(cli.renderHelp()).toContain('  --requiredEquals=<string>');
-    expect(cli.renderHelp()).toContain(
-      '  --range <integer> [<integer>] [<integer>]',
-    );
+    expect(cli.renderHelp()).toContain('  --range <integer> [<integer>] [<integer>]');
     expect(cli.renderHelp()).toContain('  --equals=<string> <string>');
     expect(cli.renderHelp()).toContain('  --optionalEquals[=<string>]');
   });
@@ -64,9 +61,7 @@ describe('argument labels and value counts', () => {
       ],
     });
 
-    expect(cli.renderUsage()).toBe(
-      'tool [options] --exact <string>{1000000} [values]{10..}',
-    );
+    expect(cli.renderUsage()).toBe('tool [options] --exact <string>{1000000} [values]{10..}');
     expect(cli.renderHelp()).toContain('  --range <string>{10..1000000}');
     expect(cli.renderHelp().length).toBeLessThan(1_000);
   });
@@ -76,27 +71,21 @@ describe('argument labels and value counts', () => {
       disableHelpFlag: true,
       args: [positional('values', parsers.string, { numArgs: { min: 3 } })],
     });
-    expect(optional.renderUsage()).toBe(
-      'optional [<values> <values> <values>...]',
-    );
-    expect(optional.renderHelp()).toContain(
-      '  [<values> <values> <values>...]',
-    );
+    expect(optional.renderUsage()).toBe('optional [<values> <values> <values>...]');
+    expect(optional.renderHelp()).toContain('  [<values> <values> <values>...]');
     expect(parse(optional, [])).toEqual({ values: undefined });
 
     const required = command('required', {
       disableHelpFlag: true,
-      args: [positional('values', parsers.string, {
-        numArgs: { min: 3 },
-        required: true,
-      })],
+      args: [
+        positional('values', parsers.string, {
+          numArgs: { min: 3 },
+          required: true,
+        }),
+      ],
     });
-    expect(required.renderUsage()).toBe(
-      'required <values> <values> <values>...',
-    );
-    expect(required.renderHelp()).toContain(
-      '  <values> <values> <values>...',
-    );
+    expect(required.renderUsage()).toBe('required <values> <values> <values>...');
+    expect(required.renderHelp()).toContain('  <values> <values> <values>...');
     expect(required.tryParse([])).toMatchObject({
       ok: false,
       error: { kind: ErrorKind.MissingRequiredArgument },

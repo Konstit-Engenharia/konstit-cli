@@ -1,3 +1,5 @@
+import type { CommandDefinition } from '../schema.js';
+
 import {
   collectsArgumentValues,
   type ArgumentDefinition,
@@ -11,7 +13,6 @@ import {
   readEnv,
   type Environment,
 } from '../environment.js';
-import type { CommandDefinition } from '../schema.js';
 import {
   defaultArgument,
   environmentPolicy,
@@ -33,8 +34,8 @@ export const conflictLocations = new WeakMap<Error, ReadonlyMap<string, number>>
 export function missingInputError(state: RelationState, ...args: Parameters<typeof commandError>) {
   const error = commandError(...args);
   const definition = args[2];
-  const rule = definition.requiresValue.find(({ source, target }) =>
-    target === error.argumentName && suppliedArgument(state, source) !== undefined
+  const rule = definition.requiresValue.find(
+    ({ source, target }) => target === error.argumentName && suppliedArgument(state, source) !== undefined,
   );
   if (rule) {
     requiredValues.set(error, { expected: rule.expected, index: undefined });
@@ -73,7 +74,7 @@ export function applyConditionalDefaults(
   env: Environment,
   overriddenTargets?: ReadonlySet<string>,
 ): void {
-  const rulesByTarget = new Map<string, typeof definition.defaultIf[number][]>();
+  const rulesByTarget = new Map<string, (typeof definition.defaultIf)[number][]>();
   for (const rule of definition.defaultIf) {
     if (overriddenTargets?.has(rule.target)) {
       continue;
@@ -121,9 +122,7 @@ export function applyConditionalDefaults(
               state.session.colorMode = 'never';
             }
           } else if (state.session !== undefined) {
-            state.session.colorMode = state.values[target.name] === true
-              ? 'always'
-              : 'never';
+            state.session.colorMode = state.values[target.name] === true ? 'always' : 'never';
           }
         }
         break;
@@ -137,10 +136,7 @@ export function applyConditionalDefaults(
   }
 }
 
-export function collectOverrideTargets(
-  definition: CommandDefinition,
-  state: ArgumentValues,
-): ReadonlySet<string> {
+export function collectOverrideTargets(definition: CommandDefinition, state: ArgumentValues): ReadonlySet<string> {
   // Chained overrides use the same CLI snapshot even when a source is also a target.
   return new Set(
     definition.overrides.filter(({ source }) => hasCommandLineInput(state, source)).map(({ target }) => target),
@@ -162,9 +158,7 @@ export function applyValueRelations(
     if (argument.color) {
       // Clearing a color switch restores the automatic policy used by an absent flag.
       const colorDisabled = readEnv(env, 'NO_COLOR') !== undefined;
-      state.values[target] = colorDisabled
-        ? false
-        : state.session?.defaultColor ?? handlerColorEnabled({ env });
+      state.values[target] = colorDisabled ? false : (state.session?.defaultColor ?? handlerColorEnabled({ env }));
       if (state.session !== undefined) {
         state.session.colorMode = colorDisabled ? 'never' : 'auto';
       }
@@ -177,9 +171,7 @@ export function applyValueRelations(
 }
 
 function matchesRelationValue(actual: unknown, expected: unknown): boolean {
-  return Array.isArray(actual)
-    ? actual.some((value) => Object.is(value, expected))
-    : Object.is(actual, expected);
+  return Array.isArray(actual) ? actual.some((value) => Object.is(value, expected)) : Object.is(actual, expected);
 }
 
 function displayRelationValue(definition: CommandDefinition, name: string, expected: unknown): string {
@@ -229,14 +221,15 @@ export function validateRelations(
     throw error;
   }
   for (const { source, target, expected } of definition.requiresValue) {
-    if (
-      isSupplied(source)
-      && (!isSupplied(target) || !matchesRelationValue(state.values[target], expected))
-    ) {
+    if (isSupplied(source) && (!isSupplied(target) || !matchesRelationValue(state.values[target], expected))) {
       const error = commandError(
         ErrorKind.MissingDependency,
         `argument '${displayName(definition, source)}' requires '${displayName(definition, target)}' with value '${
-          displayRelationValue(definition, target, expected)
+          displayRelationValue(
+            definition,
+            target,
+            expected,
+          )
         }'`,
         definition,
         path,
@@ -249,7 +242,10 @@ export function validateRelations(
   }
   const conditionInput = definition.requirementConditionInput;
   for (const { source, expected, target, valueCount } of definition.conditionalRequirements) {
-    if ((conditionInput === 'supplied' && !isSupplied(source)) || !matchesRelationValue(state.values[source], expected)) {
+    if (
+      (conditionInput === 'supplied' && !isSupplied(source))
+      || !matchesRelationValue(state.values[source], expected)
+    ) {
       continue;
     }
     const supplied = suppliedArgument(state, target);
@@ -258,7 +254,11 @@ export function validateRelations(
       throw commandError(
         ErrorKind.MissingDependency,
         `argument '${displayName(definition, source)}' requires '${displayName(definition, target)}'${count} when its value is '${
-          displayRelationValue(definition, source, expected)
+          displayRelationValue(
+            definition,
+            source,
+            expected,
+          )
         }'`,
         definition,
         path,
@@ -274,7 +274,10 @@ export function validateRelations(
         throw commandError(
           tooFew ? ErrorKind.TooFewValues : ErrorKind.TooManyValues,
           `argument '${displayName(definition, target)}' requires ${describeRequiredValueCount(valueCount)} when '${
-            displayName(definition, source)
+            displayName(
+              definition,
+              source,
+            )
           }' is '${displayRelationValue(definition, source, expected)}' (received ${count})`,
           definition,
           path,
@@ -285,17 +288,17 @@ export function validateRelations(
     }
   }
   for (const requirement of definition.conditionalSetRequirements) {
-    const matches = requirement.conditions.map(({ source, expected }) =>
-      (conditionInput === 'resolved' || isSupplied(source))
-      && matchesRelationValue(state.values[source], expected)
+    const matches = requirement.conditions.map(
+      ({ source, expected }) =>
+        (conditionInput === 'resolved' || isSupplied(source)) && matchesRelationValue(state.values[source], expected),
     );
-    const matched = requirement.match === 'any'
-      ? matches.some(Boolean)
-      : matches.every(Boolean);
+    const matched = requirement.match === 'any' ? matches.some(Boolean) : matches.every(Boolean);
     if (matched && !isSupplied(requirement.target)) {
       const joiner = requirement.match === 'any' ? ' or ' : ' and ';
       const conditions = requirement.conditions
-        .map(({ source, expected }) => `'${displayName(definition, source)}=${displayRelationValue(definition, source, expected)}'`)
+        .map(
+          ({ source, expected }) => `'${displayName(definition, source)}=${displayRelationValue(definition, source, expected)}'`,
+        )
         .join(joiner);
       throw commandError(
         ErrorKind.MissingDependency,
@@ -311,14 +314,13 @@ export function validateRelations(
     }
   }
   for (const { target, alternatives } of definition.requiredUnless) {
-    if (
-      !isSupplied(target)
-      && !alternatives.some(isSupplied)
-    ) {
+    if (!isSupplied(target) && !alternatives.some(isSupplied)) {
       throw commandError(
         ErrorKind.MissingRequiredArgument,
         `argument '${displayName(definition, target)}' is required unless ${
-          alternatives.map((name) => `'${displayName(definition, name)}'`).join(' or ')
+          alternatives
+            .map((name) => `'${displayName(definition, name)}'`)
+            .join(' or ')
         } is present`,
         definition,
         path,
@@ -328,14 +330,13 @@ export function validateRelations(
     }
   }
   for (const { target, alternatives } of definition.requiredUnlessAll) {
-    if (
-      !isSupplied(target)
-      && !alternatives.every(isSupplied)
-    ) {
+    if (!isSupplied(target) && !alternatives.every(isSupplied)) {
       throw commandError(
         ErrorKind.MissingRequiredArgument,
         `argument '${displayName(definition, target)}' is required unless all of ${
-          alternatives.map((name) => `'${displayName(definition, name)}'`).join(' and ')
+          alternatives
+            .map((name) => `'${displayName(definition, name)}'`)
+            .join(' and ')
         } are present`,
         definition,
         path,
@@ -354,7 +355,9 @@ export function validateRelations(
         state,
         ErrorKind.ArgumentConflict,
         `argument '${displayName(definition, exclusive)}' cannot be used with ${
-          others.map((name) => `'${displayName(definition, name)}'`).join(' and ')
+          others
+            .map((name) => `'${displayName(definition, name)}'`)
+            .join(' and ')
         } on this command`,
         definition,
         path,
@@ -412,9 +415,7 @@ export function validateRelations(
       );
     }
     if (present.length > 0) {
-      const missingRequirement = group.requires.find(
-        (name) => !isSupplied(name),
-      );
+      const missingRequirement = group.requires.find((name) => !isSupplied(name));
       if (missingRequirement !== undefined) {
         throw commandError(
           ErrorKind.MissingDependency,

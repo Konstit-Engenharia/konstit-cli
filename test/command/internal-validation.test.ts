@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   flag,
@@ -15,17 +16,9 @@ import { getArgumentDefinition } from '../../src/argument';
 import { getCommandDefinition } from '../../src/command';
 import { validateArgument } from '../../src/command/validation/definition';
 
-const runtimeCommand = command as unknown as (
-  name: unknown,
-  options?: unknown,
-) => HandledCommand;
+const runtimeCommand = command as unknown as (name: unknown, options?: unknown) => HandledCommand;
 
-function changingOption(
-  key: string,
-  valid: unknown,
-  invalid: unknown,
-  invalidRead: number,
-): object {
+function changingOption(key: string, valid: unknown, invalid: unknown, invalidRead: number): object {
   let reads = 0;
   const options: Record<string, unknown> = {
     args: [flag('one'), flag('two')],
@@ -88,7 +81,10 @@ describe('runtime guards for command definitions', () => {
       [['one', true, 'input', { exactValues: '2' }], '\'exactValues\' must be a non-negative safe integer'],
       [['one', true, 'input', { minValues: -1 }], '\'minValues\' must be a non-negative safe integer'],
       [['one', true, 'input', { maxValues: 1.5 }], '\'maxValues\' must be a non-negative safe integer'],
-      [['one', true, 'input', { exactValues: 2, minValues: 1 }], 'cannot combine exactValues with minValues or maxValues'],
+      [
+        ['one', true, 'input', { exactValues: 2, minValues: 1 }],
+        'cannot combine exactValues with minValues or maxValues',
+      ],
       [['one', true, 'input', { minValues: 3, maxValues: 2 }], 'minValues cannot exceed maxValues'],
       [['one', true, 'scalar', { exactValues: 2 }], 'target \'scalar\' must be a repeatable option'],
     ] as const;
@@ -123,39 +119,18 @@ describe('runtime guards for command definitions', () => {
       )
     ).toThrow('required-unless-all list cannot contain duplicate arguments');
 
-    expect(() =>
-      runtimeCommand(
-        'tool',
-        changingOption(
-          'conflicts',
-          [['one', 'two']],
-          [['one', 'two', 'two']],
-          4,
-        ),
-      )
-    ).toThrow('conflict list cannot contain duplicate arguments');
+    expect(() => runtimeCommand('tool', changingOption('conflicts', [['one', 'two']], [['one', 'two', 'two']], 4))).toThrow(
+      'conflict list cannot contain duplicate arguments',
+    );
+
+    expect(() => runtimeCommand('tool', changingOption('exclusive', ['one'], ['one', 'one'], 7))).toThrow(
+      'exclusive argument cannot be registered more than once',
+    );
 
     expect(() =>
       runtimeCommand(
         'tool',
-        changingOption(
-          'exclusive',
-          ['one'],
-          ['one', 'one'],
-          7,
-        ),
-      )
-    ).toThrow('exclusive argument cannot be registered more than once');
-
-    expect(() =>
-      runtimeCommand(
-        'tool',
-        changingOption(
-          'groups',
-          [{ name: 'group', members: ['one'] }],
-          [{ name: 'group', members: [] }],
-          4,
-        ),
+        changingOption('groups', [{ name: 'group', members: ['one'] }], [{ name: 'group', members: [] }], 4),
       )
     ).toThrow('group \'group\' must contain a member');
 
@@ -182,17 +157,9 @@ describe('runtime guards for command definitions', () => {
       members: ['one'],
       requires: ['two'],
     };
-    expect(() =>
-      runtimeCommand(
-        'tool',
-        changingOption(
-          'groups',
-          [{ name: 'known', members: ['one'] }],
-          [shiftingGroup],
-          4,
-        ),
-      )
-    ).toThrow('Unknown argument group: missing');
+    expect(() => runtimeCommand('tool', changingOption('groups', [{ name: 'known', members: ['one'] }], [shiftingGroup], 4))).toThrow(
+      'Unknown argument group: missing',
+    );
   });
 
   test('rejects named trailing arguments created through a widened option proxy', () => {
@@ -212,8 +179,7 @@ describe('runtime guards for command definitions', () => {
       },
     );
     const trailing = option('trailing', parsers.string, widened as never);
-    expect(() => command('tool', { args: [trailing] }))
-      .toThrow('Named argument \'trailing\' cannot be trailing');
+    expect(() => command('tool', { args: [trailing] })).toThrow('Named argument \'trailing\' cannot be trailing');
   });
 
   test('retains the internal guard against option names on positionals', () => {
@@ -222,14 +188,12 @@ describe('runtime guards for command definitions', () => {
       ...getArgumentDefinition(positional('value', parsers.string)),
       short: 'v',
     };
-    expect(() => validateArgument(definition, invalid))
-      .toThrow('Positional \'value\' cannot have option names');
+    expect(() => validateArgument(definition, invalid)).toThrow('Positional \'value\' cannot have option names');
 
     const invalidGlobal = {
       ...getArgumentDefinition(positional('global', parsers.string)),
       global: true,
     };
-    expect(() => validateArgument(definition, invalidGlobal))
-      .toThrow('Positional \'global\' cannot be global');
+    expect(() => validateArgument(definition, invalidGlobal)).toThrow('Positional \'global\' cannot be global');
   });
 });

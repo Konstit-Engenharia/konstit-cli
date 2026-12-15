@@ -1,4 +1,5 @@
 import type { ArgumentDefinition } from '../argument/index.js';
+
 import { splitArgumentValue } from '../command/parsing/recognition.js';
 
 /** The normalized value accepted by a flag, count, option, or positional. */
@@ -11,32 +12,23 @@ export type PreparedConfigValue =
   };
 
 /**
- * Validates and normalizes one raw config value before parser conversion.
- * Minimum arity is checked after conversion because an argument parser may
- * reject an individual raw value first.
+ * Validates and normalizes one raw config value before parser conversion. Minimum arity is checked after conversion
+ * because an argument parser may reject an individual raw value first.
  *
  * @param {ArgumentDefinition} argument - Argument declaration.
  * @param {unknown} value - Raw configuration value.
  * @returns {PreparedConfigValue} Normalized input for value parsing.
  */
-export function prepareConfigValue(
-  argument: ArgumentDefinition,
-  value: unknown,
-): PreparedConfigValue {
+export function prepareConfigValue(argument: ArgumentDefinition, value: unknown): PreparedConfigValue {
   if (argument.kind === 'flag') {
-    return typeof value === 'boolean'
-      ? { kind: 'switch', value }
-      : { kind: 'error', reason: 'boolean' };
+    return typeof value === 'boolean' ? { kind: 'switch', value } : { kind: 'error', reason: 'boolean' };
   }
   if (argument.kind === 'count') {
     return Number.isSafeInteger(value) && (value as number) >= 0
       ? { kind: 'switch', value: value as number }
       : { kind: 'error', reason: 'count' };
   }
-  if (
-    typeof value !== 'string'
-    && !(Array.isArray(value) && value.every((item) => typeof item === 'string'))
-  ) {
+  if (typeof value !== 'string' && !(Array.isArray(value) && value.every((item) => typeof item === 'string'))) {
     return { kind: 'error', reason: 'strings' };
   }
   const rawValues = typeof value === 'string' ? [value] : value;

@@ -3,6 +3,7 @@ import {
   spyOn,
   test,
 } from 'bun:test';
+
 import {
   command,
   count,
@@ -32,8 +33,9 @@ test('stores immutable deprecation metadata on arguments', () => {
   expect(definition.deprecated).toBe('Use --destination.');
   expect(definition.deprecatedAliases).toEqual({ old: 'Use --output.' });
   expect(Object.isFrozen(definition.deprecatedAliases)).toBe(true);
-  expect(getArgumentDefinition(positional('input', parsers.string, { deprecated: 'Use --input.' })).deprecated)
-    .toBe('Use --input.');
+  expect(getArgumentDefinition(positional('input', parsers.string, { deprecated: 'Use --input.' })).deprecated).toBe(
+    'Use --input.',
+  );
   expect(getArgumentDefinition(flag('legacy', { deprecated: 'Use --modern.' })).deprecated).toBe('Use --modern.');
   expect(getArgumentDefinition(count('trace', { deprecated: 'Use --verbose.' })).deprecated).toBe('Use --verbose.');
   const commandAliases = { old: 'Use build.' };
@@ -63,8 +65,9 @@ test('validates declared aliases and deprecation messages', () => {
       })
     ).toThrow('deprecatedAliases must be an object');
   }
-  expect(() => option('value', parsers.string, { deprecatedAliases: { old: 'Use --value.' } }))
-    .toThrow('must be a declared alias');
+  expect(() => option('value', parsers.string, { deprecatedAliases: { old: 'Use --value.' } })).toThrow(
+    'must be a declared alias',
+  );
   expect(() =>
     option('value', parsers.string, {
       aliases: ['old'],
@@ -106,22 +109,24 @@ test('collects command, exact alias, positional, short, and long argument warnin
   const cli = command('tool', {
     deprecated: 'Use new-tool.',
     args: [count('verbose', { short: 'v', global: true, deprecated: 'Use --log-level.' })],
-    subcommands: [command('build', {
-      aliases: ['compile'],
-      visibleAliases: ['make'],
-      deprecated: 'Use bundle.',
-      deprecatedAliases: { compile: 'Use build.', make: 'Use build.' },
-      args: [
-        option('output', parsers.string, {
-          short: 'o',
-          aliases: ['out'],
-          deprecated: 'Use --destination.',
-          deprecatedAliases: { out: 'Use --output.' },
-        }),
-        positional('input', parsers.string, { deprecated: 'Use --input.' }),
-        flag('old', { short: 'x', deprecated: 'Use --new.' }),
-      ],
-    })],
+    subcommands: [
+      command('build', {
+        aliases: ['compile'],
+        visibleAliases: ['make'],
+        deprecated: 'Use bundle.',
+        deprecatedAliases: { compile: 'Use build.', make: 'Use build.' },
+        args: [
+          option('output', parsers.string, {
+            short: 'o',
+            aliases: ['out'],
+            deprecated: 'Use --destination.',
+            deprecatedAliases: { out: 'Use --output.' },
+          }),
+          positional('input', parsers.string, { deprecated: 'Use --input.' }),
+          flag('old', { short: 'x', deprecated: 'Use --new.' }),
+        ],
+      }),
+    ],
   });
   const output = spyOn(console, 'error').mockImplementation(() => {});
   try {
@@ -139,13 +144,15 @@ test('collects command, exact alias, positional, short, and long argument warnin
       ['argument', 'input'],
     ]);
     expect(getWarnings(result).at(-1)?.commandPath).toEqual(['tool', 'build']);
-    expect(getWarnings(cli.parse(['make', '-odist']))).toEqual(expect.arrayContaining([
-      expect.objectContaining({ target: 'alias', name: 'make' }),
-      expect.objectContaining({ target: 'argument', name: 'output' }),
-    ]));
-    expect(getWarnings(cli.parse(['build', '--old']))).toEqual(expect.arrayContaining([
-      expect.objectContaining({ target: 'argument', name: 'old' }),
-    ]));
+    expect(getWarnings(cli.parse(['make', '-odist']))).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ target: 'alias', name: 'make' }),
+        expect.objectContaining({ target: 'argument', name: 'output' }),
+      ]),
+    );
+    expect(getWarnings(cli.parse(['build', '--old']))).toEqual(
+      expect.arrayContaining([expect.objectContaining({ target: 'argument', name: 'old' })]),
+    );
   } finally {
     output.mockRestore();
   }
@@ -161,10 +168,12 @@ test('does not warn for omitted arguments, defaults, environment, or inferred al
         option('env', parsers.string, { env: 'KONSTIT_DEPRECATED_VALUE', deprecated: 'Use --new.' }),
         option('defaulted', parsers.string, { default: 'value', deprecated: 'Use --new.' }),
       ],
-      subcommands: [command('build', {
-        aliases: ['compile'],
-        deprecatedAliases: { compile: 'Use build.' },
-      })],
+      subcommands: [
+        command('build', {
+          aliases: ['compile'],
+          deprecatedAliases: { compile: 'Use build.' },
+        }),
+      ],
     });
     expect(getWarnings(cli.parse([]))).toEqual([]);
     expect(getWarnings(cli.parse(['comp']))).toEqual([]);
@@ -179,14 +188,18 @@ test('does not warn for omitted arguments, defaults, environment, or inferred al
 
 test('only reads own alias deprecation messages', () => {
   const cli = command('tool', {
-    subcommands: [command('build', {
-      aliases: ['toString'],
-      deprecatedAliases: {},
-      args: [option('output', parsers.string, {
-        aliases: ['constructor'],
+    subcommands: [
+      command('build', {
+        aliases: ['toString'],
         deprecatedAliases: {},
-      })],
-    })],
+        args: [
+          option('output', parsers.string, {
+            aliases: ['constructor'],
+            deprecatedAliases: {},
+          }),
+        ],
+      }),
+    ],
   });
   expect(getWarnings(cli.parse(['toString', '--constructor', 'dist']))).toEqual([]);
 });

@@ -4,6 +4,7 @@ import {
   test,
 } from 'bun:test';
 import * as fs from 'node:fs';
+
 import {
   colorFlag,
   command,
@@ -16,23 +17,25 @@ import { invoke } from '../../src/testing';
 test('console methods finish synchronously and use independent sinks for nested handlers', async () => {
   const events: string[] = [];
   const cli = command('tool', {
-    subcommands: [command('work', {
-      handler: async (_args, context) => {
-        expect(Object.isFrozen(context)).toBe(true);
-        expect(Object.isFrozen(context.output)).toBe(true);
-        expect(Object.isFrozen(context.style)).toBe(true);
-        expect(context.output.log('one  ')).toBeUndefined();
-        expect(events).toEqual(['console out one  \n']);
-        context.output.info('files: %d', 2);
-        context.output.debug('debug', { ready: true });
-        context.output.debug();
-        context.output.warn('warning', false);
-        context.output.error('%s\n', 'failure');
-        await context.stdout('six');
-        context.output.log('seven', 7);
-        await context.stderr('eight');
-      },
-    })],
+    subcommands: [
+      command('work', {
+        handler: async (_args, context) => {
+          expect(Object.isFrozen(context)).toBe(true);
+          expect(Object.isFrozen(context.output)).toBe(true);
+          expect(Object.isFrozen(context.style)).toBe(true);
+          expect(context.output.log('one  ')).toBeUndefined();
+          expect(events).toEqual(['console out one  \n']);
+          context.output.info('files: %d', 2);
+          context.output.debug('debug', { ready: true });
+          context.output.debug();
+          context.output.warn('warning', false);
+          context.output.error('%s\n', 'failure');
+          await context.stdout('six');
+          context.output.log('seven', 7);
+          await context.stderr('eight');
+        },
+      }),
+    ],
   });
   const options = {
     color: false,
@@ -151,8 +154,12 @@ test('default console sinks finish partial byte writes on both descriptors', asy
       },
     });
     expect(await cli.run({ argv: [], color: false })).toBe(0);
-    expect(Buffer.concat(chunks.filter(({ descriptor }) => descriptor === 1).map(({ bytes }) => bytes)).toString()).toBe('ação 🙂  \n');
-    expect(Buffer.concat(chunks.filter(({ descriptor }) => descriptor === 2).map(({ bytes }) => bytes)).toString()).toBe('warning\n');
+    expect(
+      Buffer.concat(chunks.filter(({ descriptor }) => descriptor === 1).map(({ bytes }) => bytes)).toString(),
+    ).toBe('ação 🙂  \n');
+    expect(
+      Buffer.concat(chunks.filter(({ descriptor }) => descriptor === 2).map(({ bytes }) => bytes)).toString(),
+    ).toBe('warning\n');
     write.mockImplementation(() => 0);
     // oxlint-disable-next-line typescript/await-thenable -- Bun async matchers must be awaited.
     await expect(cli.run({ argv: [], color: false })).rejects.toThrow('made no progress');

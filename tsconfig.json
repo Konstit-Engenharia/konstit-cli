@@ -24,12 +24,7 @@
 
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noPropertyAccessFromIndexSignature": true,
+    "noPropertyAccessFromIndexSignature": true
   },
-  "include": [
-    "src/**/*",
-    "test/**/*",
-    "examples/**/*",
-    "scripts/**/*"
-  ]
+  "include": ["src/**/*", "test/**/*", "examples/**/*", "scripts/**/*"]
 }

@@ -1,3 +1,9 @@
+import type { CommandDefinition } from '../schema.js';
+import type {
+  GlobalBinding,
+  ParseState,
+} from './types.js';
+
 import {
   ArgumentAction,
   type ArgumentDefinition,
@@ -13,7 +19,6 @@ import { commandError } from '../../help/diagnostics.js';
 import { parsers } from '../../parser/index.js';
 import { ErrorKind } from '../../result/error.js';
 import { readEnv } from '../environment.js';
-import type { CommandDefinition } from '../schema.js';
 import {
   decideArgumentSource,
   environmentPolicy,
@@ -23,28 +28,17 @@ import {
   transitionArgumentState,
 } from './argument-state.js';
 import { availableArgumentBindings } from './state.js';
-import type {
-  GlobalBinding,
-  ParseState,
-} from './types.js';
 import {
   parseWith,
   splitRawValue,
   storeRawValues,
 } from './values.js';
 
-function configSubcommand(
-  definition: CommandDefinition,
-  name: string,
-): CommandDefinition | undefined {
-  return definition.subcommands.find(
-    (child) => child.name === name,
-  );
+function configSubcommand(definition: CommandDefinition, name: string): CommandDefinition | undefined {
+  return definition.subcommands.find((child) => child.name === name);
 }
 
-function inheritedArgumentDefinitions(
-  inheritedGlobals: readonly GlobalBinding[],
-): readonly ArgumentDefinition[] {
+function inheritedArgumentDefinitions(inheritedGlobals: readonly GlobalBinding[]): readonly ArgumentDefinition[] {
   return inheritedGlobals.map(({ argument }) => argument);
 }
 
@@ -102,14 +96,10 @@ function configArgumentValue(
 ): void {
   const prepared = prepareConfigValue(argument, value);
   if (prepared.kind === 'switch') {
-    state.values[argument.name] = argument.color && readEnv(state.session.env, 'NO_COLOR') !== undefined
-      ? false
-      : prepared.value;
+    state.values[argument.name] = argument.color && readEnv(state.session.env, 'NO_COLOR') !== undefined ? false : prepared.value;
     recordSuppliedArgument(state, argument.name, 'config');
     if (argument.color) {
-      state.session.colorMode = state.values[argument.name] === true
-        ? 'always'
-        : 'never';
+      state.session.colorMode = state.values[argument.name] === true ? 'always' : 'never';
     }
     return;
   }
@@ -181,15 +171,7 @@ export function applyConfigValues(
     if (action !== 'apply') {
       continue;
     }
-    configArgumentValue(
-      value,
-      binding.argument,
-      `config:${name}`,
-      definition,
-      path,
-      binding.state,
-      inheritedArguments,
-    );
+    configArgumentValue(value, binding.argument, `config:${name}`, definition, path, binding.state, inheritedArguments);
     const file = binding.argument.sensitive ? undefined : configEntryFile(config, name);
     if (file !== undefined) {
       markArgumentConfigFile(binding.state, name, file);
@@ -240,14 +222,8 @@ export function applyPromptValues(
   }
 }
 
-function isOverriddenTarget(
-  definition: CommandDefinition,
-  state: ParseState,
-  name: string,
-): boolean {
-  return definition.overrides.some(
-    ({ source, target }) => target === name && hasCommandLineInput(state, source),
-  );
+function isOverriddenTarget(definition: CommandDefinition, state: ParseState, name: string): boolean {
+  return definition.overrides.some(({ source, target }) => target === name && hasCommandLineInput(state, source));
 }
 
 export function applyEnvironmentFallbacks(
@@ -261,7 +237,10 @@ export function applyEnvironmentFallbacks(
     if (argument.env === undefined) {
       continue;
     }
-    if (decideArgumentSource(state, argument, { kind: 'env', overridden: overriddenTargets.has(argument.name) }) !== 'apply') {
+    if (
+      decideArgumentSource(state, argument, { kind: 'env', overridden: overriddenTargets.has(argument.name) })
+      !== 'apply'
+    ) {
       continue;
     }
     const raw = readEnv(state.session.env, argument.env);
@@ -269,9 +248,7 @@ export function applyEnvironmentFallbacks(
       continue;
     }
     if (argument.kind === 'flag') {
-      state.values[argument.name] = argument.color
-        ? false
-        : argument.action === ArgumentAction.SetTrue;
+      state.values[argument.name] = argument.color ? false : argument.action === ArgumentAction.SetTrue;
       if (argument.color) {
         state.session.colorMode = 'never';
         transitionArgumentState(state, argument.name, environmentPolicy);
@@ -300,7 +277,9 @@ export function applyEnvironmentFallbacks(
           definition,
           path,
           inheritedArguments,
-          { argumentName: argument.name },
+          {
+            argumentName: argument.name,
+          },
         );
       }
       state.values[argument.name] = count;
@@ -310,11 +289,7 @@ export function applyEnvironmentFallbacks(
 
     const values = splitRawValue(argument, raw);
     const delimiterCanExpandSingle = argument.repeatable && argument.maxValues === 1;
-    if (
-      !delimiterCanExpandSingle
-      && argument.maxValues !== null
-      && values.length > argument.maxValues
-    ) {
+    if (!delimiterCanExpandSingle && argument.maxValues !== null && values.length > argument.maxValues) {
       throw commandError(
         ErrorKind.TooManyValues,
         `argument '${display}' accepts at most ${argument.maxValues} value(s)`,
@@ -324,17 +299,6 @@ export function applyEnvironmentFallbacks(
         { argumentName: argument.name },
       );
     }
-    storeRawValues(
-      argument,
-      values,
-      display,
-      definition,
-      path,
-      state,
-      'env',
-      undefined,
-      undefined,
-      inheritedArguments,
-    );
+    storeRawValues(argument, values, display, definition, path, state, 'env', undefined, undefined, inheritedArguments);
   }
 }

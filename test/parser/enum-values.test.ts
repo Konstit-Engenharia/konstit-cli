@@ -3,6 +3,12 @@ import {
   expect,
   test,
 } from 'bun:test';
+
+import type {
+  EnumParserOptions,
+  EnumValue,
+} from '../../src/parser';
+
 import {
   command,
   generateConfigSchema,
@@ -11,12 +17,8 @@ import {
   positional,
   type ValueParser,
 } from '../../src';
-import type {
-  EnumParserOptions,
-  EnumValue,
-} from '../../src/parser';
 
-type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends (<Value>() => Value extends Right ? 1 : 2) ? true : false;
+type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends <Value>() => Value extends Right ? 1 : 2 ? true : false;
 type Expect<Value extends true> = Value;
 
 const descriptorParser = parsers.enum(
@@ -25,14 +27,10 @@ const descriptorParser = parsers.enum(
     { value: 'slow', hide: true },
   ] as const,
 );
-export type _DescriptorValuesAreCanonical = Expect<
-  Equal<typeof descriptorParser, ValueParser<'fast' | 'slow'>>
->;
+export type _DescriptorValuesAreCanonical = Expect<Equal<typeof descriptorParser, ValueParser<'fast' | 'slow'>>>;
 
 const stringParser = parsers.enum(['dev', 'prod'] as const);
-export type _StringValuesRemainCanonical = Expect<
-  Equal<typeof stringParser, ValueParser<'dev' | 'prod'>>
->;
+export type _StringValuesRemainCanonical = Expect<Equal<typeof stringParser, ValueParser<'dev' | 'prod'>>>;
 
 ({ value: 'fast', aliases: ['f'] }) satisfies EnumValue<'fast'>;
 ({ ignoreCase: true }) satisfies EnumParserOptions;
@@ -67,11 +65,12 @@ describe('enum value parsers', () => {
   });
 
   test('lists visible choices in help when the value label uses a name', () => {
-    const parser = parsers.enum([
-      'fast',
-      { value: 'slow', aliases: ['s'], describe: 'Slow mode' },
-      { value: 'legacy', hide: true },
-    ], { ignoreCase: true });
+    const parser = parsers.enum(
+      ['fast', { value: 'slow', aliases: ['s'], describe: 'Slow mode' }, { value: 'legacy', hide: true }],
+      {
+        ignoreCase: true,
+      },
+    );
     const cli = command('tool', {
       args: [
         positional('mode', parser, { required: true }),
@@ -82,7 +81,9 @@ describe('enum value parsers', () => {
 
     const help = cli.renderHelp();
     expect(help).toContain('Usage: tool [options] <mode>');
-    expect(help).toContain('  <mode>  [possible values: fast, slow] [slow: Slow mode; aliases: s] [case-insensitive values]');
+    expect(help).toContain(
+      '  <mode>  [possible values: fast, slow] [slow: Slow mode; aliases: s] [case-insensitive values]',
+    );
     expect(help).toMatch(/--fallback <MODE> +\[possible values: fast, slow\]/);
     expect(help).toMatch(/--preferred <fast\|slow> +\[slow: /);
     expect(help).not.toContain('legacy');
@@ -128,11 +129,7 @@ describe('enum value parsers', () => {
   });
 
   test('accepts hidden-only enums without exposing their values', () => {
-    const parser = parsers.enum(
-      [
-        { value: 'secret', aliases: ['s'], hide: true },
-      ] as const,
-    );
+    const parser = parsers.enum([{ value: 'secret', aliases: ['s'], hide: true }] as const);
 
     expect(parser.label).toBe('value');
     expect(parser.completions).toEqual([]);
@@ -156,9 +153,7 @@ describe('enum value parsers', () => {
     });
     expect(mapped.parse('f')).toBe(4);
     expect(mapped.completions).toEqual(['F']);
-    expect(mapped.choices).toEqual([
-      { value: 'fast', aliases: ['f'], describe: 'Fast mode' },
-    ]);
+    expect(mapped.choices).toEqual([{ value: 'fast', aliases: ['f'], describe: 'Fast mode' }]);
     expect(mapped.ignoreCase).toBe(true);
     expect(Object.isFrozen(mapped.choices)).toBe(true);
 
@@ -170,9 +165,7 @@ describe('enum value parsers', () => {
     });
     expect(refined.parse('F')).toBe('fast');
     expect(refined.completions).toEqual(['fast']);
-    expect(refined.choices).toEqual([
-      { value: 'fast', aliases: ['f'], describe: 'Fast mode' },
-    ]);
+    expect(refined.choices).toEqual([{ value: 'fast', aliases: ['f'], describe: 'Fast mode' }]);
     expect(refined.ignoreCase).toBe(true);
     expect(Object.isFrozen(refined.choices)).toBe(true);
     expect(() => refined.parse('slow')).toThrow('predicate failed');
@@ -207,25 +200,38 @@ describe('enum value parsers', () => {
     expect(() => parsers.enum([{ value: 'ok', hide: 'yes' }] as never)).toThrow('hide');
     expect(() => parsers.enum([{ value: 'ok', extra: true }] as never)).toThrow('extra');
     expect(() => parsers.enum(['same', 'same'] as never)).toThrow('duplicated');
-    expect(() => parsers.enum([{ value: 'one', aliases: ['x'] }, { value: 'two', aliases: ['x'] }] as never)).toThrow('duplicated');
-    expect(() => parsers.enum([{ value: 'one', aliases: ['ONE'] }] as never, { ignoreCase: true })).toThrow('duplicated');
+    expect(() =>
+      parsers.enum([
+        { value: 'one', aliases: ['x'] },
+        { value: 'two', aliases: ['x'] },
+      ] as never)
+    ).toThrow('duplicated');
+    expect(() => parsers.enum([{ value: 'one', aliases: ['ONE'] }] as never, { ignoreCase: true })).toThrow(
+      'duplicated',
+    );
     expect(() => parsers.enum(['one'] as const, { ignoreCase: 'yes' } as never)).toThrow('boolean');
     expect(() => parsers.enum(['one'] as const, { extra: true } as never)).toThrow('cannot configure');
     expect(() => parsers.enum(['one'] as const, null as never)).toThrow('options must be an object');
     expect(() => parsers.enum(null as never)).toThrow('non-empty array');
     expect(() =>
-      parsers.map({
-        label: 'VALUE',
-        parse: (input: string) => input,
-        choices: [null],
-      } as never, (value) => value)
+      parsers.map(
+        {
+          label: 'VALUE',
+          parse: (input: string) => input,
+          choices: [null],
+        } as never,
+        (value) => value,
+      )
     ).toThrow('choices');
     expect(() =>
-      parsers.map({
-        label: 'VALUE',
-        parse: (input: string) => input,
-        ignoreCase: 'yes',
-      } as never, (value) => value)
+      parsers.map(
+        {
+          label: 'VALUE',
+          parse: (input: string) => input,
+          ignoreCase: 'yes',
+        } as never,
+        (value) => value,
+      )
     ).toThrow('ignoreCase');
   });
 });

@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   colorFlag,
   command,
@@ -75,11 +76,7 @@ test('groups arguments under custom headings in help and documentation', () => {
   );
 
   const metadata = describeCommand(cli);
-  expect(metadata.arguments.map(({ helpHeading }) => helpHeading)).toEqual([
-    'Input files',
-    'Output files',
-    'Logging',
-  ]);
+  expect(metadata.arguments.map(({ helpHeading }) => helpHeading)).toEqual(['Input files', 'Output files', 'Logging']);
   expect(Object.isFrozen(metadata.arguments[0])).toBe(true);
 });
 
@@ -96,9 +93,7 @@ test('renders one shared heading for positional and option arguments', () => {
     ],
   });
 
-  expect(cli.renderHelp()).toContain(
-    'Input "files":\n  <input>\n  --output <string>\n\nOptions:\n',
-  );
+  expect(cli.renderHelp()).toContain('Input "files":\n  <input>\n  --output <string>\n\nOptions:\n');
   expect(cli.renderHelp().split('Input "files":')).toHaveLength(2);
   expect(renderMarkdown(cli).split('## Input "files"')).toHaveLength(2);
   expect(renderManPage(cli)).toContain('.SH "INPUT \\"FILES\\""\n');
@@ -152,8 +147,9 @@ test('lists subcommand help in Commands when disableVersionFlag is off', () => {
   expect(command('tool', options).renderHelp()).toContain(commands);
   expect(command('tool', { ...options, disableVersionFlag: false }).renderHelp()).toContain(commands);
   expect(command('tool', { ...options, disableVersionFlag: true }).renderHelp()).not.toContain('<command> --help');
-  expect(command('tool', { subcommands: [command('run', { disableHelpFlag: true })] }).renderHelp())
-    .not.toContain('<command> --help');
+  expect(command('tool', { subcommands: [command('run', { disableHelpFlag: true })] }).renderHelp()).not.toContain(
+    '<command> --help',
+  );
 });
 
 test('groups subcommands under custom headings in help and documentation', () => {
@@ -198,9 +194,7 @@ test('can hide standard flags from descendant help while keeping them available'
   const cli = command('tool', {
     version: '3.0.0',
     args: [colorFlag('color')],
-    subcommands: [
-      command('branch', { version: '2.0.0', args: [flag('debug')], subcommands: [leaf] }),
-    ],
+    subcommands: [command('branch', { version: '2.0.0', args: [flag('debug')], subcommands: [leaf] })],
     hideStandardFlagsInSubcommandHelp: true,
   });
 
@@ -215,15 +209,13 @@ test('can hide standard flags from descendant help while keeping them available'
     output:
       'branch (2.0.0)\n\nUsage: tool branch [options] <command>\n\nCommands:\n  leaf\n  help  Print help for a subcommand\n\nOptions:\n  --debug\n',
   });
-  for (
-    const argv of [
-      ['branch', 'leaf', '--help'],
-      ['branch', 'leaf', '-h'],
-      ['help', 'branch', 'leaf'],
-      ['branch', 'help', 'leaf'],
-      ['branch', 'leaf'],
-    ]
-  ) {
+  for (const argv of [
+    ['branch', 'leaf', '--help'],
+    ['branch', 'leaf', '-h'],
+    ['help', 'branch', 'leaf'],
+    ['branch', 'help', 'leaf'],
+    ['branch', 'leaf'],
+  ]) {
     expect(cli.tryParse(argv)).toMatchObject({
       type: 'display',
       kind: 'help',
@@ -242,22 +234,14 @@ test('can hide standard flags from descendant help while keeping them available'
 });
 
 test('rejects empty or multiline custom headings', () => {
-  expect(() => option('output', parsers.string, { helpHeading: '' })).toThrow(
-    'helpHeading\' cannot be empty',
-  );
+  expect(() => option('output', parsers.string, { helpHeading: '' })).toThrow('helpHeading\' cannot be empty');
   expect(() => option('output', parsers.string, { helpHeading: 'Output\nfiles' })).toThrow(
     'helpHeading\' cannot contain line breaks',
   );
-  expect(() => option('output', parsers.string, { helpHeading: 1 as never })).toThrow(
-    'helpHeading\' must be a string',
-  );
-  expect(() => command('tool', { helpHeading: '' })).toThrow(
-    'Command option \'helpHeading\' cannot be empty',
-  );
+  expect(() => option('output', parsers.string, { helpHeading: 1 as never })).toThrow('helpHeading\' must be a string');
+  expect(() => command('tool', { helpHeading: '' })).toThrow('Command option \'helpHeading\' cannot be empty');
   expect(() => command('tool', { helpHeading: 'Output\nfiles' })).toThrow(
     'Command option \'helpHeading\' cannot contain line breaks',
   );
-  expect(() => command('tool', { helpHeading: 1 as never })).toThrow(
-    'Command option \'helpHeading\' must be a string',
-  );
+  expect(() => command('tool', { helpHeading: 1 as never })).toThrow('Command option \'helpHeading\' must be a string');
 });

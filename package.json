@@ -65,12 +65,12 @@
     "analyze:bundle": "bun ./scripts/analyze-bundle.ts",
     "release": "bun ./scripts/release.ts",
     "test:all": "bun test --dots --parallel=4",
-    "coverage": "bun test --dots --coverage",
+    "test:coverage": "bun test --dots --coverage",
     "typecheck": "bun --no-script check",
-    "check": "bun run --parallel typecheck coverage build",
+    "check:all": "bun run --parallel typecheck test:coverage build",
     "format": "bunx dprint fmt",
     "format:check": "bunx dprint check",
-    "lint": "bun run --parallel typecheck lint:oxlint",
+    "lint:all": "bun run --parallel typecheck lint:oxlint",
     "lint:oxlint": "bunx oxlint --type-aware"
   },
   "devDependencies": {

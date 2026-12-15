@@ -4,6 +4,7 @@ import type {
   RequirementRule,
 } from './changes.js';
 import type { CommandMetadata } from './types.js';
+
 import { toMetadataValue } from './value.js';
 
 // Compare the pairs forbidden by each declaration, independent of grouping or order.
@@ -113,11 +114,19 @@ export function diffRelations(previous: CommandMetadata, current: CommandMetadat
   const before = conflicts(previous);
   for (const [key, pair,] of conflicts(current)) {
     if (!before.has(key)) {
-      report({ kind: 'conflict-added', arguments: Object.freeze(pair), message: `'${pair[0]}' now conflicts with '${pair[1]}'` });
+      report({
+        kind: 'conflict-added',
+        arguments: Object.freeze(pair),
+        message: `'${pair[0]}' now conflicts with '${pair[1]}'`,
+      });
     }
   }
   if (current.argsConflictWithSubcommands && !previous.argsConflictWithSubcommands) {
-    report({ kind: 'conflict-added', arguments: Object.freeze([]), message: 'Local arguments now conflict with subcommands' });
+    report({
+      kind: 'conflict-added',
+      arguments: Object.freeze([]),
+      message: 'Local arguments now conflict with subcommands',
+    });
   }
   const existing = requirements(previous);
   for (const [key, rule,] of requirements(current)) {

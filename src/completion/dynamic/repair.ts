@@ -1,3 +1,10 @@
+import type {
+  DynamicCompletionCandidate,
+  DynamicCompletionResult,
+  ScanState,
+  ValueTarget,
+} from './types.js';
+
 import { suppliedArgument } from '../../command/parsing/argument-state.js';
 import {
   requiredValues,
@@ -18,12 +25,6 @@ import {
 } from './candidates.js';
 import { filterConflicts } from './conflicts.js';
 import { valueTarget } from './scan.js';
-import type {
-  DynamicCompletionCandidate,
-  DynamicCompletionResult,
-  ScanState,
-  ValueTarget,
-} from './types.js';
 
 // Use the finalized scan snapshot. Replaying the parser here would invoke validators
 // and external command resolvers for incomplete text on every keystroke.
@@ -36,14 +37,24 @@ function nextRequirement(state: ScanState) {
       throw error;
     }
     const names = repairTargets(error);
-    const source = command.arguments.find((arg) =>
-      !arg.sensitive && !arg.hidden && arg.long && suppliedArgument(state, arg.name)
-      && (arg.name === error.argumentName || error.relatedArguments.includes(arg.name))
+    const source = command.arguments.find(
+      (arg) =>
+        !arg.sensitive
+        && !arg.hidden
+        && arg.long
+        && suppliedArgument(state, arg.name)
+        && (arg.name === error.argumentName || error.relatedArguments.includes(arg.name)),
     );
-    return { names, expected: requiredValues.get(error)?.expected, why: source ? 'Required by --' + source.long : 'Required' };
+    return {
+      names,
+      expected: requiredValues.get(error)?.expected,
+      why: source ? 'Required by --' + source.long : 'Required',
+    };
   }
   return {
-    names: command.arguments.filter((arg) => arg.presence === 'required' && !suppliedArgument(state, arg.name)).map((arg) => arg.name),
+    names: command.arguments
+      .filter((arg) => arg.presence === 'required' && !suppliedArgument(state, arg.name))
+      .map((arg) => arg.name),
     expected: undefined,
     why: 'Required',
   };
@@ -63,7 +74,11 @@ export function repairCompletion(
   const { names, expected, why } = nextRequirement(state);
   const argument = result.argument;
   if (
-    filter && !result.candidates.length && result.current && argument && !argument.completion
+    filter
+    && !result.candidates.length
+    && result.current
+    && argument
+    && !argument.completion
     && repairable(command, argument)
     && !(names.includes(argument.name) && expected !== undefined)
   ) {
@@ -87,11 +102,17 @@ export function repairCompletion(
   if (target) {
     const arg = target.argument;
     if (
-      expected === undefined || !names.includes(arg.name) || arg.completion || !repairable(command, arg) || arg.valueDelimiter !== undefined
+      expected === undefined
+      || !names.includes(arg.name)
+      || arg.completion
+      || !repairable(command, arg)
+      || arg.valueDelimiter !== undefined
     ) {
       return result;
     }
-    const candidates = repairValues(arg, expected).filter(shellWord).map((value) => ({ value: target.outputPrefix + value }));
+    const candidates = repairValues(arg, expected)
+      .filter(shellWord)
+      .map((value) => ({ value: target.outputPrefix + value }));
     return freezeResult({ ...result, candidates: filterAndDedupe(candidates, word, filter, arg.parser?.ignoreCase) });
   }
   const preferred: DynamicCompletionCandidate[] = [];
@@ -118,7 +139,10 @@ export function repairCompletion(
       preferred.push({ value });
     }
   }
-  return freezeResult({ ...result, ...filterConflicts(state, filterAndDedupe([...preferred, ...result.candidates], '', false)) });
+  return freezeResult({
+    ...result,
+    ...filterConflicts(state, filterAndDedupe([...preferred, ...result.candidates], '', false)),
+  });
 }
 
 // Inferred relation values may be arbitrary application strings. Never inject

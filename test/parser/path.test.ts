@@ -10,6 +10,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
 import {
   command,
   ErrorKind,
@@ -42,7 +43,9 @@ test('path parsers check existing kinds and allow missing paths unless required'
     expect(output.parse(missing)).toBe(missing);
     expect(folder.parse(missing)).toBe(missing);
     expect(() => input.parse(missing)).toThrow('expected an existing file');
-    expect(() => parsers.path({ kind: 'directory', mustExist: true }).parse(missing)).toThrow('expected an existing directory');
+    expect(() => parsers.path({ kind: 'directory', mustExist: true }).parse(missing)).toThrow(
+      'expected an existing directory',
+    );
     expect(() => output.parse(directory)).toThrow('expected a file');
     expect(() => folder.parse(file)).toThrow('expected a directory');
   } finally {
@@ -89,17 +92,22 @@ test('returns a required joined path as a scalar', async () => {
     const file = join(directory, 'input file.txt');
     await writeFile(file, 'input');
     const cli = command('open-file', {
-      args: [positional('path', parsers.path({ kind: 'file', mustExist: true }), {
-        trailingVarArg: true,
-        literal: true,
-        joinWith: ' ',
-        output: 'scalar',
-        required: true,
-      })],
+      args: [
+        positional('path', parsers.path({ kind: 'file', mustExist: true }), {
+          trailingVarArg: true,
+          literal: true,
+          joinWith: ' ',
+          output: 'scalar',
+          required: true,
+        }),
+      ],
     });
 
     expect(cli.parse([join(directory, 'input'), 'file.txt'])).toMatchObject({ type: 'value', value: { path: file } });
-    expect(cli.tryParse([])).toMatchObject({ type: 'error', error: { kind: ErrorKind.MissingRequiredArgument, argumentName: 'path' } });
+    expect(cli.tryParse([])).toMatchObject({
+      type: 'error',
+      error: { kind: ErrorKind.MissingRequiredArgument, argumentName: 'path' },
+    });
     expect(cli.renderUsage()).toBe('open-file <path>...');
   } finally {
     await rm(directory, { recursive: true, force: true });

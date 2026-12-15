@@ -1,7 +1,3 @@
-import {
-  parsers,
-  type ValueParser,
-} from '../parser/index.js';
 import type {
   CheckedOptionKeys,
   CheckedOptionOptions,
@@ -21,6 +17,17 @@ import type {
   RuntimeValueOptions,
   ValueCountRange,
 } from './options.js';
+import type {
+  ArgumentType,
+  RequiredArgumentFromOptions,
+  RequiredWithoutSubcommandFromOptions,
+  TrailingPositionalFromOptions,
+} from './types.js';
+
+import {
+  parsers,
+  type ValueParser,
+} from '../parser/index.js';
 import {
   applyNamedArgumentOptions,
   applyValueArgumentOptions,
@@ -30,22 +37,19 @@ import {
   copyDefinition,
   validateArgumentOptionKeys,
 } from './runtime.js';
-import type {
-  ArgumentType,
-  RequiredArgumentFromOptions,
-  RequiredWithoutSubcommandFromOptions,
-  TrailingPositionalFromOptions,
-} from './types.js';
 
 // A number | range context hides min and max documentation on inline ranges.
-type CountSetting<Options> = Options extends { readonly numArgs: ValueCountRange; } ? ValueCountRange : number | ValueCountRange;
+type CountSetting<Options> = Options extends { readonly numArgs: ValueCountRange; } ? ValueCountRange
+  : number | ValueCountRange;
 type InferredRange<Range> = { [Key in keyof Range]: Range[Key]; };
 
 // TypeScript 7 reads hover docs from the contextual settings. Map the supplied keys separately
 // to retain literal inference, and distribute over unions so each options shape is checked.
 type ArgumentSettings<Settings, Options> =
   & (Options extends Settings ? Settings : Options)
-  & { [Key in keyof Options]: Key extends 'numArgs' ? InferredRange<Options[Key]> : Options[Key]; };
+  & {
+    [Key in keyof Options]: Key extends 'numArgs' ? InferredRange<Options[Key]> : Options[Key];
+  };
 
 /**
  * Creates a named option that accepts one string value.
@@ -75,11 +79,7 @@ export function option<const Name extends string, Value>(
  * @param {Options} options - Option spellings and value settings.
  * @returns {ArgumentType} Option declaration for the command builder.
  */
-export function option<
-  const Name extends string,
-  Value,
-  const Options extends OptionOptions<NoInfer<Value>>,
->(
+export function option<const Name extends string, Value, const Options extends OptionOptions<NoInfer<Value>>>(
   name: Name,
   parser: ValueParser<Value>,
   options:
@@ -105,10 +105,7 @@ export function option(
   options: RuntimeOptionOptions<unknown> = {},
 ): ArgumentType {
   validateArgumentOptionKeys('option', options);
-  let definition = applyNamedArgumentOptions(
-    baseDefinition(name, 'option', parser),
-    options,
-  );
+  let definition = applyNamedArgumentOptions(baseDefinition(name, 'option', parser), options);
   definition = applyValueArgumentOptions(definition, options);
   if (options.prompt !== undefined) {
     if (options.prompt !== false && (definition.repeatable || definition.maxValues !== 1)) {
@@ -147,11 +144,7 @@ export function positional<const Name extends string, Value>(
  * @param {Options} options - Positional value settings.
  * @returns {ArgumentType} Positional declaration for the command builder.
  */
-export function positional<
-  const Name extends string,
-  Value,
-  const Options extends PositionalOptions<NoInfer<Value>>,
->(
+export function positional<const Name extends string, Value, const Options extends PositionalOptions<NoInfer<Value>>>(
   name: Name,
   parser: ValueParser<Value>,
   options:
@@ -176,12 +169,7 @@ export function positional(
   parser: ValueParser<unknown> = parsers.string,
   options: RuntimeValueOptions<unknown> = {},
 ): ArgumentType {
-  return configuredArgument(
-    applyValueArgumentOptions(
-      baseDefinition(name, 'positional', parser),
-      options,
-    ),
-  );
+  return configuredArgument(applyValueArgumentOptions(baseDefinition(name, 'positional', parser), options));
 }
 
 /**
@@ -190,9 +178,7 @@ export function positional(
  * @param {Name} name - Canonical name.
  * @returns {ArgumentType} Boolean switch declaration.
  */
-export function flag<const Name extends string>(
-  name: Name,
-): ArgumentType<Name, boolean, boolean, 'flag', 'one', false>;
+export function flag<const Name extends string>(name: Name): ArgumentType<Name, boolean, boolean, 'flag', 'one', false>;
 /**
  * Creates a boolean switch with configurable spellings, polarity, and scope.
  *
@@ -200,25 +186,16 @@ export function flag<const Name extends string>(
  * @param {Options} options - Switch spellings and behavior.
  * @returns {ArgumentType} Boolean switch declaration.
  */
-export function flag<
-  const Name extends string,
-  const Options extends FlagOptions,
->(
+export function flag<const Name extends string, const Options extends FlagOptions>(
   name: Name,
   options:
     & ArgumentSettings<FlagOptions, Options>
     & CheckedShort<Options>
     & CheckedOptionKeys<Options, FlagOptions, 'flag'>,
 ): ArgumentType<Name, boolean, boolean, 'flag', 'one', ConfiguredGlobal<Options>>;
-export function flag(
-  name: string,
-  options: FlagOptions = {},
-): ArgumentType {
+export function flag(name: string, options: FlagOptions = {}): ArgumentType {
   validateArgumentOptionKeys('flag', options);
-  let definition = applyNamedArgumentOptions(
-    baseDefinition(name, 'flag'),
-    options,
-  );
+  let definition = applyNamedArgumentOptions(baseDefinition(name, 'flag'), options);
   if (options.negated === true) {
     definition = copyDefinition(definition, {
       action: ArgumentAction.SetFalse,
@@ -239,13 +216,15 @@ export function colorFlag<const Name extends string>(
 ): ArgumentType<Name, boolean, boolean, 'flag', 'one', true>;
 export function colorFlag(name: string): ArgumentType {
   const definition = baseDefinition(name, 'flag');
-  return configuredArgument(copyDefinition(definition, {
-    color: true,
-    negativeLong: `no-${name.replaceAll('_', '-')}`,
-    global: true,
-    env: 'NO_COLOR',
-    help: 'Enable or disable color output',
-  }));
+  return configuredArgument(
+    copyDefinition(definition, {
+      color: true,
+      negativeLong: `no-${name.replaceAll('_', '-')}`,
+      global: true,
+      env: 'NO_COLOR',
+      help: 'Enable or disable color output',
+    }),
+  );
 }
 
 /**
@@ -254,9 +233,7 @@ export function colorFlag(name: string): ArgumentType {
  * @param {Name} name - Canonical name.
  * @returns {ArgumentType} Counter declaration.
  */
-export function count<const Name extends string>(
-  name: Name,
-): ArgumentType<Name, number, number, 'count', 'one', false>;
+export function count<const Name extends string>(name: Name): ArgumentType<Name, number, number, 'count', 'one', false>;
 /**
  * Creates an occurrence counter with configurable spellings and scope.
  *
@@ -264,22 +241,11 @@ export function count<const Name extends string>(
  * @param {Options} options - Counter spellings and scope.
  * @returns {ArgumentType} Counter declaration.
  */
-export function count<
-  const Name extends string,
-  const Options extends CountOptions,
->(
+export function count<const Name extends string, const Options extends CountOptions>(
   name: Name,
-  options:
-    & Options
-    & CheckedShort<Options>
-    & CheckedOptionKeys<Options, CountOptions, 'count'>,
+  options: Options & CheckedShort<Options> & CheckedOptionKeys<Options, CountOptions, 'count'>,
 ): ArgumentType<Name, number, number, 'count', 'one', ConfiguredGlobal<Options>>;
-export function count(
-  name: string,
-  options: CountOptions = {},
-): ArgumentType {
+export function count(name: string, options: CountOptions = {}): ArgumentType {
   validateArgumentOptionKeys('count', options);
-  return configuredArgument(
-    applyNamedArgumentOptions(baseDefinition(name, 'count'), options),
-  );
+  return configuredArgument(applyNamedArgumentOptions(baseDefinition(name, 'count'), options));
 }

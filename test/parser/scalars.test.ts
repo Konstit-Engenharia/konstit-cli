@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import { parsers } from '../../src';
 
 describe('scalar values and units', () => {
@@ -19,36 +20,22 @@ describe('scalar values and units', () => {
       expect(parsers.boolean.parse(input)).toBe(false);
     }
 
-    expect(parsers.url.parse('https://example.com/path').hostname).toBe(
-      'example.com',
-    );
-    expect(parsers.date.parse('2026-08-23').toISOString()).toBe(
-      '2026-08-23T00:00:00.000Z',
-    );
+    expect(parsers.url.parse('https://example.com/path').hostname).toBe('example.com');
+    expect(parsers.date.parse('2026-08-23').toISOString()).toBe('2026-08-23T00:00:00.000Z');
   });
 
   test('reports invalid scalar values', () => {
     expect(() => parsers.integer.parse('4.2')).toThrow('expected an integer');
-    expect(() => parsers.integer.parse('9007199254740992')).toThrow(
-      'integer is outside the safe range',
-    );
+    expect(() => parsers.integer.parse('9007199254740992')).toThrow('integer is outside the safe range');
     expect(() => parsers.float.parse('   ')).toThrow('expected a number');
-    expect(() => parsers.float.parse('Infinity')).toThrow(
-      'expected a finite number',
-    );
+    expect(() => parsers.float.parse('Infinity')).toThrow('expected a finite number');
     expect(() => parsers.bigint.parse('1.5')).toThrow('expected an integer');
     for (const input of ['', '   ', '0x10', '1e3']) {
       expect(() => parsers.bigint.parse(input)).toThrow('expected an integer');
     }
-    expect(() => parsers.boolean.parse('sometimes')).toThrow(
-      'expected true or false',
-    );
-    expect(() => parsers.url.parse('not a URL')).toThrow(
-      'expected a valid URL',
-    );
-    expect(() => parsers.date.parse('not a date')).toThrow(
-      'expected a valid date',
-    );
+    expect(() => parsers.boolean.parse('sometimes')).toThrow('expected true or false');
+    expect(() => parsers.url.parse('not a URL')).toThrow('expected a valid URL');
+    expect(() => parsers.date.parse('not a date')).toThrow('expected a valid date');
   });
 
   test('parses durations as integer milliseconds', () => {
@@ -62,27 +49,23 @@ describe('scalar values and units', () => {
     expect(parsers.duration.parse('2h')).toBe(7_200_000);
     expect(parsers.duration.parse('1d')).toBe(86_400_000);
 
-    for (
-      const input of [
-        '',
-        '500 ',
-        '-1',
-        '1e3',
-        '0.5',
-        '9007199254740992',
-        '-1s',
-        '1 s',
-        '1w',
-        '1toString',
-        '1constructor',
-        '1valueOf',
-        '0.5ms',
-        '9007199254740992ms',
-      ]
-    ) {
-      expect(() => parsers.duration.parse(input)).toThrow(
-        'expected a duration',
-      );
+    for (const input of [
+      '',
+      '500 ',
+      '-1',
+      '1e3',
+      '0.5',
+      '9007199254740992',
+      '-1s',
+      '1 s',
+      '1w',
+      '1toString',
+      '1constructor',
+      '1valueOf',
+      '0.5ms',
+      '9007199254740992ms',
+    ]) {
+      expect(() => parsers.duration.parse(input)).toThrow('expected a duration');
     }
   });
 
@@ -97,32 +80,28 @@ describe('scalar values and units', () => {
     expect(parsers.byteSize.parse('4MiB')).toBe(4_194_304);
     expect(parsers.byteSize.parse('1TiB')).toBe(1_099_511_627_776);
 
-    for (
-      const input of [
-        '',
-        ' ',
-        ' 512',
-        '512 ',
-        '-1',
-        '+1',
-        '1e3',
-        '0x200',
-        '0.5',
-        '9007199254740991.1',
-        '9007199254740992',
-        '-1KB',
-        '1 KB',
-        '1kb',
-        '1toString',
-        '1constructor',
-        '1valueOf',
-        '0.5B',
-        '9007199254740992B',
-      ]
-    ) {
-      expect(() => parsers.byteSize.parse(input)).toThrow(
-        'expected a byte size',
-      );
+    for (const input of [
+      '',
+      ' ',
+      ' 512',
+      '512 ',
+      '-1',
+      '+1',
+      '1e3',
+      '0x200',
+      '0.5',
+      '9007199254740991.1',
+      '9007199254740992',
+      '-1KB',
+      '1 KB',
+      '1kb',
+      '1toString',
+      '1constructor',
+      '1valueOf',
+      '0.5B',
+      '9007199254740992B',
+    ]) {
+      expect(() => parsers.byteSize.parse(input)).toThrow('expected a byte size');
     }
   });
 });

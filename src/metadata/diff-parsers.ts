@@ -1,9 +1,10 @@
+import type { ParserMetadata } from './types.js';
+
 import {
   aliasesRemoved,
   defaultsChanged,
   type Report,
 } from './changes.js';
-import type { ParserMetadata } from './types.js';
 
 interface Location {
   readonly argumentName: string;
@@ -15,11 +16,13 @@ function nested(location: Location, ...parts: (string | number)[]): Location {
 }
 
 function diffFields(previous: ParserMetadata, current: ParserMetadata, location: Location, report: Report): void {
-  const normalize = (name: string) => current.ignoreCase ? name.toLowerCase() : name;
+  const normalize = (name: string) => (current.ignoreCase ? name.toLowerCase() : name);
   const fields = new Map(
     current.fields?.flatMap((field) => [field.name, ...field.aliases].map((name) => [normalize(name), field] as const)),
   );
-  const required = new Set(previous.fields?.filter((field) => field.required).map((field) => fields.get(normalize(field.name))));
+  const required = new Set(
+    previous.fields?.filter((field) => field.required).map((field) => fields.get(normalize(field.name))),
+  );
   for (const field of previous.fields ?? []) {
     const next = fields.get(normalize(field.name));
     const path = nested(location, 'fields', field.name);
@@ -29,23 +32,41 @@ function diffFields(previous: ParserMetadata, current: ParserMetadata, location:
     }
     aliasesRemoved(field.aliases, (alias) => fields.get(normalize(alias)) === next, report, path);
     if (defaultsChanged(field, next)) {
-      report({ ...path, kind: 'default-changed', defaultKind: 'value', message: `Changed default for field '${field.name}'` });
+      report({
+        ...path,
+        kind: 'default-changed',
+        defaultKind: 'value',
+        message: `Changed default for field '${field.name}'`,
+      });
     }
     diffParsers(field.parser, next.parser, path, report);
   }
   for (const field of current.fields ?? []) {
     if (field.required && !required.has(field)) {
-      report({ ...nested(location, 'fields', field.name), kind: 'field-required', message: `Field '${field.name}' is now required` });
+      report({
+        ...nested(location, 'fields', field.name),
+        kind: 'field-required',
+        message: `Field '${field.name}' is now required`,
+      });
     }
   }
 }
 
 // Union branches share one input. A spelling can move between alternatives without disappearing.
 function branches(parser: ParserMetadata, path: Location): readonly { parser: ParserMetadata; path: Location; }[] {
-  return parser.alternatives?.flatMap((child, index) => branches(child, nested(path, 'alternatives', index))) ?? [{ parser, path }];
+  return (
+    parser.alternatives?.flatMap((child, index) => branches(child, nested(path, 'alternatives', index))) ?? [
+      { parser, path },
+    ]
+  );
 }
 
-export function diffParsers(previous: ParserMetadata, current: ParserMetadata, location: Location, report: Report): void {
+export function diffParsers(
+  previous: ParserMetadata,
+  current: ParserMetadata,
+  location: Location,
+  report: Report,
+): void {
   const before = branches(previous, location);
   const after = branches(current, location).map(({ parser }) => parser);
   const exact = new Set<string>();

@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import * as completionApi from '../../src/completion';
 import * as mainApi from '../../src/index';
 

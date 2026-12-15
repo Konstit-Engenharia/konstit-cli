@@ -7,6 +7,7 @@ import {
   resolve,
 } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import {
   command,
   parsers,
@@ -38,10 +39,7 @@ type ReleaseStage =
   | 'atomic push'
   | 'GitHub Release creation';
 
-const versionParser = parsers.custom<string>(
-  'MAJOR.MINOR.PATCH',
-  parseVersion,
-);
+const versionParser = parsers.custom<string>('MAJOR.MINOR.PATCH', parseVersion);
 
 const releaseCli = command('release', {
   about: 'Bump the package version and publish a GitHub Release',
@@ -76,9 +74,7 @@ export async function release(nextVersion: string, environment: ReleaseEnvironme
   const manifest = parsePackageManifest(packageText);
   const currentVersion = parseVersion(manifest.version);
   if (Bun.semver.order(nextVersion, currentVersion) <= 0) {
-    throw new Error(
-      `release version ${nextVersion} must be greater than current version ${currentVersion}`,
-    );
+    throw new Error(`release version ${nextVersion} must be greater than current version ${currentVersion}`);
   }
 
   const tag = `v${nextVersion}`;
@@ -96,10 +92,7 @@ export async function release(nextVersion: string, environment: ReleaseEnvironme
         return 'package checks';
       case 'package checks':
         log(`Updating package version to ${nextVersion}...`);
-        await writeFile(
-          packagePath,
-          `${JSON.stringify({ ...manifest, version: nextVersion }, null, 2)}\n`,
-        );
+        await writeFile(packagePath, `${JSON.stringify({ ...manifest, version: nextVersion }, null, 2)}\n`);
         return 'manifest update';
       case 'manifest update':
         await run(['git', 'add', '--', 'package.json']);
@@ -132,15 +125,10 @@ export async function release(nextVersion: string, environment: ReleaseEnvironme
         { cause: error },
       );
     }
-    throw new Error(
-      `Release ${tag} stopped after ${lastCompletedStage}.\n${message}`,
-      { cause: error },
-    );
+    throw new Error(`Release ${tag} stopped after ${lastCompletedStage}.\n${message}`, { cause: error });
   }
 
-  log(
-    `Published GitHub Release ${tag}. GitHub Actions will attach the tarball and publish npm.`,
-  );
+  log(`Published GitHub Release ${tag}. GitHub Actions will attach the tarball and publish npm.`);
 }
 
 function parsePackageManifest(source: string): PackageManifest {
@@ -175,13 +163,7 @@ async function validateRepository(tag: string, { root, run, capture }: ReleaseEn
   await run(['gh', 'auth', 'status']);
   await run(['git', 'fetch', 'origin', 'main', '--tags']);
 
-  const relation = await capture([
-    'git',
-    'rev-list',
-    '--left-right',
-    '--count',
-    'origin/main...HEAD',
-  ]);
+  const relation = await capture(['git', 'rev-list', '--left-right', '--count', 'origin/main...HEAD']);
   const [behindText, aheadText,] = relation.split(/\s+/);
   const behind = Number(behindText);
   const ahead = Number(aheadText);
@@ -189,22 +171,14 @@ async function validateRepository(tag: string, { root, run, capture }: ReleaseEn
     throw new Error(`cannot read main branch relation: ${relation}`);
   }
   if (behind > 0) {
-    throw new Error(
-      `main is ${behind} commit(s) behind origin/main; update it before release`,
-    );
+    throw new Error(`main is ${behind} commit(s) behind origin/main; update it before release`);
   }
 
   const localTag = await capture(['git', 'tag', '--list', tag]);
   if (localTag !== '') {
     throw new Error(`tag ${tag} already exists locally`);
   }
-  const remoteTag = await capture([
-    'git',
-    'ls-remote',
-    '--tags',
-    'origin',
-    `refs/tags/${tag}`,
-  ]);
+  const remoteTag = await capture(['git', 'ls-remote', '--tags', 'origin', `refs/tags/${tag}`]);
   if (remoteTag !== '') {
     throw new Error(`tag ${tag} already exists on origin`);
   }
@@ -222,9 +196,7 @@ async function capture(args: readonly string[]): Promise<string> {
     process.exited,
   ]);
   if (exitCode !== 0) {
-    throw new Error(
-      `command failed (${formatCommand(args)}): ${stderr.trim() || stdout.trim()}`,
-    );
+    throw new Error(`command failed (${formatCommand(args)}): ${stderr.trim() || stdout.trim()}`);
   }
   return stdout.trim();
 }
@@ -239,18 +211,14 @@ async function run(args: readonly string[]): Promise<void> {
   });
   const exitCode = await process.exited;
   if (exitCode !== 0) {
-    throw new Error(
-      `command failed with exit code ${exitCode}: ${formatCommand(args)}`,
-    );
+    throw new Error(`command failed with exit code ${exitCode}: ${formatCommand(args)}`);
   }
 }
 
 function formatCommand(args: readonly string[]): string {
-  return args.map((argument) =>
-    /^[A-Za-z0-9_./:@=-]+$/.test(argument)
-      ? argument
-      : JSON.stringify(argument)
-  ).join(' ');
+  return args
+    .map((argument) => (/^[A-Za-z0-9_./:@=-]+$/.test(argument) ? argument : JSON.stringify(argument)))
+    .join(' ');
 }
 
 if (import.meta.main) {

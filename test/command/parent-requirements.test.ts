@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   describeCommand,
@@ -22,14 +23,18 @@ test('requires local arguments for direct invocations and globals throughout the
     handler: ({ input }) => {
       calls.push(input);
     },
-    subcommands: [command('maintenance', {
-      args: [positional('folder', parsers.string, { required: 'without-subcommand' })],
-      subcommands: [command('clean', {
-        handler: (_args, context) => {
-          calls.push(context.global(profile));
-        },
-      })],
-    })],
+    subcommands: [
+      command('maintenance', {
+        args: [positional('folder', parsers.string, { required: 'without-subcommand' })],
+        subcommands: [
+          command('clean', {
+            handler: (_args, context) => {
+              calls.push(context.global(profile));
+            },
+          }),
+        ],
+      }),
+    ],
   });
 
   const options = { env: {} };
@@ -54,7 +59,9 @@ test('requires local arguments for direct invocations and globals throughout the
   });
   expect(cli.renderHelp()).toContain('[required without a subcommand]');
   expect(renderMarkdown(cli)).toContain('required without a subcommand');
-  expect(describeCommand(cli).arguments).toContainEqual(expect.objectContaining({ name: 'input', presence: 'without-subcommand' }));
+  expect(describeCommand(cli).arguments).toContainEqual(
+    expect.objectContaining({ name: 'input', presence: 'without-subcommand' }),
+  );
 });
 
 test('reports a missing subcommand when the command only supports child invocations', () => {
@@ -69,10 +76,7 @@ test('reports a missing subcommand when the command only supports child invocati
 
 test('validates supplied local values and relations when a subcommand is selected', () => {
   const cli = command('tool', {
-    args: [
-      flag('check'),
-      option('limit', parsers.integer, { required: 'without-subcommand' }),
-    ],
+    args: [flag('check'), option('limit', parsers.integer, { required: 'without-subcommand' })],
     requires: [['check', 'limit']],
     subcommands: [command('clean')],
   });
@@ -89,9 +93,20 @@ test('validates supplied local values and relations when a subcommand is selecte
 });
 
 test('rejects incompatible direct requirement settings from runtime callers', () => {
-  expect(() => option('input', parsers.string, { required: 'subcommand' } as never)).toThrow('\'required\' must be a boolean');
-  expect(() => option('input', parsers.string, { required: 'without-subcommand', global: true } as never)).toThrow('cannot be global');
-  expect(() => option('input', parsers.string, { required: 'without-subcommand', default: 'input' } as never)).toThrow('have a default');
-  expect(() => positional('input', parsers.string, { required: 'without-subcommand', defaultValues: ['input'], numArgs: 2 } as never))
-    .toThrow('have default values');
+  expect(() => option('input', parsers.string, { required: 'subcommand' } as never)).toThrow(
+    '\'required\' must be a boolean',
+  );
+  expect(() => option('input', parsers.string, { required: 'without-subcommand', global: true } as never)).toThrow(
+    'cannot be global',
+  );
+  expect(() => option('input', parsers.string, { required: 'without-subcommand', default: 'input' } as never)).toThrow(
+    'have a default',
+  );
+  expect(() =>
+    positional('input', parsers.string, {
+      required: 'without-subcommand',
+      defaultValues: ['input'],
+      numArgs: 2,
+    } as never)
+  ).toThrow('have default values');
 });

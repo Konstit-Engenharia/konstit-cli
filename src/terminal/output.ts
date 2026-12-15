@@ -48,7 +48,13 @@ export async function writeBatches<T>(
       await write(chunk);
       return buffer;
     } catch (error) {
-      if (brokenPipe === 'stop' && typeof error === 'object' && error !== null && 'code' in error && error.code === 'EPIPE') {
+      if (
+        brokenPipe === 'stop'
+        && typeof error === 'object'
+        && error !== null
+        && 'code' in error
+        && error.code === 'EPIPE'
+      ) {
         return { phase: 'stopped' };
       }
       throw error;

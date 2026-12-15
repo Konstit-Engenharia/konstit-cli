@@ -1,3 +1,15 @@
+import type {
+  DynamicCompletionCandidate,
+  DynamicCompletionCandidateInput,
+  DynamicCompletionContext,
+  DynamicCompletionProvider,
+  DynamicCompletionRawValues,
+  DynamicCompletionResult,
+  DynamicCompletionValues,
+  ScanState,
+  ValueTarget,
+} from './types.js';
+
 import { parserCompletionCandidates } from '../../parser/completions.js';
 import {
   compoundOf,
@@ -18,17 +30,6 @@ import {
   activeArguments,
   currentPositional,
 } from './scan.js';
-import type {
-  DynamicCompletionCandidate,
-  DynamicCompletionCandidateInput,
-  DynamicCompletionContext,
-  DynamicCompletionProvider,
-  DynamicCompletionRawValues,
-  DynamicCompletionResult,
-  DynamicCompletionValues,
-  ScanState,
-  ValueTarget,
-} from './types.js';
 
 interface ParserSuggestions {
   readonly current: string;
@@ -50,7 +51,7 @@ type CompoundCompletionState =
 
 // Only declared spellings can be compared without running application code on unfinished input.
 function recordKeyLookup(key: ValueParser<string>, previous: readonly string[]): (raw: string) => boolean {
-  const normalize = (raw: string) => key.ignoreCase ? raw.toLowerCase() : raw;
+  const normalize = (raw: string) => (key.ignoreCase ? raw.toLowerCase() : raw);
   const declared = new Map<string, string>();
   for (const choice of key.choices ?? []) {
     declared.set(normalize(choice.value), choice.value);
@@ -108,7 +109,7 @@ function advanceCompoundState(compound: CompoundSequenceParser, current: string)
       return { kind: 'invalid' };
     }
   }
-  const child = compound.kind === 'tuple' ? compound.fields[index] as ValueParser<unknown> : compound.item;
+  const child = compound.kind === 'tuple' ? (compound.fields[index] as ValueParser<unknown>) : compound.item;
   return { kind: 'item', child, start };
 }
 
@@ -132,8 +133,10 @@ function suggestObject(schema: ObjectSchema, input: string, filter: boolean): Pa
       }));
     return {
       current,
-      candidates: filterAndDedupe(available, current, filter, schema.ignoreCase)
-        .map((candidate) => ({ ...candidate, value: prefix + candidate.value })),
+      candidates: filterAndDedupe(available, current, filter, schema.ignoreCase).map((candidate) => ({
+        ...candidate,
+        value: prefix + candidate.value,
+      })),
     };
   }
   const member = objectMember(schema, current.slice(0, split));
@@ -182,10 +185,16 @@ export function suggestValues(
     const visible = new Set(parser?.completions?.filter((value) => allowed === undefined || allowed.has(value)));
     const suggestions = compound.alternatives.map((alternative) => suggestValues(alternative, current, filter, visible));
     const hints = new Set(suggestions.map(({ hint }) => hint).filter((hint) => hint !== undefined));
-    const fragments = new Set(suggestions.filter(({ candidates }) => candidates.length > 0).map((suggestion) => suggestion.current));
+    const fragments = new Set(
+      suggestions.filter(({ candidates }) => candidates.length > 0).map((suggestion) => suggestion.current),
+    );
     return {
-      current: fragments.size === 1 ? [...fragments][0] as string : current,
-      candidates: filterAndDedupe(suggestions.flatMap(({ candidates }) => candidates), '', false),
+      current: fragments.size === 1 ? ([...fragments][0] as string) : current,
+      candidates: filterAndDedupe(
+        suggestions.flatMap(({ candidates }) => candidates),
+        '',
+        false,
+      ),
       hint: hints.size === 1 ? [...hints][0] : undefined,
     };
   }
@@ -232,7 +241,10 @@ export async function completeArgument(
         rawValues: freezeRawValues(state.rawValues),
       }),
     );
-    suggestions = { current: target.current, candidates: filterAndDedupe(normalizeCandidates(inputs), target.current, filter) };
+    suggestions = {
+      current: target.current,
+      candidates: filterAndDedupe(normalizeCandidates(inputs), target.current, filter),
+    };
   }
   const candidates = suggestions.candidates.map((candidate) => Object.freeze({ ...candidate, value: outputPrefix + candidate.value }));
   const hint = argument.completionHint ?? argument.parser?.completionHint ?? suggestions.hint;
@@ -272,9 +284,7 @@ function normalizeCandidates(
   candidates: readonly DynamicCompletionCandidateInput[],
 ): readonly DynamicCompletionCandidate[] {
   return candidates.map((candidate) => {
-    const normalized = typeof candidate === 'string'
-      ? { value: candidate }
-      : candidate;
+    const normalized = typeof candidate === 'string' ? { value: candidate } : candidate;
     if (
       normalized.value.length === 0
       || normalized.value.includes('\0')
@@ -282,15 +292,11 @@ function normalizeCandidates(
       || normalized.value.includes('\r')
       || normalized.value.includes('\t')
     ) {
-      throw new TypeError(
-        'A completion candidate must be a non-empty single-line value without tabs',
-      );
+      throw new TypeError('A completion candidate must be a non-empty single-line value without tabs');
     }
     return Object.freeze({
       value: normalized.value,
-      ...(normalized.description === undefined
-        ? {}
-        : { description: normalized.description }),
+      ...(normalized.description === undefined ? {} : { description: normalized.description }),
     });
   });
 }
@@ -313,21 +319,18 @@ export function namedCandidates(state: ScanState): readonly DynamicCompletionCan
   return [
     ...candidates,
     ...builtinOptions(state.active.command),
-    ...defaultOptions(state.active.command, args, currentPositional(state))
-      .map(({ value, description }) => ({ value, ...(description === undefined ? {} : { description }) })),
+    ...defaultOptions(state.active.command, args, currentPositional(state)).map(({ value, description }) => ({
+      value,
+      ...(description === undefined ? {} : { description }),
+    })),
   ];
 }
 
-export function subcommandCandidates(
-  state: ScanState,
-): readonly DynamicCompletionCandidate[] {
+export function subcommandCandidates(state: ScanState): readonly DynamicCompletionCandidate[] {
   return state.active.command.subcommands
     .filter(({ hidden }) => !hidden)
     .flatMap((child) =>
-      [
-        child.name,
-        ...child.aliases.filter(({ visible }) => visible).map(({ name }) => name),
-      ].map((value) => ({
+      [child.name, ...child.aliases.filter(({ visible }) => visible).map(({ name }) => name)].map((value) => ({
         value,
         ...(child.about === undefined ? {} : { description: child.about }),
       }))
@@ -343,37 +346,34 @@ export function filterAndDedupe(
   const seen = new Set<string>();
   const normalizedCurrent = ignoreCase ? current.toLowerCase() : current;
   return Object.freeze(
-    candidates.filter(({ value }) => {
-      const normalizedValue = ignoreCase ? value.toLowerCase() : value;
-      if (filter && !normalizedValue.startsWith(normalizedCurrent)) {
-        return false;
-      }
-      if (seen.has(value)) {
-        return false;
-      }
-      seen.add(value);
-      return true;
-    }).map((candidate) => Object.freeze({ ...candidate })),
+    candidates
+      .filter(({ value }) => {
+        const normalizedValue = ignoreCase ? value.toLowerCase() : value;
+        if (filter && !normalizedValue.startsWith(normalizedCurrent)) {
+          return false;
+        }
+        if (seen.has(value)) {
+          return false;
+        }
+        seen.add(value);
+        return true;
+      })
+      .map((candidate) => Object.freeze({ ...candidate })),
   );
 }
 
-function freezeValues(
-  values: Readonly<Record<string, unknown>>,
-): DynamicCompletionValues {
-  return Object.freeze(Object.fromEntries(
-    Object.entries(values).map(([name, value,]) => [
-      name,
-      Array.isArray(value) ? Object.freeze([...value]) : value,
-    ]),
-  ));
+function freezeValues(values: Readonly<Record<string, unknown>>): DynamicCompletionValues {
+  return Object.freeze(
+    Object.fromEntries(
+      Object.entries(values).map(([name, value,]) => [name, Array.isArray(value) ? Object.freeze([...value]) : value]),
+    ),
+  );
 }
 
-function freezeRawValues(
-  values: Readonly<Record<string, readonly string[]>>,
-): DynamicCompletionRawValues {
-  return Object.freeze(Object.fromEntries(
-    Object.entries(values).map(([name, value,]) => [name, Object.freeze([...value])]),
-  ));
+function freezeRawValues(values: Readonly<Record<string, readonly string[]>>): DynamicCompletionRawValues {
+  return Object.freeze(
+    Object.fromEntries(Object.entries(values).map(([name, value,]) => [name, Object.freeze([...value])])),
+  );
 }
 
 export function freezeResult(result: DynamicCompletionResult): DynamicCompletionResult {

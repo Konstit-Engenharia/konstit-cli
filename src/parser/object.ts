@@ -57,11 +57,16 @@ type CheckedField<F> = F extends ValueParser<unknown> ? F
   : never;
 
 type OptionalField<F> = F extends ValueParser<unknown> | { readonly default: unknown; } ? false
-  : 'required' extends keyof F ? false extends F['required'] ? true : false
+  : 'required' extends keyof F ? false extends F['required'] ? true
+    : false
   : false;
 type ParsedFields<S extends Shape> =
-  & { readonly [K in keyof S as true extends OptionalField<S[K]> ? never : K]: FieldValue<S[K]>; }
-  & { readonly [K in keyof S as true extends OptionalField<S[K]> ? K : never]?: FieldValue<S[K]>; };
+  & {
+    readonly [K in keyof S as true extends OptionalField<S[K]> ? never : K]: FieldValue<S[K]>;
+  }
+  & {
+    readonly [K in keyof S as true extends OptionalField<S[K]> ? K : never]?: FieldValue<S[K]>;
+  };
 type ParsedObject<S extends Shape> = { [K in keyof ParsedFields<S>]: ParsedFields<S>[K]; };
 
 interface Member {
@@ -84,7 +89,9 @@ function memberFor(name: string, field: Field): Member {
     validateValueParser(field);
     return { name, aliases: [], describe: undefined, parser: field, required: true, fallback: undefined };
   }
-  const unsupported = Object.keys(field).find((key) => !['parser', 'required', 'default', 'aliases', 'describe'].includes(key));
+  const unsupported = Object.keys(field).find(
+    (key) => !['parser', 'required', 'default', 'aliases', 'describe'].includes(key),
+  );
   if (unsupported !== undefined) {
     throw new TypeError(`Unknown option '${unsupported}' for object field '${name}'`);
   }
@@ -101,7 +108,9 @@ function memberFor(name: string, field: Field): Member {
   }
   const hasDefault = Object.hasOwn(field, 'default');
   if (hasDefault && (required === true || field.default === undefined)) {
-    throw new TypeError(`Object field '${name}' cannot have an undefined default or combine a default with required: true`);
+    throw new TypeError(
+      `Object field '${name}' cannot have an undefined default or combine a default with required: true`,
+    );
   }
   return {
     name,
@@ -122,12 +131,15 @@ export function scanObject(schema: ObjectSchema, input: string, partial: boolean
   const { fields, separator, keyValueSeparator } = schema;
   // An extra entry must be unknown or duplicated, so splitting can stop there.
   const entries = input === '' ? [] : input.split(separator, fields.length + 1);
-  const current = partial ? entries.pop() ?? '' : '';
+  const current = partial ? (entries.pop() ?? '') : '';
   const supplied = new Map<Member, string>();
   for (const entry of entries) {
     const split = entry.indexOf(keyValueSeparator);
     if (split < 1) {
-      throw new CompoundValueError(supplied.size + 1, `expected FIELD${keyValueSeparator}VALUE with a non-empty field name`);
+      throw new CompoundValueError(
+        supplied.size + 1,
+        `expected FIELD${keyValueSeparator}VALUE with a non-empty field name`,
+      );
     }
     const name = entry.slice(0, split);
     const member = objectMember(schema, name);
@@ -155,7 +167,10 @@ export function objectParser<const S extends Shape>(
     throw new TypeError('Object parser ignoreCase must be a boolean');
   }
   if (
-    shape === null || typeof shape !== 'object' || Array.isArray(shape) || Object.keys(shape).length === 0
+    shape === null
+    || typeof shape !== 'object'
+    || Array.isArray(shape)
+    || Object.keys(shape).length === 0
     || Object.getOwnPropertySymbols(shape).length
   ) {
     throw new TypeError('An object parser requires a non-empty shape with string field names');
@@ -165,7 +180,13 @@ export function objectParser<const S extends Shape>(
   const lookup = new Map<string, Member>();
   for (const member of fields) {
     for (const name of [member.name, ...member.aliases]) {
-      if (typeof name !== 'string' || !name || /\p{Cc}/u.test(name) || name.includes(separator) || name.includes(keyValueSeparator)) {
+      if (
+        typeof name !== 'string'
+        || !name
+        || /\p{Cc}/u.test(name)
+        || name.includes(separator)
+        || name.includes(keyValueSeparator)
+      ) {
         throw new TypeError(`Invalid object field name or alias for ${JSON.stringify(member.name)}`);
       }
       const key = ignoreCase ? name.toLowerCase() : name;

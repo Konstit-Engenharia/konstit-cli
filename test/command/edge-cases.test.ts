@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   flag,
@@ -33,10 +34,7 @@ describe('argument boundaries and subcommand inference', () => {
 
   test('accepts option-looking first positional values without hiding declared options', () => {
     const hyphen = command('tool', {
-      args: [
-        flag('debug'),
-        positional('value', parsers.string, { allowHyphenValues: true }),
-      ],
+      args: [flag('debug'), positional('value', parsers.string, { allowHyphenValues: true })],
     });
     expect(parse(hyphen, ['--literal'])).toEqual({
       debug: false,
@@ -48,10 +46,7 @@ describe('argument boundaries and subcommand inference', () => {
     });
 
     const negative = command('tool', {
-      args: [
-        flag('one', { short: '1' }),
-        positional('number', parsers.integer, { allowNegativeNumbers: true }),
-      ],
+      args: [flag('one', { short: '1' }), positional('number', parsers.integer, { allowNegativeNumbers: true })],
     });
     expect(parse(negative, ['-20'])).toEqual({ one: false, number: -20 });
     expect(parse(negative, ['-1'])).toEqual({ one: true, number: undefined });
@@ -77,9 +72,11 @@ describe('argument boundaries and subcommand inference', () => {
 
   test('stops option value collection for inferred subcommands', () => {
     const cli = command('tool', {
-      args: [option('values', parsers.string, {
-        numArgs: { min: 1, max: 3 },
-      })],
+      args: [
+        option('values', parsers.string, {
+          numArgs: { min: 1, max: 3 },
+        }),
+      ],
       subcommands: [command('status')],
       inferSubcommands: true,
     });

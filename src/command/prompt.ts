@@ -1,4 +1,11 @@
 import type { ArgumentDefinition } from '../argument/index.js';
+import type { CommandDefinition } from './schema.js';
+import type {
+  PromptHandler,
+  PromptRequest,
+  RunOptions,
+} from './types.js';
+
 import { formatValueLocation } from '../parser/compound.js';
 import {
   ErrorKind,
@@ -10,13 +17,6 @@ import {
   overriddenArgumentTargets,
   tryParseConfigured,
 } from './parsing/runtime.js';
-import type { CommandDefinition } from './schema.js';
-import type {
-  PromptHandler,
-  PromptRequest,
-  RunOptions,
-} from './types.js';
-
 import {
   describeRepairs,
   findRepairs,
@@ -36,7 +36,8 @@ export async function selectRepair<Value>(
     return choices.length ? options.repair(choices) : undefined;
   }
   if (
-    options.repair !== 'interactive' || options.diagnostics === 'json'
+    options.repair !== 'interactive'
+    || options.diagnostics === 'json'
     || (!options.prompt && (!process.stdin.isTTY || !process.stderr.isTTY))
   ) {
     return undefined;
@@ -46,7 +47,8 @@ export async function selectRepair<Value>(
     argumentName: 'repair',
     commandPath: error.commandPath,
     sensitive: false,
-    message: 'Suggested corrections:\n' + describeRepairs([...choices, ...templates])
+    message: 'Suggested corrections:\n'
+      + describeRepairs([...choices, ...templates])
       + '\nEnter a number to run, or press Enter to cancel:',
   });
   const index = Number(answer) - 1;
@@ -113,9 +115,11 @@ export async function selectRepair<Value>(
     // A record can reject a duplicate key even when its individual parser
     // accepted it. Retry that component without losing earlier answers.
     const path = failure.valuePath;
-    position = template.inputs.findIndex((slot) =>
-      slot.index === failure.tokenIndex && path?.length === slot.valuePath?.length
-      && path?.every((part, i) => part === slot.valuePath![i])
+    position = template.inputs.findIndex(
+      (slot) =>
+        slot.index === failure.tokenIndex
+        && path?.length === slot.valuePath?.length
+        && path?.every((part, i) => part === slot.valuePath![i]),
     );
     if (position < 0) {
       position = template.inputs.findIndex((slot) => slot.index === failure.tokenIndex);
@@ -137,16 +141,19 @@ interface PromptTarget {
 
 type PromptLoopState<Value> =
   | { readonly phase: 'inspect' | 'done'; readonly result: ParseResult<Value>; }
-  | { readonly phase: 'ask'; readonly result: ParseResult<Value>; readonly targets: readonly PromptTarget[]; readonly index: number; }
+  | {
+    readonly phase: 'ask';
+    readonly result: ParseResult<Value>;
+    readonly targets: readonly PromptTarget[];
+    readonly index: number;
+  }
   | { readonly phase: 'reparse'; };
 
 function promptEnabled(options: RunOptions): boolean {
   if (options.prompt !== undefined) {
     return true;
   }
-  return options.interactive === true
-    && process.stdin.isTTY === true
-    && process.stderr.isTTY === true;
+  return options.interactive === true && process.stdin.isTTY === true && process.stderr.isTTY === true;
 }
 
 function promptHandler(options: RunOptions): PromptHandler {
@@ -181,9 +188,7 @@ function promptHandler(options: RunOptions): PromptHandler {
       });
     try {
       const question = readline.question(`${message} `);
-      return aborted === undefined
-        ? await Promise.race([question, end])
-        : await Promise.race([question, end, aborted]);
+      return aborted === undefined ? await Promise.race([question, end]) : await Promise.race([question, end, aborted]);
     } finally {
       input.removeListener('end', onEnd);
       input.removeListener('close', onEnd);
@@ -214,19 +219,19 @@ function commandAtPath(
 }
 
 function canPrompt(argument: ArgumentDefinition | undefined): argument is ArgumentDefinition {
-  return argument !== undefined
+  return (
+    argument !== undefined
     && argument.prompt !== undefined
     && argument.prompt !== false
     && argument.kind === 'option'
     && !argument.repeatable
     && argument.minValues <= 1
-    && argument.maxValues === 1;
+    && argument.maxValues === 1
+  );
 }
 
 function promptMessage(argument: ArgumentDefinition): string {
-  return typeof argument.prompt === 'string'
-    ? argument.prompt
-    : argument.help ?? argument.name;
+  return typeof argument.prompt === 'string' ? argument.prompt : (argument.help ?? argument.name);
 }
 
 function promptKey(commandPath: readonly string[], name: string): string {
@@ -251,10 +256,7 @@ function targetsFromError(
     return [];
   }
   const names = error.kind === ErrorKind.MissingRequiredArgument
-    ? [
-      ...(error.argumentName === undefined ? [] : [error.argumentName]),
-      ...error.relatedArguments,
-    ]
+    ? [...(error.argumentName === undefined ? [] : [error.argumentName]), ...error.relatedArguments]
     : error.argumentName === undefined
     ? []
     : [error.argumentName];
@@ -280,11 +282,12 @@ function targetsFromValue(
   const values = value as Record<string, unknown>;
   const overridden = overrideTargets?.get(commandPath.join('\u0000'));
   const targets = definition.arguments
-    .filter((argument) =>
-      canPrompt(argument)
-      && values[argument.name] === undefined
-      && !overridden?.has(argument.name)
-      && !prompted.has(promptKey(commandPath, argument.name))
+    .filter(
+      (argument) =>
+        canPrompt(argument)
+        && values[argument.name] === undefined
+        && !overridden?.has(argument.name)
+        && !prompted.has(promptKey(commandPath, argument.name)),
     )
     .map((argument) => ({ argument, commandPath }));
   const selected = values['subcommand'];
@@ -298,7 +301,8 @@ function targetsFromValue(
     return targets;
   }
   const childPath = [...commandPath, selected.name];
-  const child = definition.subcommands.find(({ name }) => name === selected.name) ?? externalCommands?.get(childPath.join('\u0000'));
+  const child = definition.subcommands.find(({ name }) => name === selected.name)
+    ?? externalCommands?.get(childPath.join('\u0000'));
   return child === undefined
     ? targets
     : [...targets, ...targetsFromValue(child, selected.args, prompted, externalCommands, overrideTargets, childPath)];
@@ -352,9 +356,7 @@ export async function promptConfiguredResult<Value>(
             overriddenArgumentTargets.get(result.value as object),
           )
           : [];
-        state = targets.length === 0
-          ? { phase: 'done', result }
-          : { phase: 'ask', result, targets, index: 0 };
+        state = targets.length === 0 ? { phase: 'done', result } : { phase: 'ask', result, targets, index: 0 };
         break;
       }
       case 'ask': {

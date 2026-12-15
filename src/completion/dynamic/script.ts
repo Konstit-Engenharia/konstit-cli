@@ -1,10 +1,11 @@
+import type { CompletionShell } from '../shell.js';
+
 import {
   fishQuote,
   powerShellQuote,
   shellIdentifier,
   shellQuote,
 } from '../quotes.js';
-import type { CompletionShell } from '../shell.js';
 import {
   bashCompletionWords,
   powerShellCompletionWords,
@@ -20,10 +21,7 @@ export const dynamicCompletionEnvironment = 'KONSTIT_CLI_COMPLETE';
  * @param {string} executable - Executable name used by the shell.
  * @returns {string} Shell code for requesting completions.
  */
-export function runDynamicCompletionScript(
-  shell: CompletionShell,
-  executable: string,
-): string {
+export function runDynamicCompletionScript(shell: CompletionShell, executable: string): string {
   const name = `__konstit_cli_${shellIdentifier(executable)}_dynamic`;
   const executableQuoted = shellQuote(executable);
 

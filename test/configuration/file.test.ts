@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
 import {
   command,
   count,
@@ -26,20 +27,29 @@ test('generates a closed schema with canonical names, raw values, and inherited 
   const cli = command('tool', {
     about: 'Control the service',
     args: [count('verbose', { global: true, describe: 'Verbosity level' }), flag('quiet')],
-    subcommands: [command('serve', {
-      aliases: ['server'],
-      args: [
-        option('port', parsers.integer, { required: true, describe: 'Listening port', aliases: ['listen'] }),
-        flag('watch', { global: true }),
-      ],
-      subcommands: [command('check', {
-        hide: true,
-        args: [positional('path', parsers.string, { hide: true })],
-      })],
-    })],
+    subcommands: [
+      command('serve', {
+        aliases: ['server'],
+        args: [
+          option('port', parsers.integer, { required: true, describe: 'Listening port', aliases: ['listen'] }),
+          flag('watch', { global: true }),
+        ],
+        subcommands: [
+          command('check', {
+            hide: true,
+            args: [positional('path', parsers.string, { hide: true })],
+          }),
+        ],
+      }),
+    ],
   });
   const schema = generateConfigSchema(cli);
-  const verbose = { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Verbosity level' } as const;
+  const verbose = {
+    type: 'integer',
+    minimum: 0,
+    maximum: Number.MAX_SAFE_INTEGER,
+    description: 'Verbosity level',
+  } as const;
   expect(schema.$schema).toBe('https://json-schema.org/draft/2020-12/schema');
   expect(schema).toMatchObject({ type: 'object', additionalProperties: false, description: 'Control the service' });
   expect(schema.properties.$schema).toEqual({ type: 'string' });
@@ -62,10 +72,7 @@ test('generates a closed schema with canonical names, raw values, and inherited 
     verbose,
     port: {
       description: 'Listening port',
-      anyOf: [
-        { type: 'string' },
-        { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 1 },
-      ],
+      anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 1 }],
     },
     watch: { type: 'boolean' },
   });
@@ -104,27 +111,11 @@ test('loads JSON config from a file URL and applies it to a nested command', asy
 test('includes enum spellings and faithful fixed array bounds in the config schema', () => {
   const cli = command('tool', {
     args: [
-      option(
-        'mode',
-        parsers.enum(
-          [
-            { value: 'fast', aliases: ['f'] },
-            { value: 'safe' },
-          ] as const,
-        ),
-      ),
+      option('mode', parsers.enum([{ value: 'fast', aliases: ['f'] }, { value: 'safe' }] as const)),
       option('range', parsers.integer, { numArgs: { min: 2, max: 4 } }),
       option('secret', parsers.enum(['one', 'two'] as const), { sensitive: true }),
       option('split', parsers.enum(['one', 'two'] as const), { numArgs: 2, valueDelimiter: ',' }),
-      option(
-        'hiddenChoice',
-        parsers.enum(
-          [
-            { value: 'visible' },
-            { value: 'hidden', hide: true },
-          ] as const,
-        ),
-      ),
+      option('hiddenChoice', parsers.enum([{ value: 'visible' }, { value: 'hidden', hide: true }] as const)),
       option('repeatable', parsers.integer, { repeatable: true, numArgs: { min: 2, max: 3 } }),
     ],
   });
@@ -141,41 +132,30 @@ test('includes enum spellings and faithful fixed array bounds in the config sche
     ],
   });
   expect(values['range']).toEqual({
-    anyOf: [
-      { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 4 },
-    ],
+    anyOf: [{ type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 4 }],
   });
   expect(values['secret']).toEqual({
-    anyOf: [
-      { type: 'string' },
-      { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 1 },
-    ],
+    anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 1 }],
   });
   expect(values['split']).toEqual({
-    anyOf: [
-      { type: 'string' },
-      { type: 'array', items: { type: 'string' } },
-    ],
+    anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
   });
   expect(values['hiddenChoice']).toEqual({
-    anyOf: [
-      { type: 'string' },
-      { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 1 },
-    ],
+    anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 1 }],
   });
   expect(values['repeatable']).toEqual({
-    anyOf: [
-      { type: 'array', items: { type: 'string' }, minItems: 2 },
-    ],
+    anyOf: [{ type: 'array', items: { type: 'string' }, minItems: 2 }],
   });
 });
 
 test('validates every configured branch and redacts sensitive parser failures', () => {
   const cli = command('tool', {
     args: [option('token', parsers.integer, { sensitive: true, global: true })],
-    subcommands: [command('serve', {
-      args: [option('port', parsers.integer, { numArgs: 2 })],
-    })],
+    subcommands: [
+      command('serve', {
+        args: [option('port', parsers.integer, { numArgs: 2 })],
+      }),
+    ],
   });
   const result = validateConfig(cli, {
     values: { token: 'hunter2', missing: 'value' },
@@ -207,9 +187,11 @@ test('validates every configured branch and redacts sensitive parser failures', 
 });
 
 test('keeps parser-provided config text private even for a non-sensitive option', () => {
-  const parser = parsers.list(parsers.custom('name', (input) => {
-    throw new Error(`unknown ${input}`, { cause: input });
-  }));
+  const parser = parsers.list(
+    parsers.custom('name', (input) => {
+      throw new Error(`unknown ${input}`, { cause: input });
+    }),
+  );
   const cli = command('tool', { args: [option('names', parser)] });
   const result = validateConfig(cli, { values: { names: 'private' } });
   expect(result.issues[0]?.message).toBe('Config argument \'names\' contains an invalid value');
@@ -218,23 +200,19 @@ test('keeps parser-provided config text private even for a non-sensitive option'
 
 test('accepts a partial config with inherited globals and parser aliases', () => {
   const cli = command('tool', {
-    args: [option(
-      'mode',
-      parsers.enum(
-        [
-          { value: 'fast', aliases: ['f'] },
-        ] as const,
-      ),
-      { global: true },
-    )],
-    subcommands: [command('serve', {
-      args: [option('port', parsers.integer, { required: true })],
-    })],
+    args: [option('mode', parsers.enum([{ value: 'fast', aliases: ['f'] }] as const), { global: true })],
+    subcommands: [
+      command('serve', {
+        args: [option('port', parsers.integer, { required: true })],
+      }),
+    ],
   });
-  expect(validateConfig(cli, {
-    values: { mode: 'f' },
-    subcommands: { serve: { values: { port: '8080' } } },
-  })).toMatchObject({ valid: true, issues: [] });
+  expect(
+    validateConfig(cli, {
+      values: { mode: 'f' },
+      subcommands: { serve: { values: { port: '8080' } } },
+    }),
+  ).toMatchObject({ valid: true, issues: [] });
   expect(validateConfig(cli, undefined)).toEqual({ valid: true, issues: [] });
 });
 
@@ -310,7 +288,10 @@ test('identifies read, JSON syntax, and config structure errors by file', async 
       const [source, detail,] of [
         ['{"subcommands":{"serve":{"values":{"port":null}}}}', 'config.subcommands.serve.values.port'],
         ['{"$schema":42}', 'Config field \'config.$schema\' must be a string'],
-        ['{"subcommands":{"serve":{"$schema":"./tool.schema.json"}}}', 'Unknown config field \'config.subcommands.serve.$schema\''],
+        [
+          '{"subcommands":{"serve":{"$schema":"./tool.schema.json"}}}',
+          'Unknown config field \'config.subcommands.serve.$schema\'',
+        ],
       ] as const
     ) {
       await writeFile(file, source);

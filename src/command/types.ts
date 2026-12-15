@@ -37,13 +37,7 @@ import type {
 } from './schema.js';
 
 /** A JSON-compatible value returned as the command payload when JSON mode is requested. */
-export type JsonValue =
-  | null
-  | boolean
-  | number
-  | string
-  | readonly JsonValue[]
-  | { readonly [key: string]: JsonValue; };
+export type JsonValue = null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue; };
 
 /** A handler exit code from 0 to 255, no return value, or a structured JSON payload. */
 // biome-ignore lint/suspicious/noConfusingVoidType: Handlers intentionally support callbacks with no return value.
@@ -64,15 +58,13 @@ export interface HookToken<in out Value> {
  * @returns {HookToken<Value>} A unique key for the supplied value type.
  */
 export function hookToken<Value>(description?: string): HookToken<Value> {
-  return Object.freeze(
-    description === undefined ? {} : { description },
-  ) as HookToken<Value>;
+  return Object.freeze(description === undefined ? {} : { description }) as HookToken<Value>;
 }
 
 /**
- * Resolves an unrecognized command name to an executable command definition.
- * Parameterize the resolver with its concrete return command to preserve that command's
- * parsed arguments in `Infer`; the unparameterized alias intentionally uses `AnyCommand`.
+ * Resolves an unrecognized command name to an executable command definition. Parameterize the resolver with its
+ * concrete return command to preserve that command's parsed arguments in `Infer`; the unparameterized alias
+ * intentionally uses `AnyCommand`.
  */
 export type ExternalSubcommandResolver<ExternalSubcommand extends AnyCommand = AnyCommand> = (
   name: string,
@@ -94,9 +86,7 @@ export interface PromptRequest {
 }
 
 /** Supplies a raw value for a configured interactive prompt. */
-export type PromptHandler = (
-  request: PromptRequest,
-) => string | undefined | PromiseLike<string | undefined>;
+export type PromptHandler = (request: PromptRequest) => string | undefined | PromiseLike<string | undefined>;
 
 /** Runtime data available to every command handler. */
 export interface HandlerContext {
@@ -119,9 +109,7 @@ export interface HandlerContext {
   /** Provides a value for later hooks and the selected handler. */
   provide<Value>(this: void, token: HookToken<Value>, value: Value): void;
   /** Gets a global argument declared by the selected command or an ancestor. */
-  global<ArgumentType extends AnyGlobalArgument>(
-    argument: ArgumentType,
-  ): ArgumentOutput<ArgumentType>;
+  global<ArgumentType extends AnyGlobalArgument>(argument: ArgumentType): ArgumentOutput<ArgumentType>;
 }
 
 /** A command callback whose argument shape is inferred from its schema. */
@@ -131,9 +119,7 @@ export type CommandHandler<in Arguments extends object> = (
 ) => HandlerResult | PromiseLike<HandlerResult>;
 
 /** A lifecycle hook invoked around the selected command handler. */
-export type CommandHook = (
-  context: HandlerContext,
-) => void | PromiseLike<void>;
+export type CommandHook = (context: HandlerContext) => void | PromiseLike<void>;
 
 export type Simplify<Value> = { [Key in keyof Value]: Value[Key]; } & {};
 export type StringKeyOf<Value> = Extract<keyof Value, string>;
@@ -154,14 +140,10 @@ export type CommandValidator<in Arguments extends object, out Name extends strin
   // biome-ignore lint/suspicious/noConfusingVoidType: A validator can succeed without returning a value.
 ) => void | CommandValidationIssue<Name>;
 
-export type RelationValue<Value> = Exclude<Value, undefined> extends readonly (infer Item)[] ? Item
-  : Exclude<Value, undefined>;
+export type RelationValue<Value> = Exclude<Value, undefined> extends readonly (infer Item)[] ? Item : Exclude<Value, undefined>;
 
 /** Compares an argument to a value or collection item of the appropriate type. */
-export type FieldCondition<
-  Fields extends object,
-  Excluded extends StringKeyOf<Fields>,
-> = {
+export type FieldCondition<Fields extends object, Excluded extends StringKeyOf<Fields>> = {
   [Source in Exclude<StringKeyOf<Fields>, Excluded>]: readonly [
     /** The argument whose value is checked. */
     source: Source,
@@ -199,7 +181,8 @@ type ExternalParsedSubcommand<ExternalSubcommand extends AnyCommand> = ExternalS
     /** The canonical name returned by an external resolver. */
     readonly name: CommandName<ExternalSubcommand>;
     /** The external command's parsed arguments and nested selection. */
-    readonly args: string extends CommandName<ExternalSubcommand> ? Readonly<Record<string, unknown>> : Infer<ExternalSubcommand>;
+    readonly args: string extends CommandName<ExternalSubcommand> ? Readonly<Record<string, unknown>>
+      : Infer<ExternalSubcommand>;
   }
   : never;
 
@@ -242,7 +225,10 @@ type DirectCommandArguments<
   ExternalSubcommand extends AnyCommand = never,
 > = Simplify<
   & { readonly [Name in keyof Fields]: Name extends keyof DirectFields ? DirectFields[Name] : Fields[Name]; }
-  & ([SubcommandNames<Subcommands, ExternalSubcommand>] extends [never] ? EmptyObject : { readonly subcommand: undefined; })
+  & ([
+    SubcommandNames<Subcommands, ExternalSubcommand>,
+  ] extends [never] ? EmptyObject
+    : { readonly subcommand: undefined; })
 >;
 
 type HandlerArguments<
@@ -285,14 +271,7 @@ export interface CommandType<
   out DirectFields extends object = EmptyObject,
 > {
   /** Carries the command's inferred schema types. */
-  readonly [commandTypeKey]: readonly [
-    Name,
-    Fields,
-    Subcommands,
-    SubcommandRequired,
-    Groups,
-    DirectFields,
-  ];
+  readonly [commandTypeKey]: readonly [Name, Fields, Subcommands, SubcommandRequired, Groups, DirectFields];
 }
 
 /** A configured command with any argument and subcommand schema. */
@@ -338,7 +317,8 @@ export interface HandledCommand<
 
 type ExternalSubcommandOf<ConfiguredCommand extends AnyCommand> = ConfiguredCommand extends {
   readonly [externalSubcommandTypeKey]?: infer ExternalSubcommand;
-} ? ExternalSubcommand extends AnyCommand ? ExternalSubcommand : never
+} ? ExternalSubcommand extends AnyCommand ? ExternalSubcommand
+  : never
   : never;
 
 /** Gets the parsed argument and subcommand value type for a configured command. */
@@ -363,7 +343,8 @@ type ConfigFields<Arguments extends AnyArgument> = [Arguments] extends [never] ?
 type ConfigNode<
   Cli extends AnyCommand,
   Inherited extends AnyArgument = never,
-  Local extends AnyArgument = Cli extends { readonly [configArgumentsKey]?: infer Args; } ? Extract<Args, AnyArgument> : AnyArgument,
+  Local extends AnyArgument = Cli extends { readonly [configArgumentsKey]?: infer Args; } ? Extract<Args, AnyArgument>
+    : AnyArgument,
   Children = Cli[typeof commandTypeKey][2],
 > = {
   readonly values?: ConfigFields<Local | Inherited>;
@@ -388,7 +369,10 @@ export type InferHandlerArgs<ConfiguredCommand extends HandledCommand> = Configu
   infer DirectFields,
   infer ExternalSubcommand,
   infer CamelCaseArgs
-> ? CasedHandlerArguments<HandlerArguments<Fields, Subcommands, Required, DirectFields, ExternalSubcommand>, CamelCaseArgs>
+> ? CasedHandlerArguments<
+    HandlerArguments<Fields, Subcommands, Required, DirectFields, ExternalSubcommand>,
+    CamelCaseArgs
+  >
   : never;
 
 export type FieldsFromArguments<Arguments extends readonly AnyArgument[]> = Simplify<
@@ -397,13 +381,15 @@ export type FieldsFromArguments<Arguments extends readonly AnyArgument[]> = Simp
   }
 >;
 
-type DirectOutput<Argument> = [Argument] extends [RequiredWithoutSubcommand<infer Output>] ? Output : ArgumentOutput<Argument>;
+type DirectOutput<Argument> = [Argument] extends [RequiredWithoutSubcommand<infer Output>] ? Output
+  : ArgumentOutput<Argument>;
 
-export type DirectFieldsFromArguments<Arguments extends readonly AnyArgument[]> = number extends Arguments['length'] ? EmptyObject : {
-  [Name in ArgumentName<Extract<Arguments[number], RequiredWithoutSubcommand>>]: DirectOutput<
-    Extract<Arguments[number], ArgumentType<Name>>
-  >;
-};
+export type DirectFieldsFromArguments<Arguments extends readonly AnyArgument[]> = number extends Arguments['length'] ? EmptyObject
+  : {
+    [Name in ArgumentName<Extract<Arguments[number], RequiredWithoutSubcommand>>]: DirectOutput<
+      Extract<Arguments[number], ArgumentType<Name>>
+    >;
+  };
 
 type ExampleScalar<Value> = Value extends string | number | boolean | bigint ? Value : string;
 
@@ -423,14 +409,14 @@ type ExampleParams<Arguments extends readonly AnyArgument[]> = string extends Ar
   : Arguments[number] extends never ? Readonly<Record<string, never>>
   : Simplify<
     & {
-      readonly [Argument in Arguments[number] as Argument extends RequiredArgument ? ArgumentName<Argument> : never]: ExampleValue<
-        Argument
-      >;
+      readonly [
+        Argument in Arguments[number] as Argument extends RequiredArgument ? ArgumentName<Argument> : never
+      ]: ExampleValue<Argument>;
     }
     & {
-      readonly [Argument in Arguments[number] as Argument extends RequiredArgument ? never : ArgumentName<Argument>]?: ExampleValue<
-        Argument
-      >;
+      readonly [
+        Argument in Arguments[number] as Argument extends RequiredArgument ? never : ArgumentName<Argument>
+      ]?: ExampleValue<Argument>;
     }
   >;
 
@@ -518,9 +504,7 @@ type ConditionalSetRelation<Fields extends object> = {
 type RequiredUnlessRelation<Fields extends object> = {
   [Target in StringKeyOf<Fields>]: {
     /** Arguments whose presence can waive the requirement. */
-    readonly alternatives: NonEmptyTuple<
-      Exclude<StringKeyOf<Fields>, Target>
-    >;
+    readonly alternatives: NonEmptyTuple<Exclude<StringKeyOf<Fields>, Target>>;
     /** The argument required when the alternatives do not satisfy the rule. */
     readonly target: Target;
   };
@@ -557,19 +541,15 @@ export interface CommandGroupOptions<
   readonly conflicts?: readonly ArgumentName[];
 }
 
-export type GroupNamesFromTuple<
-  Groups extends readonly CommandGroupOptions[],
-> = Groups[number] extends CommandGroupOptions<infer Name, string> ? Name
-  : never;
+export type GroupNamesFromTuple<Groups extends readonly CommandGroupOptions[]> = Groups[number] extends
+  CommandGroupOptions<infer Name, string> ? Name : never;
 
 type UniqueArguments<
   Arguments extends readonly AnyArgument[],
   Seen extends string = never,
 > = number extends Arguments['length'] ? unknown
-  : Arguments extends readonly [
-    infer First extends AnyArgument,
-    ...infer Rest extends readonly AnyArgument[],
-  ] ? ArgumentName<First> extends infer Name extends string ? string extends Name ? unknown
+  : Arguments extends readonly [infer First extends AnyArgument, ...infer Rest extends readonly AnyArgument[]]
+    ? ArgumentName<First> extends infer Name extends string ? string extends Name ? unknown
       : [Name] extends [never] ? UniqueArguments<Rest, Seen>
       : [Name] extends [Seen] ? DuplicateArgument<Name>
       : UniqueArguments<Rest, Seen | Name>
@@ -579,23 +559,21 @@ type UniqueArguments<
 type CheckedTrailingPositionals<
   Arguments extends readonly AnyArgument[],
   HasFollowingPositional extends boolean = false,
-> = Arguments extends readonly [
-  ...infer Rest extends readonly AnyArgument[],
-  infer Last extends AnyArgument,
-]
+> = Arguments extends readonly [...infer Rest extends readonly AnyArgument[], infer Last extends AnyArgument]
   ? [HasFollowingPositional, Last] extends [true, TrailingPositional]
     ? CommandConfigurationError<`Trailing positional '${ArgumentName<Last>}' must be the last positional`>
-  : CheckedTrailingPositionals<Rest, [Last] extends [ArgumentType<string, unknown, unknown, 'positional'>] ? true : HasFollowingPositional>
+  : CheckedTrailingPositionals<
+    Rest,
+    [Last] extends [ArgumentType<string, unknown, unknown, 'positional'>] ? true : HasFollowingPositional
+  >
   : unknown;
 
 type UniqueSubcommands<
   Subcommands extends readonly AnyCommand[],
   Seen extends string = never,
 > = number extends Subcommands['length'] ? unknown
-  : Subcommands extends readonly [
-    infer First extends AnyCommand,
-    ...infer Rest extends readonly AnyCommand[],
-  ] ? CommandName<First> extends infer Name extends string ? string extends Name ? unknown
+  : Subcommands extends readonly [infer First extends AnyCommand, ...infer Rest extends readonly AnyCommand[]]
+    ? CommandName<First> extends infer Name extends string ? string extends Name ? unknown
       : [Name] extends [Seen] ? DuplicateSubcommand<Name>
       : UniqueSubcommands<Rest, Seen | Name>
     : unknown
@@ -605,41 +583,28 @@ type CommandConfigurationError<Message extends string> = {
   readonly __typeclap_error__: Message;
 };
 
-type DuplicateString<
-  Values extends readonly string[],
-  Seen extends string = never,
-> = number extends Values['length'] ? never
-  : Values extends readonly [
-    infer First extends string,
-    ...infer Rest extends readonly string[],
-  ] ? string extends First ? never
+type DuplicateString<Values extends readonly string[], Seen extends string = never> = number extends Values['length'] ? never
+  : Values extends readonly [infer First extends string, ...infer Rest extends readonly string[]] ? string extends First ? never
     : First extends Seen ? First
     : DuplicateString<Rest, Seen | First>
   : never;
 
-type CheckedUniqueStrings<
-  Values extends readonly string[],
-  Context extends string,
-> = DuplicateString<Values> extends infer Duplicate extends string ? [Duplicate] extends [never] ? unknown
+type CheckedUniqueStrings<Values extends readonly string[], Context extends string> = DuplicateString<Values> extends
+  infer Duplicate extends string ? [Duplicate] extends [never] ? unknown
   : CommandConfigurationError<`${Context} contains duplicate '${Duplicate}'`>
   : unknown;
 
-type CheckedGroup<
-  Group extends CommandGroupOptions,
-> =
+type CheckedGroup<Group extends CommandGroupOptions> =
   & (Exclude<keyof Group, keyof CommandGroupOptions> extends never ? unknown
     : CommandConfigurationError<`Argument group '${Group['name']}' contains unsupported fields`>)
   & CheckedUniqueStrings<Group['members'], `Argument group '${Group['name']}'`>
-  & ('requires' extends keyof Group ? Group['requires'] extends readonly string[] ? CheckedUniqueStrings<
-        Group['requires'],
-        `Argument group '${Group['name']}' requirements`
-      >
+  & ('requires' extends keyof Group
+    ? Group['requires'] extends readonly string[]
+      ? CheckedUniqueStrings<Group['requires'], `Argument group '${Group['name']}' requirements`>
     : unknown
     : unknown)
-  & ('conflicts' extends keyof Group ? Group['conflicts'] extends readonly string[] ? CheckedUniqueStrings<
-        Group['conflicts'],
-        `Argument group '${Group['name']}' conflicts`
-      >
+  & ('conflicts' extends keyof Group
+    ? Group['conflicts'] extends readonly string[] ? CheckedUniqueStrings<Group['conflicts'], `Argument group '${Group['name']}' conflicts`>
     : unknown
     : unknown);
 
@@ -660,17 +625,18 @@ export type RequirementConditionInput = 'supplied' | 'resolved';
 
 // Contextualize each group with its documented fields while retaining literal names for requiresGroup.
 type InferredGroup<Group, Allowed> = (Group extends Allowed ? Allowed : Group) & { [Key in keyof Group]: Group[Key]; };
-type GroupSettings<Groups, Allowed> = readonly Allowed[] & { [Index in keyof Groups]: InferredGroup<Groups[Index], Allowed>; };
+type GroupSettings<Groups, Allowed> =
+  & readonly Allowed[]
+  & {
+    [Index in keyof Groups]: InferredGroup<Groups[Index], Allowed>;
+  };
 
 /** Optional values applied when starting an immutable command definition. */
 export interface CommandOptions<
   Arguments extends readonly AnyArgument[] = readonly AnyArgument[],
   Subcommands extends readonly AnyCommand[] = readonly AnyCommand[],
   SubcommandRequired extends boolean = boolean,
-  Groups extends readonly CommandGroupOptions<
-    string,
-    StringKeyOf<FieldsFromArguments<Arguments>>
-  >[] = readonly CommandGroupOptions<
+  Groups extends readonly CommandGroupOptions<string, StringKeyOf<FieldsFromArguments<Arguments>>>[] = readonly CommandGroupOptions<
     string,
     StringKeyOf<FieldsFromArguments<Arguments>>
   >[],
@@ -711,16 +677,18 @@ export interface CommandOptions<
   readonly subcommands?: Subcommands;
   /** Selects the child command when no explicit subcommand is supplied. */
   readonly defaultSubcommand?: CommandName<Subcommands[number]>;
-  /** Resolves an unrecognized command name without spawning a process; its concrete return type is included in parsed selections. */
+  /**
+   * Resolves an unrecognized command name without spawning a process; its concrete return type is included in parsed
+   * selections.
+   */
   readonly externalSubcommand?: ExternalSubcommandResolver<ExternalSubcommand>;
   /** Accepts an unambiguous prefix of a subcommand name or alias. */
   readonly inferSubcommands?: boolean;
   /** Makes the parsed subcommand field required. */
   readonly subcommandRequired?: SubcommandRequired;
   /**
-   * Rejects CLI-supplied local arguments when a subcommand is selected.
-   * Defaults to false. Globals, defaults, and environment fallbacks are exempt.
-   * Does not waive required arguments.
+   * Rejects CLI-supplied local arguments when a subcommand is selected. Defaults to false. Globals, defaults, and
+   * environment fallbacks are exempt. Does not waive required arguments.
    */
   readonly argsConflictWithSubcommands?: boolean;
   /** Allows later CLI occurrences of non-repeatable options and ordinary flags to replace earlier values. */
@@ -738,9 +706,7 @@ export interface CommandOptions<
   /** Hides this command from parent help and completion. */
   readonly hide?: boolean;
   /** Requires a target whenever its source is present. */
-  readonly requires?: readonly BinaryArgumentRelation<
-    FieldsFromArguments<Arguments>
-  >[];
+  readonly requires?: readonly BinaryArgumentRelation<FieldsFromArguments<Arguments>>[];
   /** Requires at least one member of a named group whenever its source is supplied. */
   readonly requiresGroup?: readonly (readonly [
     source: StringKeyOf<FieldsFromArguments<Arguments>>,
@@ -749,43 +715,25 @@ export interface CommandOptions<
   /** Selects the inputs checked by `requiresIf`, `requiredIfAny`, and `requiredIfAll`. */
   readonly requirementConditionInput?: RequirementConditionInput;
   /** Requires a target, optionally with a total value count, whenever its source matches an expected value. */
-  readonly requiresIf?: readonly ConditionalArgumentRelation<
-    FieldsFromArguments<Arguments>
-  >[];
+  readonly requiresIf?: readonly ConditionalArgumentRelation<FieldsFromArguments<Arguments>>[];
   /** Requires a supplied target matching the expected value whenever its source is present. */
   readonly requiresValue?: readonly RequiredValueRelation<FieldsFromArguments<Arguments>>[];
   /** Requires a target whenever any configured condition matches. */
-  readonly requiredIfAny?: readonly ConditionalSetRelation<
-    FieldsFromArguments<Arguments>
-  >[];
+  readonly requiredIfAny?: readonly ConditionalSetRelation<FieldsFromArguments<Arguments>>[];
   /** Requires a target whenever all configured conditions match. */
-  readonly requiredIfAll?: readonly ConditionalSetRelation<
-    FieldsFromArguments<Arguments>
-  >[];
+  readonly requiredIfAll?: readonly ConditionalSetRelation<FieldsFromArguments<Arguments>>[];
   /** Requires a target unless at least one alternative is present. */
-  readonly requiredUnlessPresent?: readonly RequiredUnlessRelation<
-    FieldsFromArguments<Arguments>
-  >[];
+  readonly requiredUnlessPresent?: readonly RequiredUnlessRelation<FieldsFromArguments<Arguments>>[];
   /** Requires a target unless every alternative is present. */
-  readonly requiredUnlessAll?: readonly RequiredUnlessRelation<
-    FieldsFromArguments<Arguments>
-  >[];
+  readonly requiredUnlessAll?: readonly RequiredUnlessRelation<FieldsFromArguments<Arguments>>[];
   /** Supplies a target value when a source value matches a condition. */
-  readonly defaultIf?: readonly ConditionalDefaultRelation<
-    FieldsFromArguments<Arguments>
-  >[];
+  readonly defaultIf?: readonly ConditionalDefaultRelation<FieldsFromArguments<Arguments>>[];
   /** Clears a target whenever its source is explicitly provided. */
-  readonly overrides?: readonly BinaryArgumentRelation<
-    FieldsFromArguments<Arguments>
-  >[];
+  readonly overrides?: readonly BinaryArgumentRelation<FieldsFromArguments<Arguments>>[];
   /** Makes every argument in each tuple mutually exclusive. */
-  readonly conflicts?: readonly AtLeastTwoTuple<
-    StringKeyOf<FieldsFromArguments<Arguments>>
-  >[];
+  readonly conflicts?: readonly AtLeastTwoTuple<StringKeyOf<FieldsFromArguments<Arguments>>>[];
   /** Makes each listed argument conflict with other supplied arguments declared on this command. */
-  readonly exclusive?: NonEmptyTuple<
-    StringKeyOf<FieldsFromArguments<Arguments>>
-  >;
+  readonly exclusive?: NonEmptyTuple<StringKeyOf<FieldsFromArguments<Arguments>>>;
   /** Defines named argument groups and their dependency and conflict rules. */
   readonly groups?: GroupSettings<Groups, CommandGroupOptions<string, StringKeyOf<FieldsFromArguments<Arguments>>>>;
   /** Rejects direct contradictions between presence requirements and conflicts. Defaults to false. */
@@ -832,22 +780,21 @@ export type CheckedCommandOptions<
   Arguments extends readonly AnyArgument[],
   Subcommands extends readonly AnyCommand[],
   SubcommandRequired extends boolean,
-  Groups extends readonly CommandGroupOptions<
-    string,
-    StringKeyOf<FieldsFromArguments<Arguments>>
-  >[],
+  Groups extends readonly CommandGroupOptions<string, StringKeyOf<FieldsFromArguments<Arguments>>>[],
   ExternalSubcommand extends AnyCommand = never,
   CamelCaseArgs extends boolean = false,
 > =
   & CommandOptions<Arguments, Subcommands, SubcommandRequired, Groups, ExternalSubcommand, CamelCaseArgs>
   & (SubcommandRequired extends true ? number extends Subcommands['length'] ? unknown
-    : [SubcommandNames<SubcommandsFromTuple<Subcommands>, ExternalSubcommand>] extends [never] ? CommandConfigurationError<
-        'A command with subcommandRequired enabled must define at least one subcommand'
-      >
+    : [SubcommandNames<SubcommandsFromTuple<Subcommands>, ExternalSubcommand>] extends [never]
+      ? CommandConfigurationError<'A command with subcommandRequired enabled must define at least one subcommand'>
     : unknown
     : unknown)
   & PropertyError<'args', UniqueArguments<Arguments>>
-  & PropertyError<'args', Extract<Arguments[number], TrailingPositional> extends never ? unknown : CheckedTrailingPositionals<Arguments>>
+  & PropertyError<
+    'args',
+    Extract<Arguments[number], TrailingPositional> extends never ? unknown : CheckedTrailingPositionals<Arguments>
+  >
   & PropertyError<'subcommands', UniqueSubcommands<Subcommands>>
   & PropertyError<'groups', CheckedGroups<Groups>>;
 
@@ -876,7 +823,10 @@ export interface RunParsedOptions extends ConsoleOptions {
 /** Options for parsing argv and handling the result in one call. */
 export interface RunOptions extends RunParsedOptions, ParseOptions {
   /** Show corrections, ask on a terminal, or return a zero-based choice from a callback. */
-  readonly repair?: 'suggest' | 'interactive' | ((choices: readonly CommandRepair[]) => number | undefined | Promise<number | undefined>);
+  readonly repair?:
+    | 'suggest'
+    | 'interactive'
+    | ((choices: readonly CommandRepair[]) => number | undefined | Promise<number | undefined>);
   /** Arguments to parse. Defaults to `Bun.argv.slice(2)`. */
   readonly argv?: readonly string[];
   /** Controls ANSI styling and the automatic color-flag value. */

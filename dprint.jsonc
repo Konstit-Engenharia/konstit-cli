@@ -19,20 +19,39 @@
     "importDeclaration.sortTypeOnlyImports": "last",
     "module.sortExportDeclarations": "caseInsensitive",
     "module.sortImportDeclarations": "caseInsensitive",
+    "module.typeImports": "separate",
+    "module.importGroups": [
+      {
+        "match": "builtin"
+      },
+      {
+        "match": "type"
+      },
+      {
+        "match": "external"
+      },
+      {
+        "match": [
+          "parent",
+          "sibling",
+          "index"
+        ]
+      }
+    ],
     "objectExpression.trailingCommas": "onlyMultiLine",
     "quoteProps": "consistent",
     "quoteStyle": "alwaysSingle",
     "semicolons": "always",
     "singleBodyPosition": "nextLine",
     "typeLiteral.trailingCommas": "always",
-    "useBraces": "always"
+    "useBraces": "always",
   },
   "json": {
-    "lineWidth": 80
+    "lineWidth": 80,
   },
   "markdown": {
     "lineWidth": 100,
-    "textWrap": "always"
+    "textWrap": "always",
   },
   "toml": {},
   "excludes": [
@@ -44,12 +63,13 @@
     "**/dist",
     "**/node_modules",
     "**/prebuilds",
-    "**/corpus"
+    "**/corpus",
+    "**/reports"
   ],
   "shebangs": {
     "#!/bin/sh": "sh",
     "#!/usr/bin/env bash": "sh",
-    "#!/usr/bin/env bun": "ts"
+    "#!/usr/bin/env bun": "ts",
   },
   "plugins": [
     "npm:@dprint/typescript@0.104.2",
@@ -59,6 +79,6 @@
     "npm:@dprint/dockerfile@0.11.0",
     "https://plugins.dprint.dev/cmakefmt/cmakefmt-v2.4.0.wasm",
     "npm:@dprint/shfmt@0.4.0",
-    "npm:dprint-plugin-yaml@0.6.0"
-  ]
+    "npm:dprint-plugin-yaml@0.6.0",
+  ],
 }

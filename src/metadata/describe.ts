@@ -1,15 +1,7 @@
 import type { ArgumentDefinition } from '../argument/index.js';
 import type { CommandDefinition } from '../command/schema.js';
-import { getCommandDefinition } from '../command/store.js';
 import type { CommandType } from '../command/types.js';
-import { resolveExampleCommand } from '../help/usage.js';
-import {
-  compoundOf,
-  type CompoundParser,
-  type ValueParser,
-} from '../parser/core.js';
 import type { ObjectSchema } from '../parser/object.js';
-import { describeRelations } from './describe-relations.js';
 import type {
   ArgumentMetadata,
   CommandMetadata,
@@ -18,26 +10,30 @@ import type {
   ObjectFieldMetadata,
   ParserMetadata,
 } from './types.js';
+
+import { getCommandDefinition } from '../command/store.js';
+import { resolveExampleCommand } from '../help/usage.js';
+import {
+  compoundOf,
+  type CompoundParser,
+  type ValueParser,
+} from '../parser/core.js';
+import { describeRelations } from './describe-relations.js';
 import { toMetadataValue } from './value.js';
 
 /**
  * Exports a command's public schema as immutable data.
  *
- * The returned object deliberately omits handlers, parsers' `parse` methods,
- * and dynamic completion callbacks. Defaults are copied only when they can be
- * represented by {@link MetadataValue}. Composite defaults are copied
- * all-or-nothing: an unsupported property, array element, sparse array slot,
- * or cycle omits the complete default instead of shifting or partially
- * rewriting its value.
+ * The returned object deliberately omits handlers, parsers' `parse` methods, and dynamic completion callbacks. Defaults
+ * are copied only when they can be represented by {@link MetadataValue}. Composite defaults are copied all-or-nothing:
+ * an unsupported property, array element, sparse array slot, or cycle omits the complete default instead of shifting or
+ * partially rewriting its value.
  *
  * @param {CommandType} command - Command to inspect.
  * @param {CommandMetadataOptions} [options] - Metadata selection settings.
  * @returns {CommandMetadata} Metadata snapshot of the command tree.
  */
-export function describeCommand(
-  command: CommandType,
-  options: CommandMetadataOptions = {},
-): CommandMetadata {
+export function describeCommand(command: CommandType, options: CommandMetadataOptions = {}): CommandMetadata {
   const definition = getCommandDefinition(command);
   return describeDefinition(definition, [definition.name], options.includeHidden === true, []);
 }
@@ -48,20 +44,13 @@ function describeDefinition(
   includeHidden: boolean,
   inheritedGlobals: readonly ArgumentDefinition[],
 ): CommandMetadata {
-  const argumentsToDescribe = definition.arguments.filter(
-    ({ hidden }) => includeHidden || !hidden,
-  );
+  const argumentsToDescribe = definition.arguments.filter(({ hidden }) => includeHidden || !hidden);
   const visibleArgumentNames = new Set(argumentsToDescribe.map(({ name }) => name));
   const relations = describeRelations(definition, visibleArgumentNames, includeHidden);
   const parserDefinitions = argumentsToDescribe.map((argument) => describeArgument(argument, includeHidden));
-  const inheritedDefinitions = inheritedGlobals.filter(
-    ({ hidden }) => includeHidden || !hidden,
-  );
+  const inheritedDefinitions = inheritedGlobals.filter(({ hidden }) => includeHidden || !hidden);
   const inheritedParserDefinitions = inheritedDefinitions.map((argument) => describeArgument(argument, includeHidden));
-  const childGlobals = uniqueArguments([
-    ...inheritedGlobals,
-    ...definition.arguments.filter(({ global }) => global),
-  ]);
+  const childGlobals = uniqueArguments([...inheritedGlobals, ...definition.arguments.filter(({ global }) => global)]);
   const subcommands = definition.subcommands
     .filter(({ hidden }) => includeHidden || !hidden)
     .map((subcommand) => describeDefinition(subcommand, [...path, subcommand.name], includeHidden, childGlobals));
@@ -80,11 +69,7 @@ function describeDefinition(
       : {
         deprecatedAliases: copyStringMap(
           definition.deprecatedAliases,
-          new Set(
-            definition.aliases
-              .filter(({ visible }) => includeHidden || visible)
-              .map(({ name }) => name),
-          ),
+          new Set(definition.aliases.filter(({ visible }) => includeHidden || visible).map(({ name }) => name)),
         ),
       }),
     aliases: Object.freeze(
@@ -120,12 +105,10 @@ function describeDefinition(
 
 function describeArgument(argument: ArgumentDefinition, includeHidden: boolean): ArgumentMetadata {
   const hasDefaultValue = argument.presence === 'default';
-  const defaultValue = hasDefaultValue && !argument.sensitive
-    ? toMetadataValue(argument.defaultValue)
-    : undefined;
+  const defaultValue = hasDefaultValue && !argument.sensitive ? toMetadataValue(argument.defaultValue) : undefined;
   const defaultValues = argument.sensitive || argument.defaultValues === undefined
     ? undefined
-    : toMetadataValue(argument.defaultValues) as readonly MetadataValue[] | undefined;
+    : (toMetadataValue(argument.defaultValues) as readonly MetadataValue[] | undefined);
   const defaultMissingValue = argument.hasDefaultMissingValue && !argument.sensitive
     ? toMetadataValue(argument.defaultMissingValue)
     : undefined;
@@ -243,24 +226,24 @@ function describeParser(parser: ValueParser<unknown>, includeHidden: boolean): P
   return Object.freeze({
     label: parser.label,
     ...(compound === undefined ? {} : describeCompound(compound, includeHidden)),
-    ...(parser.completions === undefined
-      ? {}
-      : { completions: Object.freeze([...parser.completions]) }),
+    ...(parser.completions === undefined ? {} : { completions: Object.freeze([...parser.completions]) }),
     ...(parser.completionHint === undefined ? {} : { completionHint: parser.completionHint }),
-    ...(parser.choices === undefined ? {} : {
-      choices: Object.freeze(
-        parser.choices
-          .filter(({ hide }) => includeHidden || hide !== true)
-          .map(({ value, aliases, describe, hide }) =>
-            Object.freeze({
-              value,
-              ...(aliases === undefined ? {} : { aliases: Object.freeze([...aliases]) }),
-              ...(describe === undefined ? {} : { describe }),
-              ...(hide === undefined ? {} : { hide }),
-            })
-          ),
-      ),
-    }),
+    ...(parser.choices === undefined
+      ? {}
+      : {
+        choices: Object.freeze(
+          parser.choices
+            .filter(({ hide }) => includeHidden || hide !== true)
+            .map(({ value, aliases, describe, hide }) =>
+              Object.freeze({
+                value,
+                ...(aliases === undefined ? {} : { aliases: Object.freeze([...aliases]) }),
+                ...(describe === undefined ? {} : { describe }),
+                ...(hide === undefined ? {} : { hide }),
+              })
+            ),
+        ),
+      }),
     ...(parser.ignoreCase === undefined ? {} : { ignoreCase: parser.ignoreCase }),
   });
 }

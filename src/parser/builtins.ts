@@ -1,4 +1,5 @@
 import { statSync } from 'node:fs';
+
 import {
   listParser,
   pairParser,
@@ -134,7 +135,11 @@ interface BuiltinParsers {
    * @param {ValueParserOptions} [options] - Parser display and completion settings.
    * @returns {ValueParser<Value>} Parser backed by the conversion callback.
    */
-  readonly custom: <Value>(label: string, parse: (input: string) => Value, options?: ValueParserOptions) => ValueParser<Value>;
+  readonly custom: <Value>(
+    label: string,
+    parse: (input: string) => Value,
+    options?: ValueParserOptions,
+  ) => ValueParser<Value>;
   /**
    * Creates a number parser limited to the inclusive range, optionally restricted to safe integers.
    *
@@ -204,20 +209,24 @@ export const parsers: BuiltinParsers = Object.freeze({
     if (typeof mustExist !== 'boolean') {
       throw new TypeError('Path parser option \'mustExist\' must be a boolean');
     }
-    return createValueParser(kind, (input) => {
-      if (input === '' || input.includes('\0')) {
-        throw new Error('expected a non-empty path without null bytes');
-      }
-      const stats = statSync(input, { throwIfNoEntry: false });
-      if (stats === undefined) {
-        if (mustExist) {
-          throw new Error(`expected an existing ${kind}`);
+    return createValueParser(
+      kind,
+      (input) => {
+        if (input === '' || input.includes('\0')) {
+          throw new Error('expected a non-empty path without null bytes');
         }
-      } else if (!(kind === 'file' ? stats.isFile() : stats.isDirectory())) {
-        throw new Error(`expected a ${kind}`);
-      }
-      return input;
-    }, { completionHint: kind });
+        const stats = statSync(input, { throwIfNoEntry: false });
+        if (stats === undefined) {
+          if (mustExist) {
+            throw new Error(`expected an existing ${kind}`);
+          }
+        } else if (!(kind === 'file' ? stats.isFile() : stats.isDirectory())) {
+          throw new Error(`expected a ${kind}`);
+        }
+        return input;
+      },
+      { completionHint: kind },
+    );
   },
   date: createValueParser('date', (input) => {
     const value = new Date(input);
@@ -226,18 +235,14 @@ export const parsers: BuiltinParsers = Object.freeze({
     }
     return value;
   }),
-  duration: createValueParser('duration', (input) =>
-    scaledInteger(
-      input,
-      durationUnits,
-      'expected a duration such as 500, 500ms, 30s, 5m, 2h, or 1d',
-    )),
-  byteSize: createValueParser('bytes', (input) =>
-    scaledInteger(
-      input,
-      byteSizeUnits,
-      'expected a byte size such as 512, 512B, 10KB, or 4MiB',
-    )),
+  duration: createValueParser(
+    'duration',
+    (input) => scaledInteger(input, durationUnits, 'expected a duration such as 500, 500ms, 30s, 5m, 2h, or 1d'),
+  ),
+  byteSize: createValueParser(
+    'bytes',
+    (input) => scaledInteger(input, byteSizeUnits, 'expected a byte size such as 512, 512B, 10KB, or 4MiB'),
+  ),
   list: listParser,
   pair: pairParser,
   record: recordParser,
@@ -296,18 +301,10 @@ export const parsers: BuiltinParsers = Object.freeze({
   json: jsonParser,
   map: mapParser,
   refine: refineParser,
-  custom<Value>(
-    label: string,
-    parse: (input: string) => Value,
-    options: ValueParserOptions = {},
-  ): ValueParser<Value> {
+  custom<Value>(label: string, parse: (input: string) => Value, options: ValueParserOptions = {}): ValueParser<Value> {
     return createValueParser(label, parse, options);
   },
-  range(
-    minimum: number,
-    maximum: number,
-    options: RangeParserOptions = {},
-  ): ValueParser<number> {
+  range(minimum: number, maximum: number, options: RangeParserOptions = {}): ValueParser<number> {
     if (options === null || typeof options !== 'object' || Array.isArray(options)) {
       throw new TypeError('Range parser options must be an object');
     }

@@ -1,9 +1,10 @@
+import type { CommandDefinition } from '../schema.js';
+import type { RequiresIfValueCount } from '../types.js';
+
 import {
   collectsArgumentValues,
   type ArgumentDefinition,
 } from '../../argument/index.js';
-import type { CommandDefinition } from '../schema.js';
-import type { RequiresIfValueCount } from '../types.js';
 import {
   validateArray,
   validateClosedObject,
@@ -46,11 +47,7 @@ interface RuntimeCommandRelations {
 
 const conditionalDefaultKeys = new Set(['source', 'equals', 'target', 'value']);
 
-function validateDefaultValueCount(
-  argument: ArgumentDefinition,
-  count: number,
-  context: string,
-): void {
+function validateDefaultValueCount(argument: ArgumentDefinition, count: number, context: string): void {
   if (argument.repeatable) {
     if (count === 0) {
       return;
@@ -61,18 +58,12 @@ function validateDefaultValueCount(
       }
       return;
     }
-    if (
-      argument.minValues > 0
-      && Math.ceil(count / argument.maxValues) > Math.floor(count / argument.minValues)
-    ) {
+    if (argument.minValues > 0 && Math.ceil(count / argument.maxValues) > Math.floor(count / argument.minValues)) {
       throw new TypeError(`${context} does not contain complete occurrences`);
     }
     return;
   }
-  if (
-    count < argument.minValues
-    || (argument.maxValues !== null && count > argument.maxValues)
-  ) {
+  if (count < argument.minValues || (argument.maxValues !== null && count > argument.maxValues)) {
     throw new TypeError(`${context} does not satisfy its value count`);
   }
 }
@@ -87,30 +78,16 @@ function validateDenseArray(value: unknown, context: string): readonly unknown[]
   return values;
 }
 
-function validateConditionalTargetValue(
-  argument: ArgumentDefinition,
-  value: unknown,
-  context: string,
-): void {
+function validateConditionalTargetValue(argument: ArgumentDefinition, value: unknown, context: string): void {
   if (argument.kind === 'flag' && typeof value !== 'boolean') {
     throw new TypeError(`${context} flag value must be a boolean`);
   }
-  if (
-    argument.kind === 'count'
-    && (
-      typeof value !== 'number'
-      || !Number.isSafeInteger(value)
-      || value < 0
-    )
-  ) {
+  if (argument.kind === 'count' && (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)) {
     throw new TypeError(`${context} count value must be a non-negative safe integer`);
   }
 }
 
-function validateConditionalDefaults(
-  value: unknown,
-  definition: CommandDefinition,
-): void {
+function validateConditionalDefaults(value: unknown, definition: CommandDefinition): void {
   const context = 'Command option \'defaultIf\'';
   const rules = validateArray(value, context) as readonly RuntimeConditionalDefault[];
   const names = new Set(definition.arguments.map(({ name }) => name));
@@ -160,22 +137,13 @@ function validateConditionalDefaults(
   }
 }
 
-function validateArgumentReference(
-  names: ReadonlySet<string>,
-  name: string,
-  context: string,
-): void {
+function validateArgumentReference(names: ReadonlySet<string>, name: string, context: string): void {
   if (!names.has(name)) {
     throw new TypeError(`${context} references unknown argument '${name}'`);
   }
 }
 
-function validateDistinctRelation(
-  names: ReadonlySet<string>,
-  source: string,
-  target: string,
-  context: string,
-): void {
+function validateDistinctRelation(names: ReadonlySet<string>, source: string, target: string, context: string): void {
   validateArgumentReference(names, source, context);
   validateArgumentReference(names, target, context);
   if (source === target) {
@@ -194,10 +162,7 @@ interface RuntimeConditionalSetRelation {
   readonly target: string;
 }
 
-export function validateCommandRelations(
-  options: RuntimeCommandRelations,
-  definition: CommandDefinition,
-): void {
+export function validateCommandRelations(options: RuntimeCommandRelations, definition: CommandDefinition): void {
   const names = new Set(definition.arguments.map(({ name }) => name));
   if (options.defaultIf !== undefined) {
     validateConditionalDefaults(options.defaultIf, definition);
@@ -210,7 +175,9 @@ export function validateCommandRelations(
     validateDistinctRelation(names, source, target, context);
     if (
       valueCount !== undefined
-      && !definition.arguments.some((argument) => argument.name === target && argument.kind === 'option' && argument.repeatable)
+      && !definition.arguments.some(
+        (argument) => argument.name === target && argument.kind === 'option' && argument.repeatable,
+      )
     ) {
       throw new TypeError(`${context} value count target '${target}' must be a repeatable option`);
     }
@@ -218,18 +185,14 @@ export function validateCommandRelations(
   for (const [source, target,] of options.requiresValue ?? []) {
     validateDistinctRelation(names, source, target, 'Command option \'requiresValue\'');
   }
-  for (
-    const { conditions, target } of (options.requiredIfAny ?? []) as readonly RuntimeConditionalSetRelation[]
-  ) {
+  for (const { conditions, target } of (options.requiredIfAny ?? []) as readonly RuntimeConditionalSetRelation[]) {
     const context = 'Command option \'requiredIfAny\'';
     validateArgumentReference(names, target, context);
     for (const [source,] of conditions) {
       validateDistinctRelation(names, source, target, context);
     }
   }
-  for (
-    const { conditions, target } of (options.requiredIfAll ?? []) as readonly RuntimeConditionalSetRelation[]
-  ) {
+  for (const { conditions, target } of (options.requiredIfAll ?? []) as readonly RuntimeConditionalSetRelation[]) {
     const context = 'Command option \'requiredIfAll\'';
     validateArgumentReference(names, target, context);
     for (const [source,] of conditions) {
@@ -271,18 +234,10 @@ export function validateCommandRelations(
       validateArgumentReference(names, member, `Argument group '${group.name}'`);
     }
     for (const target of group.requires ?? []) {
-      validateArgumentReference(
-        names,
-        target,
-        `Argument group '${group.name}' requirements`,
-      );
+      validateArgumentReference(names, target, `Argument group '${group.name}' requirements`);
     }
     for (const target of group.conflicts ?? []) {
-      validateArgumentReference(
-        names,
-        target,
-        `Argument group '${group.name}' conflicts`,
-      );
+      validateArgumentReference(names, target, `Argument group '${group.name}' conflicts`);
     }
   }
   for (const [source, group,] of options.requiresGroup ?? []) {

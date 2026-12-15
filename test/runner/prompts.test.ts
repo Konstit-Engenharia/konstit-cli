@@ -9,6 +9,7 @@ import {
   PassThrough,
   Writable,
 } from 'node:stream';
+
 import {
   CliError,
   command,
@@ -43,12 +44,14 @@ describe('interactive prompts', () => {
         },
       }),
     ).toBe(0);
-    expect(requests).toEqual([{
-      argumentName: 'name',
-      commandPath: ['tool'],
-      message: 'Name',
-      sensitive: false,
-    }]);
+    expect(requests).toEqual([
+      {
+        argumentName: 'name',
+        commandPath: ['tool'],
+        message: 'Name',
+        sensitive: false,
+      },
+    ]);
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
@@ -121,15 +124,17 @@ describe('interactive prompts', () => {
   test('prompts every missing scalar option in a nested command scope', async () => {
     const requests: string[] = [];
     const cli = command('tool', {
-      subcommands: [command('deploy', {
-        args: [
-          option('region', parsers.string, { required: true, prompt: true }),
-          option('account', parsers.string, { required: true, prompt: 'Account' }),
-        ],
-        handler: (args) => {
-          expect(args).toEqual({ region: 'eu', account: 'ops' });
-        },
-      })],
+      subcommands: [
+        command('deploy', {
+          args: [
+            option('region', parsers.string, { required: true, prompt: true }),
+            option('account', parsers.string, { required: true, prompt: 'Account' }),
+          ],
+          handler: (args) => {
+            expect(args).toEqual({ region: 'eu', account: 'ops' });
+          },
+        }),
+      ],
     });
     expect(
       await cli.run({
@@ -174,12 +179,14 @@ describe('interactive prompts', () => {
   test('prompts an optional value in a selected child command', async () => {
     let received: string | undefined;
     const cli = command('tool', {
-      subcommands: [command('deploy', {
-        args: [option('region', parsers.string, { prompt: true })],
-        handler: ({ region }) => {
-          received = region;
-        },
-      })],
+      subcommands: [
+        command('deploy', {
+          args: [option('region', parsers.string, { prompt: true })],
+          handler: ({ region }) => {
+            received = region;
+          },
+        }),
+      ],
     });
     expect(await cli.run({ argv: ['deploy'], prompt: () => 'eu' })).toBe(0);
     expect(received).toBe('eu');
@@ -188,12 +195,14 @@ describe('interactive prompts', () => {
   test('prompts a child option while carrying inherited globals', async () => {
     const cli = command('tool', {
       args: [option('profile', parsers.string, { global: true })],
-      subcommands: [command('deploy', {
-        args: [option('region', parsers.string, { prompt: true })],
-        handler: ({ region }) => {
-          expect(region).toBe('eu');
-        },
-      })],
+      subcommands: [
+        command('deploy', {
+          args: [option('region', parsers.string, { prompt: true })],
+          handler: ({ region }) => {
+            expect(region).toBe('eu');
+          },
+        }),
+      ],
     });
     expect(
       await cli.run({
@@ -258,7 +267,10 @@ describe('interactive prompts', () => {
         expect(profile).toBeUndefined();
       },
     });
-    for (const argv of [['--reset', '--profile'], ['--profile', '--reset']]) {
+    for (const argv of [
+      ['--reset', '--profile'],
+      ['--profile', '--reset'],
+    ]) {
       expect(await cli.run({ argv, prompt })).toBe(0);
     }
     expect(prompt).toHaveBeenCalledTimes(2);
@@ -272,7 +284,10 @@ describe('interactive prompts', () => {
         option('profile', parsers.string, { prompt: true }),
         option('token', parsers.string, { prompt: true }),
       ],
-      overrides: [['reset', 'profile'], ['profile', 'token']],
+      overrides: [
+        ['reset', 'profile'],
+        ['profile', 'token'],
+      ],
       handler: (args) => {
         expect(args).toEqual({ reset: true, profile: undefined, token: undefined });
       },
@@ -322,10 +337,7 @@ describe('interactive prompts', () => {
     const responses = ['Ada', undefined];
     let received: unknown;
     const cli = command('tool', {
-      args: [
-        option('name', parsers.string, { prompt: true }),
-        option('city', parsers.string, { prompt: true }),
-      ],
+      args: [option('name', parsers.string, { prompt: true }), option('city', parsers.string, { prompt: true })],
       handler: (args) => {
         received = args;
       },
@@ -515,34 +527,25 @@ describe('interactive prompts', () => {
       args: [option('name', parsers.string, { prompt: true })],
     });
     const internal = getCommandDefinition(definition);
-    const error = new CliError(
-      ErrorKind.MissingRequiredArgument,
-      'missing',
-      'missing\n',
-      2,
-      { commandPath: ['tool', 'unknown'], argumentName: 'name' },
-    );
-    const failed = await promptConfiguredResult(
-      internal,
-      [],
-      { ok: false, type: 'error', error },
-      true,
-      { prompt: () => 'Ada' },
-    );
+    const error = new CliError(ErrorKind.MissingRequiredArgument, 'missing', 'missing\n', 2, {
+      commandPath: ['tool', 'unknown'],
+      argumentName: 'name',
+    });
+    const failed = await promptConfiguredResult(internal, [], { ok: false, type: 'error', error }, true, {
+      prompt: () => 'Ada',
+    });
     expect(failed).toMatchObject({ type: 'error', error });
-    const noArgument = new CliError(
-      ErrorKind.NoEquals,
-      'missing equals',
-      'missing equals\n',
-      2,
-      { commandPath: ['tool'] },
-    );
+    const noArgument = new CliError(ErrorKind.NoEquals, 'missing equals', 'missing equals\n', 2, {
+      commandPath: ['tool'],
+    });
     const unchanged = await promptConfiguredResult(
       internal,
       [],
       { ok: false, type: 'error', error: noArgument },
       true,
-      { prompt: () => 'Ada' },
+      {
+        prompt: () => 'Ada',
+      },
     );
     expect(unchanged).toMatchObject({ type: 'error', error: noArgument });
     const malformedValue = await promptConfiguredResult(

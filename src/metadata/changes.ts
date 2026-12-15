@@ -97,7 +97,9 @@ export function defaultsChanged(
   previous: Pick<ArgumentMetadata, 'hasDefaultValue' | 'defaultValue' | 'defaultValues'>,
   current: typeof previous,
 ): boolean {
-  return previous.hasDefaultValue !== current.hasDefaultValue
+  return (
+    previous.hasDefaultValue !== current.hasDefaultValue
     || !Bun.deepEquals(previous.defaultValue, current.defaultValue)
-    || !Bun.deepEquals(previous.defaultValues, current.defaultValues);
+    || !Bun.deepEquals(previous.defaultValues, current.defaultValues)
+  );
 }

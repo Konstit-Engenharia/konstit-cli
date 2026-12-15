@@ -1,8 +1,9 @@
 import type { ArgumentDefinition } from '../argument/index.js';
-import { uniquenessIssue } from '../argument/uniqueness.js';
 import type { CommandDefinition } from '../command/schema.js';
-import { getCommandDefinition } from '../command/store.js';
 import type { CommandType } from '../command/types.js';
+
+import { uniquenessIssue } from '../argument/uniqueness.js';
+import { getCommandDefinition } from '../command/store.js';
 import {
   validateConfigShape,
   type CommandConfig,
@@ -10,12 +11,7 @@ import {
 import { prepareConfigValue } from './value.js';
 
 /** The category of one issue found while validating a command configuration. */
-export type ConfigValidationIssueKind =
-  | 'unknown-argument'
-  | 'unknown-subcommand'
-  | 'invalid-value'
-  | 'too-few-values'
-  | 'too-many-values';
+export type ConfigValidationIssueKind = 'unknown-argument' | 'unknown-subcommand' | 'invalid-value' | 'too-few-values' | 'too-many-values';
 
 /** A machine-readable issue associated with one config path. */
 export interface ConfigValidationIssue {
@@ -151,23 +147,22 @@ function validateArgumentValue(
   return undefined;
 }
 
-function validateConfigNode(
-  context: ConfigValidationContext,
-  issues: ConfigValidationIssue[],
-): void {
+function validateConfigNode(context: ConfigValidationContext, issues: ConfigValidationIssue[]): void {
   const values = context.config?.values;
   if (values !== undefined) {
     for (const [name, value,] of Object.entries(values)) {
       const argument = argumentFor(context.definition, context.inheritedArguments, name);
       const path = [...context.path, 'values', name];
       if (argument === undefined) {
-        issues.push(createIssue(
-          'unknown-argument',
-          path,
-          context.commandPath,
-          `Unknown config argument '${name}' for command '${context.commandPath.join(' ')}'`,
-          name,
-        ));
+        issues.push(
+          createIssue(
+            'unknown-argument',
+            path,
+            context.commandPath,
+            `Unknown config argument '${name}' for command '${context.commandPath.join(' ')}'`,
+            name,
+          ),
+        );
         continue;
       }
       const validationIssue = validateArgumentValue(argument, value, path, context.commandPath);
@@ -181,21 +176,20 @@ function validateConfigNode(
   if (subcommands === undefined) {
     return;
   }
-  const childGlobals = [
-    ...context.inheritedArguments,
-    ...context.definition.arguments,
-  ].filter(({ global }) => global);
+  const childGlobals = [...context.inheritedArguments, ...context.definition.arguments].filter(({ global }) => global);
   for (const [name, childConfig,] of Object.entries(subcommands)) {
     const child = context.definition.subcommands.find((candidate) => candidate.name === name);
     const childPath = [...context.path, 'subcommands', name];
     const childCommandPath = [...context.commandPath, name];
     if (child === undefined) {
-      issues.push(createIssue(
-        'unknown-subcommand',
-        childPath,
-        context.commandPath,
-        `Unknown config subcommand '${name}' for command '${context.commandPath.join(' ')}'`,
-      ));
+      issues.push(
+        createIssue(
+          'unknown-subcommand',
+          childPath,
+          context.commandPath,
+          `Unknown config subcommand '${name}' for command '${context.commandPath.join(' ')}'`,
+        ),
+      );
       continue;
     }
     validateConfigNode(
@@ -218,10 +212,7 @@ function validateConfigNode(
  * @param {CommandConfig | undefined} config - Configuration to check.
  * @returns {ConfigValidationResult} Validation outcome for the command tree.
  */
-export function validateConfig(
-  cli: CommandType,
-  config: CommandConfig | undefined,
-): ConfigValidationResult {
+export function validateConfig(cli: CommandType, config: CommandConfig | undefined): ConfigValidationResult {
   validateConfigShape(config);
   const definition = getCommandDefinition(cli);
   const issues: ConfigValidationIssue[] = [];

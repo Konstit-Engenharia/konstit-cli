@@ -128,8 +128,10 @@ export interface FlagOptions extends NamedArgumentOptions {
 /** Settings accepted by count(). */
 export type CountOptions = NamedArgumentOptions;
 
-export type CheckedShort<Options extends NamedArgumentOptions> = Options extends { readonly short: infer Short extends string; }
-  ? [Short] extends [OneCharacter<Short>] ? unknown : { readonly short: OneCharacter<Short>; }
+export type CheckedShort<Options extends NamedArgumentOptions> = Options extends {
+  readonly short: infer Short extends string;
+} ? [Short] extends [OneCharacter<Short>] ? unknown
+  : { readonly short: OneCharacter<Short>; }
   : unknown;
 
 export type ConfiguredGlobal<Options> = Options extends { readonly global: infer Global extends boolean; } ? Global
@@ -138,10 +140,7 @@ export type ConfiguredGlobal<Options> = Options extends { readonly global: infer
 
 type Field<Options, Key extends PropertyKey> = Key extends keyof Options ? Options[Key] : never;
 
-type ConfiguredField<
-  Options,
-  Key extends PropertyKey,
-> = Options extends { readonly [Property in Key]: infer Value; } ? Value
+type ConfiguredField<Options, Key extends PropertyKey> = Options extends { readonly [Property in Key]: infer Value; } ? Value
   : Key extends keyof Options ? Field<Options, Key>
   : undefined;
 
@@ -153,7 +152,8 @@ export type CheckedOptionKeys<Options, Allowed, Kind extends ArgumentKind> = Exc
   : ConfigurationError<`${Kind} configuration contains unsupported fields`>;
 
 type NumArgsAllowsScalarDefault<Options> = 'numArgs' extends keyof Options
-  ? Options extends { readonly numArgs: infer NumArgs; } ? NumArgs extends 1 | { readonly max: 1; } ? true : false
+  ? Options extends { readonly numArgs: infer NumArgs; } ? NumArgs extends 1 | { readonly max: 1; } ? true
+    : false
   : false
   : true;
 
@@ -175,8 +175,10 @@ type CheckedDefaultOptions<Value, Options> = Options extends { readonly default:
   : { readonly default: NoInfer<Value>; }
   : unknown;
 
-type CollectionNumArgs<NumArgs> = NumArgs extends number ? NumArgs extends 1 ? false : true
-  : NumArgs extends { readonly max?: infer Maximum extends number | undefined; } ? Maximum extends 1 ? false : true
+type CollectionNumArgs<NumArgs> = NumArgs extends number ? NumArgs extends 1 ? false
+  : true
+  : NumArgs extends { readonly max?: infer Maximum extends number | undefined; } ? Maximum extends 1 ? false
+    : true
   : false;
 
 type HasCollectionShape<Options> = true extends Field<Options, 'repeatable'> ? true
@@ -217,7 +219,8 @@ type CheckedDefaultMissingOptions<Value, Options> = Options extends { readonly d
 
 // Only a single concrete string can prove equality between two tuple entries.
 type StringLiteral<Item, Whole = Item> = Item extends string
-  ? [Whole] extends [Item] ? Record<never, never> extends Record<Item, never> ? never : Item
+  ? [Whole] extends [Item] ? Record<never, never> extends Record<Item, never> ? never
+    : Item
   : never
   : never;
 
@@ -268,11 +271,8 @@ type ConfiguredScalarOutput<Value, Options> = Options extends { readonly default
   : Options extends { readonly required: true; } ? Exclude<Value, undefined>
   : Value | undefined;
 
-type ExactConfiguredCountOutput<
-  Value,
-  Output,
-  Count extends number,
-> = number extends Count ? Output | PreserveUndefined<Output, readonly Value[]>
+type ExactConfiguredCountOutput<Value, Output, Count extends number> = number extends Count
+  ? Output | PreserveUndefined<Output, readonly Value[]>
   : ExactCountOutput<Value, Output, Count>;
 
 type OptionalScalarOutput<Value, Output, Options> = Options extends { readonly defaultValues: unknown; } ? Output
@@ -291,12 +291,7 @@ type ConfiguredRangeOutput<
     : Output
   : PreserveUndefined<Output, readonly Value[]>;
 
-type ConfiguredNumArgsOutput<
-  Value,
-  Output,
-  NumArgs,
-  Options,
-> = NumArgs extends number ? ExactConfiguredCountOutput<Value, Output, NumArgs>
+type ConfiguredNumArgsOutput<Value, Output, NumArgs, Options> = NumArgs extends number ? ExactConfiguredCountOutput<Value, Output, NumArgs>
   : NumArgs extends {
     readonly min: infer Minimum extends number;
     readonly max?: infer Maximum extends number | undefined;
@@ -309,12 +304,7 @@ export type ConfiguredValueOutput<Value, Options, Scalar = ConfiguredScalarOutpu
   Value,
   CollectionOutput<
     Value,
-    ConfiguredNumArgsOutput<
-      Value,
-      Scalar,
-      ConfiguredField<Options, 'numArgs'>,
-      Options
-    >,
+    ConfiguredNumArgsOutput<Value, Scalar, ConfiguredField<Options, 'numArgs'>, Options>,
     ConfiguredField<Options, 'repeatable'>
   >,
   TrailingCollectionEnabled<Options>
@@ -324,10 +314,7 @@ type ExactCountCardinality<Count extends number> = number extends Count ? 'one' 
   : Count extends 1 ? 'one'
   : 'many';
 
-type ConfiguredRangeCardinality<
-  Minimum extends number,
-  Maximum extends number | undefined,
-> = number extends Maximum ? ArgumentCardinality
+type ConfiguredRangeCardinality<Minimum extends number, Maximum extends number | undefined> = number extends Maximum ? ArgumentCardinality
   : Maximum extends 1 ? number extends Minimum ? 'optional' | 'one'
     : Minimum extends 0 ? 'optional'
     : 'one'
@@ -344,9 +331,7 @@ type CollectionCardinality<Cardinality, Enabled> = Enabled extends true ? 'many'
 
 export type ConfiguredCardinality<Options> = CollectionCardinality<
   CollectionCardinality<
-    ConfiguredNumArgsCardinality<
-      ConfiguredField<Options, 'numArgs'>
-    >,
+    ConfiguredNumArgsCardinality<ConfiguredField<Options, 'numArgs'>>,
     ConfiguredField<Options, 'repeatable'>
   >,
   TrailingCollectionEnabled<Options>
@@ -370,11 +355,7 @@ export interface RuntimeOptionOptions<Value> extends NamedArgumentOptions, Runti
 
 export type PreserveUndefined<Current, Present> = undefined extends Current ? Present | undefined : Present;
 
-export type FixedTuple<
-  Value,
-  Count extends number,
-  Values extends readonly Value[] = [],
-> = number extends Count ? readonly Value[]
+export type FixedTuple<Value, Count extends number, Values extends readonly Value[] = []> = number extends Count ? readonly Value[]
   : Values['length'] extends Count ? Readonly<Values>
   : Values['length'] extends 20 ? readonly Value[]
   : FixedTuple<Value, Count, readonly [...Values, Value]>;

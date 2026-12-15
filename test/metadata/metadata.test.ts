@@ -3,6 +3,9 @@ import {
   expect,
   test,
 } from 'bun:test';
+
+import type { CommandDefinition } from '../../src/command/schema';
+
 import {
   colorFlag,
   command,
@@ -16,8 +19,8 @@ import {
   renderMarkdown,
 } from '../../src';
 import { getCommandDefinition } from '../../src/command';
-import type { CommandDefinition } from '../../src/command/schema';
 import { setCommandDefinition } from '../../src/command/store';
+import { usageText } from '../../src/metadata/documentation';
 
 describe('command metadata', () => {
   test('exports immutable callback-free metadata and filters hidden entries', () => {
@@ -44,10 +47,7 @@ describe('command metadata', () => {
         count('verbose', { short: 'v' }),
         hidden,
       ],
-      subcommands: [
-        command('run', { about: 'Run it' }),
-        command('internal', { hide: true }),
-      ],
+      subcommands: [command('run', { about: 'Run it' }), command('internal', { hide: true })],
     });
     const metadata = describeCommand(cli);
     expect(metadata).toMatchObject({
@@ -178,28 +178,39 @@ describe('command metadata', () => {
       ],
       requires: [['source', 'target']],
       requiresIf: [['source', 'ready', 'target']],
-      requiresValue: [['source', 'target', 'enabled'], ['hidden', 'target', 'all']],
-      requiredIfAny: [{ conditions: [['source', 'yes'], ['hidden', 'yes']], target: 'target' }],
+      requiresValue: [
+        ['source', 'target', 'enabled'],
+        ['hidden', 'target', 'all'],
+      ],
+      requiredIfAny: [
+        {
+          conditions: [
+            ['source', 'yes'],
+            ['hidden', 'yes'],
+          ],
+          target: 'target',
+        },
+      ],
       requiredIfAll: [{ conditions: [['source', 'yes']], target: 'target' }],
       requiredUnlessPresent: [{ alternatives: ['source'], target: 'target' }],
       requiredUnlessAll: [{ alternatives: ['source'], target: 'target' }],
       overrides: [['source', 'target']],
       conflicts: [['source', 'target']],
       exclusive: ['source', 'target'],
-      groups: [{
-        name: 'inputs',
-        members: ['source', 'hidden'],
-        required: true,
-        multiple: true,
-        requires: ['target'],
-        conflicts: ['target'],
-      }],
+      groups: [
+        {
+          name: 'inputs',
+          members: ['source', 'hidden'],
+          required: true,
+          multiple: true,
+          requires: ['target'],
+          conflicts: ['target'],
+        },
+      ],
     });
     const metadata = describeCommand(cli);
     expect(metadata.requirements).toEqual([{ source: 'source', target: 'target' }]);
-    expect(metadata.conditionalRequirements).toEqual([
-      { source: 'source', target: 'target', expected: 'ready' },
-    ]);
+    expect(metadata.conditionalRequirements).toEqual([{ source: 'source', target: 'target', expected: 'ready' }]);
     expect(metadata.conditionalSetRequirements).toHaveLength(1);
     expect(metadata.requiresValue).toEqual([{ source: 'source', target: 'target', expected: 'enabled' }]);
     expect(Object.isFrozen(metadata.requiresValue)).toBe(true);
@@ -213,8 +224,7 @@ describe('command metadata', () => {
     expect(Object.isFrozen(metadata.requirements)).toBe(true);
     expect(Object.isFrozen(metadata.groups[0])).toBe(true);
     expect(Object.isFrozen(metadata.groups[0]?.members)).toBe(true);
-    expect(describeCommand(cli, { includeHidden: true }).groups[0]?.members)
-      .toEqual(['source', 'hidden']);
+    expect(describeCommand(cli, { includeHidden: true }).groups[0]?.members).toEqual(['source', 'hidden']);
 
     const hiddenRelations = command('hidden-relations', {
       args: [
@@ -255,9 +265,7 @@ describe('command metadata', () => {
         { name: 'old', visible: true },
         { name: 'hiddenOld', visible: false },
       ]),
-      subcommands: Object.freeze([
-        Object.freeze({ ...childDefinition, deprecated: 'use run' }),
-      ]),
+      subcommands: Object.freeze([Object.freeze({ ...childDefinition, deprecated: 'use run' })]),
     });
     const opaque = {};
     setCommandDefinition(opaque, definition);
@@ -277,9 +285,7 @@ describe('command metadata', () => {
   test('exposes inherited globals once for nested metadata and documentation', () => {
     const cli = command('global', {
       args: [flag('color', { global: true })],
-      subcommands: [
-        command('run', { args: [flag('local')] }),
-      ],
+      subcommands: [command('run', { args: [flag('local')] })],
     });
     const metadata = describeCommand(cli);
     const child = metadata.subcommands[0];
@@ -332,10 +338,7 @@ describe('documentation renderers', () => {
       colorFlag('color'),
       positional('path', parsers.string, { valueName: 'PATH' }),
     ],
-    subcommands: [
-      command('run', { about: 'Run `docs`', visibleAliases: ['r'] }),
-      command('secret', { hide: true }),
-    ],
+    subcommands: [command('run', { about: 'Run `docs`', visibleAliases: ['r'] }), command('secret', { hide: true })],
     requires: [['mode', 'path']],
   });
 
@@ -353,8 +356,7 @@ describe('documentation renderers', () => {
     expect(markdown).not.toContain('secret');
     expect(markdown).toContain('Long \\<description\\>');
     expect(markdown.endsWith('\n')).toBe(true);
-    expect(renderMarkdown(cli, { includeHidden: true, title: 'Docs *manual*' }))
-      .toContain('secret');
+    expect(renderMarkdown(cli, { includeHidden: true, title: 'Docs *manual*' })).toContain('secret');
   });
 
   test('renders safe roff with configurable header metadata and nested paths', () => {
@@ -375,6 +377,13 @@ describe('documentation renderers', () => {
     expect(man).toContain('Long <description>');
     expect(man).toContain('\\&.second line');
     expect(man.endsWith('\n')).toBe(true);
+  });
+
+  test('uses the short spelling for required options without a long name', () => {
+    const cli = command('tool', { args: [option('output', parsers.string, { short: 'o', required: true })] });
+    const metadata = describeCommand(cli);
+    const shortOnly = metadata.arguments.map(({ long: _long, ...argument }) => argument);
+    expect(usageText({ ...metadata, arguments: shortOnly })).toBe('tool -o <string>');
   });
 
   test('generates usage for required and optional arguments', () => {
@@ -407,16 +416,12 @@ describe('documentation renderers', () => {
     });
 
     const markdown = renderMarkdown(cli);
-    expect(markdown).toContain(
-      '`arity [OPTIONS] [string] [string] [string]...`',
-    );
+    expect(markdown).toContain('`arity [OPTIONS] [string] [string] [string]...`');
     expect(markdown).toContain('syntax --pair \\<string\\> \\<string\\>');
     expect(markdown).toContain('syntax --repeat \\<string\\> \\[\\<string\\>\\]\\.\\.\\.');
     expect(markdown).toContain('syntax --exact\\[\\=\\<string\\>\\]');
     const man = renderManPage(cli);
-    expect(man).toContain(
-      '.B arity [OPTIONS] [string] [string] [string]...',
-    );
+    expect(man).toContain('.B arity [OPTIONS] [string] [string] [string]...');
     expect(man).toContain('syntax \\-\\-pair <string> <string>');
     expect(man).toContain('syntax \\-\\-repeat <string> [<string>]...');
     expect(man).toContain('syntax \\-\\-exact[=<string>]');
@@ -440,24 +445,32 @@ describe('documentation renderers', () => {
     expect(optionMarkdown).toContain('syntax --unbounded \\[\\<string\\>\\.\\.\\.\\]');
     expect(optionMarkdown).toContain('syntax --unbounded-many \\<string\\>\\{9\\.\\.\\}\\.\\.\\.');
 
-    const optionalMany = renderMarkdown(command('optional-many', {
-      args: [positional('values', parsers.string, { numArgs: 9 })],
-    }));
+    const optionalMany = renderMarkdown(
+      command('optional-many', {
+        args: [positional('values', parsers.string, { numArgs: 9 })],
+      }),
+    );
     expect(optionalMany).toContain('syntax \\[string\\]\\{9\\}');
 
-    const optionalTrailing = renderMarkdown(command('optional-trailing', {
-      args: [positional('values', parsers.string, { trailingVarArg: true })],
-    }));
+    const optionalTrailing = renderMarkdown(
+      command('optional-trailing', {
+        args: [positional('values', parsers.string, { trailingVarArg: true })],
+      }),
+    );
     expect(optionalTrailing).toContain('syntax \\[string\\]\\.\\.\\.');
 
-    const optionalUnbounded = renderMarkdown(command('optional-unbounded', {
-      args: [positional('values', parsers.string, { numArgs: { min: 2 } })],
-    }));
+    const optionalUnbounded = renderMarkdown(
+      command('optional-unbounded', {
+        args: [positional('values', parsers.string, { numArgs: { min: 2 } })],
+      }),
+    );
     expect(optionalUnbounded).toContain('syntax \\[\\<string\\> \\<string\\>\\.\\.\\.\\]');
 
-    const requiredUnbounded = renderMarkdown(command('required-unbounded', {
-      args: [positional('values', parsers.string, { numArgs: { min: 2 }, required: true })],
-    }));
+    const requiredUnbounded = renderMarkdown(
+      command('required-unbounded', {
+        args: [positional('values', parsers.string, { numArgs: { min: 2 }, required: true })],
+      }),
+    );
     expect(requiredUnbounded).toContain('syntax \\<string\\> \\<string\\>\\.\\.\\.');
   });
 });

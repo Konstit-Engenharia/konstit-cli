@@ -1,3 +1,6 @@
+import type { CommandDefinition } from '../schema.js';
+import type { CommandValidationIssue } from '../types.js';
+
 import {
   ArgumentAction,
   collectsArgumentValues,
@@ -16,8 +19,6 @@ import {
   ErrorKind,
 } from '../../result/error.js';
 import { readEnv } from '../environment.js';
-import type { CommandDefinition } from '../schema.js';
-import type { CommandValidationIssue } from '../types.js';
 import {
   recordSuppliedArgument,
   suppliedArgument,
@@ -51,11 +52,7 @@ export function storePositionalValue(
 ): void {
   const previous = suppliedArgument(state, argument.name);
   const currentCount = previous?.source === 'cli' ? previous.valueCount : 0;
-  if (
-    !argument.repeatable
-    && argument.maxValues !== null
-    && currentCount + values.length > argument.maxValues
-  ) {
+  if (!argument.repeatable && argument.maxValues !== null && currentCount + values.length > argument.maxValues) {
     throw commandError(
       ErrorKind.TooManyValues,
       `argument '${displayArgument(argument)}' accepts at most ${argument.maxValues} value(s)`,
@@ -198,18 +195,16 @@ export function storeSwitch(
     || argument.action === ArgumentAction.HelpShort
     || argument.action === ArgumentAction.HelpLong
   ) {
-    throw new DisplayRequest(createHelpDisplay(
-      definition,
-      path,
-      inheritedArguments,
-      { includeLongAbout: argument.action !== ArgumentAction.HelpShort, hideStandardFlags: state.hideStandardFlags },
-    ));
+    throw new DisplayRequest(
+      createHelpDisplay(definition, path, inheritedArguments, {
+        includeLongAbout: argument.action !== ArgumentAction.HelpShort,
+        hideStandardFlags: state.hideStandardFlags,
+      }),
+    );
   }
   if (argument.action === ArgumentAction.Version) {
     if (definition.version === undefined) {
-      throw new TypeError(
-        `Command '${path.join(' ')}' must define a version for '${display}'`,
-      );
+      throw new TypeError(`Command '${path.join(' ')}' must define a version for '${display}'`);
     }
     throw new DisplayRequest({
       ok: true,
@@ -221,13 +216,9 @@ export function storeSwitch(
   const previous = suppliedArgument(state, argument.name);
   const repeated = previous?.input === 'cli';
   const colorDisabled = argument.color && readEnv(state.session.env, 'NO_COLOR') !== undefined;
-  if (
-    argument.action === ArgumentAction.SetTrue
-    || argument.action === ArgumentAction.SetFalse
-  ) {
+  if (argument.action === ArgumentAction.SetTrue || argument.action === ArgumentAction.SetFalse) {
     const nextValue = explicitValue ?? argument.action === ArgumentAction.SetTrue;
-    const pairedColorConflict = argument.color
-      && (colorDisabled || state.values[argument.name] !== nextValue);
+    const pairedColorConflict = argument.color && (colorDisabled || state.values[argument.name] !== nextValue);
     if (repeated && (!argsOverrideSelf || pairedColorConflict)) {
       throw commandError(
         ErrorKind.ArgumentConflict,
@@ -243,15 +234,11 @@ export function storeSwitch(
     }
     state.values[argument.name] = colorDisabled ? false : nextValue;
     if (argument.color) {
-      state.session.colorMode = state.values[argument.name] === true
-        ? 'always'
-        : 'never';
+      state.session.colorMode = state.values[argument.name] === true ? 'always' : 'never';
     }
   } else if (argument.action === ArgumentAction.Count) {
     const current = state.values[argument.name];
-    state.values[argument.name] = previous?.source === 'cli' && typeof current === 'number'
-      ? current + 1
-      : 1;
+    state.values[argument.name] = previous?.source === 'cli' && typeof current === 'number' ? current + 1 : 1;
   } else {
     throw new Error(`Action '${argument.action}' is not a switch action`);
   }
@@ -307,7 +294,9 @@ export function parseWith(
     const valuePath = compound?.valuePath;
     const previous = state === undefined ? undefined : suppliedArgument(state, argument.name);
     const occurrence = argument.kind === 'option' && argument.repeatable
-      ? previous?.input === 'cli' ? previous.occurrences + 1 : 1
+      ? previous?.input === 'cli'
+        ? previous.occurrences + 1
+        : 1
       : undefined;
     const detail = compound?.detail ?? (cause instanceof Error ? cause.message : String(cause));
     const suffix = formatValueLocation(valuePath ?? [], occurrence);
@@ -367,7 +356,11 @@ export function reportValidationIssue(
     definition,
     path,
     inheritedArguments,
-    { argumentName, relatedArguments, ...(tokenIndex === undefined ? {} : { tokenIndex }) },
+    {
+      argumentName,
+      relatedArguments,
+      ...(tokenIndex === undefined ? {} : { tokenIndex }),
+    },
   );
 }
 
@@ -402,9 +395,11 @@ export function validateParsedValues(
   }
   const tooShort = definition.arguments.find((argument) => {
     const supplied = suppliedArgument(state, argument.name);
-    return (argument.kind === 'option' || argument.kind === 'positional')
+    return (
+      (argument.kind === 'option' || argument.kind === 'positional')
       && supplied !== undefined
-      && supplied.valueCount < argument.minValues;
+      && supplied.valueCount < argument.minValues
+    );
   });
   if (tooShort !== undefined) {
     const tokenIndex = suppliedArgument(state, tooShort.name)?.tokenIndex;
@@ -422,24 +417,20 @@ export function validateParsedValues(
   }
   const incompleteRepeatable = definition.arguments.find((argument) => {
     const supplied = suppliedArgument(state, argument.name);
-    if (
-      !argument.repeatable
-      || supplied === undefined
-      || argument.minValues === 0
-      || argument.maxValues === null
-    ) {
+    if (!argument.repeatable || supplied === undefined || argument.minValues === 0 || argument.maxValues === null) {
       return false;
     }
     const count = supplied.valueCount;
-    return Math.ceil(count / argument.maxValues)
-      > Math.floor(count / argument.minValues);
+    return Math.ceil(count / argument.maxValues) > Math.floor(count / argument.minValues);
   });
   if (incompleteRepeatable !== undefined) {
     const tokenIndex = suppliedArgument(state, incompleteRepeatable.name)?.tokenIndex;
     throw commandError(
       ErrorKind.TooFewValues,
       `argument '${
-        displayArgument(incompleteRepeatable)
+        displayArgument(
+          incompleteRepeatable,
+        )
       }' requires complete occurrences of ${incompleteRepeatable.minValues} to ${incompleteRepeatable.maxValues} value(s)`,
       definition,
       path,
@@ -455,12 +446,9 @@ export function validateParsedValues(
     && suppliedArgumentNames(state).next().done === true
     && state.subcommand === undefined
   ) {
-    throw new DisplayRequest(createHelpDisplay(
-      definition,
-      path,
-      inheritedArguments,
-      { hideStandardFlags: state.hideStandardFlags },
-    ));
+    throw new DisplayRequest(
+      createHelpDisplay(definition, path, inheritedArguments, { hideStandardFlags: state.hideStandardFlags }),
+    );
   }
   if (definition.subcommandRequired && state.subcommand === undefined) {
     throw commandError(
@@ -493,13 +481,7 @@ export function validateParsedValues(
     const values = state.values[argument.name];
     const message = Array.isArray(values) && values.length > 1 ? uniquenessIssue(argument, values) : undefined;
     if (message !== undefined) {
-      reportValidationIssue(
-        { argumentName: argument.name, message },
-        definition,
-        path,
-        state,
-        inheritedArguments,
-      );
+      reportValidationIssue({ argumentName: argument.name, message }, definition, path, state, inheritedArguments);
     }
   }
 }

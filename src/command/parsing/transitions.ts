@@ -1,6 +1,7 @@
 import type { ArgumentDefinition } from '../../argument/index.js';
-import { suggestTokenCandidates } from '../../help/diagnostics.js';
 import type { CommandDefinition } from '../schema.js';
+
+import { suggestTokenCandidates } from '../../help/diagnostics.js';
 import {
   argumentLongNames,
   commandWords,
@@ -62,9 +63,16 @@ function builtin(command: CommandDefinition, word: string): 'json' | 'help' | 'v
   return undefined;
 }
 
-export function acceptsOptionLookingPositional(scope: WordScope, argument: ArgumentDefinition | undefined, word: string): boolean {
+export function acceptsOptionLookingPositional(
+  scope: WordScope,
+  argument: ArgumentDefinition | undefined,
+  word: string,
+): boolean {
   if (
-    argument === undefined || word === '-' || word === '--' || !word.startsWith('-')
+    argument === undefined
+    || word === '-'
+    || word === '--'
+    || !word.startsWith('-')
     || !(argument.allowHyphenValues || (argument.allowNegativeNumbers && isNegativeNumberToken(word)))
     || builtin(scope.command, word) !== undefined
   ) {
@@ -105,7 +113,11 @@ function transitionWord(
       return { kind: flag };
     }
   }
-  const kind = recognizeWord(current, word, current.kind === 'command' && acceptsOptionLookingPositional(scope, positional, word));
+  const kind = recognizeWord(
+    current,
+    word,
+    current.kind === 'command' && acceptsOptionLookingPositional(scope, positional, word),
+  );
   if (kind === 'end-options') {
     if (defaultChild !== undefined && positional === undefined && input !== 'cursor') {
       return { kind: 'enter-default', child: defaultChild };
@@ -123,7 +135,12 @@ function transitionWord(
   }
   if (kind === 'command-word') {
     // Empty completion input may offer the default positional alongside explicit children.
-    if (word === '' && input !== 'parse' && positional === undefined && defaultChild?.arguments.some((arg) => arg.kind === 'positional')) {
+    if (
+      word === ''
+      && input !== 'parse'
+      && positional === undefined
+      && defaultChild?.arguments.some((arg) => arg.kind === 'positional')
+    ) {
       return { kind: 'enter-default', child: defaultChild };
     }
     const match = matchSubcommand(command, word);
@@ -143,9 +160,11 @@ function transitionWord(
         return { kind: 'enter-child', child };
       }
       if (
-        !help && defaultChild?.arguments.some((arg) => arg.kind === 'positional')
-        && !suggestTokenCandidates(word, command, scope.inheritedGlobals)
-          .some((candidate) => matchSubcommand(command, candidate).kind === 'exact')
+        !help
+        && defaultChild?.arguments.some((arg) => arg.kind === 'positional')
+        && !suggestTokenCandidates(word, command, scope.inheritedGlobals).some(
+          (candidate) => matchSubcommand(command, candidate).kind === 'exact',
+        )
       ) {
         return { kind: 'enter-default', child: defaultChild };
       }
@@ -202,7 +221,11 @@ export class ArgvCursor {
     this.#positionalCount = 0;
   }
 
-  next(scope: WordScope, input: 'parse' | 'scan', external?: (word: string) => CommandDefinition | undefined): WordEvent | undefined {
+  next(
+    scope: WordScope,
+    input: 'parse' | 'scan',
+    external?: (word: string) => CommandDefinition | undefined,
+  ): WordEvent | undefined {
     while (this.#state.kind !== 'option-values') {
       const index = this.#index;
       const token = this.#words[index];
@@ -253,7 +276,8 @@ export class ArgvCursor {
    * @param {ArgumentDefinition} argument - Argument declaration.
    * @param {string | undefined} inline - Value attached to the option.
    * @param {(word: string, index: number) => boolean} isSubcommand - Tests whether a token names a subcommand.
-   * @param {(values: readonly string[], index: number, consumed: number) => void} append - Receives split values and their position.
+   * @param {(values: readonly string[], index: number, consumed: number) => void} append - Receives split values and
+   *   their position.
    * @returns {number} Number of split values consumed.
    */
   readOption(

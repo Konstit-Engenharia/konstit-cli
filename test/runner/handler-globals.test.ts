@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   count,
@@ -11,8 +12,7 @@ import {
   parsers,
 } from '../../src';
 
-type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends (<Value>() => Value extends Right ? 1 : 2) ? true
-  : false;
+type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends <Value>() => Value extends Right ? 1 : 2 ? true : false;
 type Expect<Value extends true> = Value;
 
 describe('typed handler globals', () => {
@@ -44,9 +44,12 @@ describe('typed handler globals', () => {
       args: [option('port', parsers.integer, { required: true })],
       handler: (args, context) => {
         true satisfies Expect<
-          Equal<typeof args, {
-            readonly port: number;
-          }>
+          Equal<
+            typeof args,
+            {
+              readonly port: number;
+            }
+          >
         >;
         const typedVerbose: number = context.global(verbose);
         const typedProfile: string = context.global(profile);
@@ -59,16 +62,7 @@ describe('typed handler globals', () => {
       subcommands: [serve],
     });
 
-    expect(
-      await cli.run([
-        'serve',
-        '--port',
-        '8080',
-        '-vv',
-        '--profile',
-        'dev',
-      ]),
-    ).toBe(0);
+    expect(await cli.run(['serve', '--port', '8080', '-vv', '--profile', 'dev'])).toBe(0);
     expect(received).toEqual({ port: 8080, verbose: 2, profile: 'dev' });
     expect(receivedPath).toEqual(['tool', 'serve']);
   });
@@ -76,16 +70,16 @@ describe('typed handler globals', () => {
   test('rejects a global that is not registered in the selected path', async () => {
     const orphan = option('profile', parsers.string, { global: true });
     const cli = command('tool', {
-      subcommands: [command('serve', {
-        handler: (_args, context) => {
-          context.global(orphan);
-        },
-      })],
+      subcommands: [
+        command('serve', {
+          handler: (_args, context) => {
+            context.global(orphan);
+          },
+        }),
+      ],
     });
     // oxlint-disable-next-line typescript/await-thenable -- Bun async matchers must be awaited.
-    await expect(cli.run(['serve'])).rejects.toThrow(
-      'Global argument \'profile\' is not registered',
-    );
+    await expect(cli.run(['serve'])).rejects.toThrow('Global argument \'profile\' is not registered');
   });
 });
 

@@ -2,6 +2,7 @@ import {
   expect,
   test,
 } from 'bun:test';
+
 import {
   command,
   CommandFailure,
@@ -37,7 +38,9 @@ test('locates a nested failure by occurrence, side, item and original argv token
     occurrence: 2,
     valuePath: ['value', 2],
   });
-  const multi = command('multi', { args: [option('ids', parsers.list(parsers.integer), { repeatable: true, numArgs: 2 })] });
+  const multi = command('multi', {
+    args: [option('ids', parsers.list(parsers.integer), { repeatable: true, numArgs: 2 })],
+  });
   expect(multi.tryParse(['--ids', '1', '2', '--ids', '3', '4,x'])).toMatchObject({
     error: { tokenIndex: 5, occurrence: 2, valuePath: [2] },
   });
@@ -56,7 +59,11 @@ test('keeps an oversized rejected value out of text and JSON while reporting the
 });
 
 test('locates whole-value refinements without inventing a path inside the value', async () => {
-  const ids = parsers.refine(parsers.list(parsers.integer), (items) => new Set(items).size === items.length, 'duplicate index');
+  const ids = parsers.refine(
+    parsers.list(parsers.integer),
+    (items) => new Set(items).size === items.length,
+    'duplicate index',
+  );
   const cli = command('select', { args: [option('ids', ids, { repeatable: true, short: 'i' })] });
   const argv = ['--ids', '1', '-i2,2'];
   const result = await invoke(cli, argv, { diagnostics: 'json' });
@@ -68,21 +75,21 @@ test('locates whole-value refinements without inventing a path inside the value'
 test('redacts nested values and causes before text formatting and JSON serialization', async () => {
   const parser = parsers.pair(
     parsers.string,
-    parsers.list(parsers.custom('secret', (input) => {
-      throw new Error(`rejected ${input}`, { cause: 'private' });
-    })),
+    parsers.list(
+      parsers.custom('secret', (input) => {
+        throw new Error(`rejected ${input}`, { cause: 'private' });
+      }),
+    ),
   );
   const cli = command('tool', {
     args: [option('token', parser, { sensitive: true, repeatable: true }), option('source', parser, { env: 'SOURCE' })],
   });
   const secret = 'key=private';
-  for (
-    const result of [
-      cli.tryParse(['--token', secret]),
-      cli.tryParse([], { env: { SOURCE: secret } }),
-      cli.tryParse([], { config: { values: { source: secret } }, env: {} }),
-    ]
-  ) {
+  for (const result of [
+    cli.tryParse(['--token', secret]),
+    cli.tryParse([], { env: { SOURCE: secret } }),
+    cli.tryParse([], { config: { values: { source: secret } }, env: {} }),
+  ]) {
     for (const diagnostics of ['text', 'json'] as const) {
       const writes: string[] = [];
       expect(
@@ -201,7 +208,10 @@ test('serializes warnings and expected command failures as JSON diagnostics', as
     },
   });
   const result = await invoke(cli, ['--port', '80'], { diagnostics: 'json' });
-  const diagnostics = result.stderr.trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>);
+  const diagnostics = result.stderr
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
 
   expect(result.exitCode).toBe(9);
   expect(diagnostics).toHaveLength(3);

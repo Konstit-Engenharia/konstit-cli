@@ -1,4 +1,6 @@
 import type { ArgumentDefinition } from '../argument/types.js';
+import type { CommandDefinition } from './schema.js';
+
 import { parserCompletionCandidates } from '../parser/completions.js';
 import {
   ErrorKind,
@@ -12,10 +14,14 @@ import {
 import { rejectedTokens } from './parsing/values.js';
 import { repairSchema } from './repair-compound.js';
 import { rankSpellings } from './repair-spelling.js';
-import type { CommandDefinition } from './schema.js';
 
 export function repairable(command: CommandDefinition, arg: ArgumentDefinition): boolean {
-  return !arg.hidden && !arg.sensitive && arg.deprecated === undefined && !command.overrides.some((rule) => rule.source === arg.name);
+  return (
+    !arg.hidden
+    && !arg.sensitive
+    && arg.deprecated === undefined
+    && !command.overrides.some((rule) => rule.source === arg.name)
+  );
 }
 
 /**
@@ -27,7 +33,12 @@ export function repairable(command: CommandDefinition, arg: ArgumentDefinition):
  * @param {readonly string[]} [ambiguous] - Names matching an ambiguous prefix.
  * @returns {Spelling[]} Canonical names ranked by similarity.
  */
-export function repairNames(command: CommandDefinition, args: readonly ArgumentDefinition[], word: string, ambiguous?: readonly string[]) {
+export function repairNames(
+  command: CommandDefinition,
+  args: readonly ArgumentDefinition[],
+  word: string,
+  ambiguous?: readonly string[],
+) {
   const names: string[] = [];
   if (word.startsWith('-')) {
     const long = word.startsWith('--');
@@ -55,7 +66,9 @@ export function repairTargets(error: CliError): readonly (string | undefined)[] 
     return error.relatedArguments;
   }
   if (
-    error.kind === ErrorKind.MissingDependency || error.kind === ErrorKind.NoEquals || error.kind === ErrorKind.TooFewValues
+    error.kind === ErrorKind.MissingDependency
+    || error.kind === ErrorKind.NoEquals
+    || error.kind === ErrorKind.TooFewValues
     || rejectedTokens.has(error)
   ) {
     return [error.argumentName];
@@ -70,7 +83,10 @@ export function repairValues(arg: ArgumentDefinition, expected?: unknown): reado
     return values;
   }
   if (
-    typeof expected !== 'string' && typeof expected !== 'number' && typeof expected !== 'bigint' && typeof expected !== 'boolean'
+    typeof expected !== 'string'
+    && typeof expected !== 'number'
+    && typeof expected !== 'bigint'
+    && typeof expected !== 'boolean'
     && expected !== null
   ) {
     return [];
@@ -98,7 +114,12 @@ export interface InputSite {
  * @param {number} insertAt - Token index for insertion.
  * @returns {InputSite | undefined} Editable value location, if available.
  */
-export function inputSite(arg: ArgumentDefinition, error: CliError, argv: readonly string[], insertAt: number): InputSite | undefined {
+export function inputSite(
+  arg: ArgumentDefinition,
+  error: CliError,
+  argv: readonly string[],
+  insertAt: number,
+): InputSite | undefined {
   if (arg.literal) {
     return;
   }
