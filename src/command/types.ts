@@ -455,11 +455,28 @@ type BinaryArgumentRelation<Fields extends object> = {
   ];
 }[StringKeyOf<Fields>];
 
+// Reuse the same property declarations in single-bound and two-bound hovers.
+interface MinimumValueCount {
+  /** Require at least this many values across all occurrences of the target. */
+  readonly minValues: number;
+}
+
+interface MaximumValueCount {
+  /** Allow at most this many values across all occurrences of the target. */
+  readonly maxValues: number;
+}
+
 /** The total value count required for a repeatable option by `requiresIf`. */
 export type RequiresIfValueCount =
-  | { readonly exactValues: number; readonly minValues?: never; readonly maxValues?: never; }
-  | { readonly exactValues?: never; readonly minValues: number; readonly maxValues?: number; }
-  | { readonly exactValues?: never; readonly minValues?: never; readonly maxValues: number; };
+  | {
+    /** Require exactly this many values across all occurrences of the target. */
+    readonly exactValues: number;
+    readonly minValues?: never;
+    readonly maxValues?: never;
+  }
+  | (MinimumValueCount & { readonly exactValues?: never; readonly maxValues?: never; })
+  | (MaximumValueCount & { readonly exactValues?: never; readonly minValues?: never; })
+  | (MinimumValueCount & MaximumValueCount & { readonly exactValues?: never; });
 
 /** Requires an argument when another argument matches an expected value. */
 type ConditionalArgumentRelation<Fields extends object> = {
@@ -641,6 +658,10 @@ type CheckedGroups<
 /** Whether conditional requirements compare supplied inputs or all resolved values. */
 export type RequirementConditionInput = 'supplied' | 'resolved';
 
+// Contextualize each group with its documented fields while retaining literal names for requiresGroup.
+type InferredGroup<Group, Allowed> = (Group extends Allowed ? Allowed : Group) & { [Key in keyof Group]: Group[Key]; };
+type GroupSettings<Groups, Allowed> = readonly Allowed[] & { [Index in keyof Groups]: InferredGroup<Groups[Index], Allowed>; };
+
 /** Optional values applied when starting an immutable command definition. */
 export interface CommandOptions<
   Arguments extends readonly AnyArgument[] = readonly AnyArgument[],
@@ -684,9 +705,9 @@ export interface CommandOptions<
   readonly aliases?: readonly string[];
   /** Adds parseable aliases that are shown in help and completion. */
   readonly visibleAliases?: readonly string[];
-  /** Adds arguments in tuple order. */
+  /** Adds arguments in declaration order. Names must be unique and a trailing positional must be the last positional. */
   readonly args?: Arguments;
-  /** Adds subcommands in tuple order. */
+  /** Adds subcommands in declaration order. Each subcommand must have a unique name. */
   readonly subcommands?: Subcommands;
   /** Selects the child command when no explicit subcommand is supplied. */
   readonly defaultSubcommand?: CommandName<Subcommands[number]>;
@@ -765,8 +786,8 @@ export interface CommandOptions<
   readonly exclusive?: NonEmptyTuple<
     StringKeyOf<FieldsFromArguments<Arguments>>
   >;
-  /** Defines clap-style argument groups and their relations. */
-  readonly groups?: Groups;
+  /** Defines named argument groups and their dependency and conflict rules. */
+  readonly groups?: GroupSettings<Groups, CommandGroupOptions<string, StringKeyOf<FieldsFromArguments<Arguments>>>>;
   /** Rejects direct contradictions between presence requirements and conflicts. Defaults to false. */
   readonly strictRelations?: boolean;
   /** Validates resolved arguments after defaults, overrides, and built-in relations. */
@@ -803,6 +824,9 @@ export interface CommandOptions<
   readonly enableJsonFlag?: boolean;
 }
 
+// A second declaration of a valid property hides its JSDoc in TypeScript 7 hovers.
+type PropertyError<Key extends string, Check> = unknown extends Check ? unknown : { readonly [K in Key]?: Check; };
+
 /** Command options with compile-time checks for layout, uniqueness, and group membership. */
 export type CheckedCommandOptions<
   Arguments extends readonly AnyArgument[],
@@ -822,19 +846,10 @@ export type CheckedCommandOptions<
       >
     : unknown
     : unknown)
-  & {
-    /** Arguments in declaration order, with unique names and any trailing positional last among positionals. */
-    readonly args?:
-      & Arguments
-      & UniqueArguments<Arguments>
-      & (Extract<Arguments[number], TrailingPositional> extends never ? unknown : CheckedTrailingPositionals<Arguments>);
-    /** Subcommands in declaration order, with unique names. */
-    readonly subcommands?: Subcommands & UniqueSubcommands<Subcommands>;
-    /** Requires selecting one of the configured subcommands. */
-    readonly subcommandRequired?: SubcommandRequired;
-    /** Named argument groups and their dependency and conflict rules. */
-    readonly groups?: Groups & CheckedGroups<Groups>;
-  };
+  & PropertyError<'args', UniqueArguments<Arguments>>
+  & PropertyError<'args', Extract<Arguments[number], TrailingPositional> extends never ? unknown : CheckedTrailingPositionals<Arguments>>
+  & PropertyError<'subcommands', UniqueSubcommands<Subcommands>>
+  & PropertyError<'groups', CheckedGroups<Groups>>;
 
 /** I/O and exit-code options for executing an existing parse result. */
 export interface RunParsedOptions extends ConsoleOptions {

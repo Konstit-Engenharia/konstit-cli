@@ -122,7 +122,11 @@ export type CommandExampleInput<Params extends object = Readonly<Record<string, 
     readonly description?: string;
   }
   & (
-    | { readonly command: string; readonly args?: never; }
+    | {
+      /** The complete command line to display instead of generating it from argument values. */
+      readonly command: string;
+      readonly args?: never;
+    }
     | {
       /** Example values keyed by the command's declared argument names. */
       readonly args: Params;
