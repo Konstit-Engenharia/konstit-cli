@@ -160,23 +160,23 @@ function expectValidArbitraryValue(value: unknown): void {
   expect(value).toBeObject();
   const parsed = value as Record<string, unknown>;
   expect(
-    parsed.mode === undefined || parsed.mode === 'fast' || parsed.mode === 'safe',
+    parsed['mode'] === undefined || parsed['mode'] === 'fast' || parsed['mode'] === 'safe',
   ).toBe(true);
-  expect(parsed.number === undefined || Number.isInteger(parsed.number)).toBe(true);
-  expect(typeof parsed.quiet).toBe('boolean');
-  expect(Number.isSafeInteger(parsed.verbose)).toBe(true);
-  expect(parsed.verbose as number).toBeGreaterThanOrEqual(0);
-  expect(parsed.exact === undefined || typeof parsed.exact === 'string').toBe(true);
-  expect(Array.isArray(parsed.tag)).toBe(true);
-  expect((parsed.tag as unknown[]).every((value) => typeof value === 'string')).toBe(true);
-  expect(Array.isArray(parsed.values)).toBe(true);
-  expect((parsed.values as unknown[]).every((value) => typeof value === 'string')).toBe(true);
-  if (parsed.pair !== undefined) {
-    expect(parsed.pair).toBeArrayOfSize(2);
-    expect((parsed.pair as unknown[]).every((value) => typeof value === 'string')).toBe(true);
+  expect(parsed['number'] === undefined || Number.isInteger(parsed['number'])).toBe(true);
+  expect(typeof parsed['quiet']).toBe('boolean');
+  expect(Number.isSafeInteger(parsed['verbose'])).toBe(true);
+  expect(parsed['verbose'] as number).toBeGreaterThanOrEqual(0);
+  expect(parsed['exact'] === undefined || typeof parsed['exact'] === 'string').toBe(true);
+  expect(Array.isArray(parsed['tag'])).toBe(true);
+  expect((parsed['tag'] as unknown[]).every((value) => typeof value === 'string')).toBe(true);
+  expect(Array.isArray(parsed['values'])).toBe(true);
+  expect((parsed['values'] as unknown[]).every((value) => typeof value === 'string')).toBe(true);
+  if (parsed['pair'] !== undefined) {
+    expect(parsed['pair']).toBeArrayOfSize(2);
+    expect((parsed['pair'] as unknown[]).every((value) => typeof value === 'string')).toBe(true);
   }
-  if (parsed.subcommand !== undefined) {
-    expect(parsed.subcommand).toMatchObject({
+  if (parsed['subcommand'] !== undefined) {
+    expect(parsed['subcommand']).toMatchObject({
       name: 'run',
       args: { child: expect.any(Boolean) },
     });

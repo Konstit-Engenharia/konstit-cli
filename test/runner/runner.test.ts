@@ -137,7 +137,7 @@ describe('runner exit codes', () => {
     const stderr = mock((_output: string) => {});
 
     expect(await cli.runParsed(result, { stderr, color: true })).toBe(2);
-    expect(stderr.mock.calls[0]?.[0].includes('\x1b[')).toBe(Bun.env.NO_COLOR === undefined);
+    expect(stderr.mock.calls[0]?.[0].includes('\x1b[')).toBe(Bun.env['NO_COLOR'] === undefined);
   });
 
   test.each([-1, 0, 256, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
@@ -368,7 +368,7 @@ describe('reusable parse results', () => {
     expect(await cli.runParsed(parsed, { color: false })).toBe(0);
     if (parsed.type === 'value') {
       expect(handler.mock.calls[0]?.[0]).toBe(parsed.value);
-      expect(parsed.value.color).toBe(Bun.env.NO_COLOR === undefined);
+      expect(parsed.value.color).toBe(Bun.env['NO_COLOR'] === undefined);
     }
   });
 
@@ -393,7 +393,7 @@ describe('reusable parse results', () => {
     expect(await cli.runParsed(cli.tryParse([switchName, '--help']), options)).toBe(0);
     expect(await cli.runParsed(cli.tryParse([switchName, '--unknown']), options)).toBe(2);
     for (const output of [stdout, stderr]) {
-      expect(output.mock.calls[0]?.[0].includes('\x1b[')).toBe(switchName === '--color' && Bun.env.NO_COLOR === undefined);
+      expect(output.mock.calls[0]?.[0].includes('\x1b[')).toBe(switchName === '--color' && Bun.env['NO_COLOR'] === undefined);
     }
   });
 
@@ -495,7 +495,7 @@ test('run resolves completion with the supplied environment', async () => {
   const cli = command('tool', {
     args: [
       option('profile', parsers.string, { env: 'KONSTIT_COMPLETION_PROFILE' }),
-      option('target', parsers.string, { complete: ({ values }) => [String(values.profile)] }),
+      option('target', parsers.string, { complete: ({ values }) => [String(values['profile'])] }),
     ],
     handler: () => {
       throw new Error('Completion invoked a handler');
@@ -512,10 +512,10 @@ test('run resolves completion with the supplied environment', async () => {
   expect(stdout.mock.calls).toEqual([[`${Buffer.from('test').toString('hex')}\t\n`]]);
 });
 
-function _checkRunParsedTypes() {
+export function _checkRunParsedTypes() {
   const cli = command('tool', { args: [option('value', parsers.integer, { required: true })] });
   const other = command('other', { args: [option('value', parsers.string, { required: true })] });
-  const _result: Promise<number> = cli.runParsed(cli.tryParse(['--value', '1']));
+  void (cli.runParsed(cli.tryParse(['--value', '1'])) satisfies Promise<number>);
   // @ts-expect-error incompatible parsed value types cannot be executed
   void cli.runParsed(other.parse(['--value', 'text']));
   // @ts-expect-error runParsed accepts an outcome, not bare argument values

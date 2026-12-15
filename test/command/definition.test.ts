@@ -201,7 +201,7 @@ describe('command definitions and registration', () => {
   });
 });
 
-function _checkRequiredSubcommandTypes() {
+export function _checkRequiredSubcommandTypes() {
   // @ts-expect-error required subcommands need a non-empty literal tuple
   command('empty-required', {
     subcommands: [],

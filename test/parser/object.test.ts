@@ -31,10 +31,10 @@ const deploy = command('deploy', {
 });
 
 type Server = { readonly host: string; readonly port: number; readonly secure: boolean; readonly name?: string; };
-type _Server = Expect<Equal<typeof server, ValueParser<Server>>>;
-type _Servers = Expect<Equal<Infer<typeof deploy>['server'], readonly Server[]>>;
+export type _Server = Expect<Equal<typeof server, ValueParser<Server>>>;
+export type _Servers = Expect<Equal<Infer<typeof deploy>['server'], readonly Server[]>>;
 
-function _objectTypes() {
+export function _objectTypes() {
   // @ts-expect-error a shape must declare at least one field
   parsers.object({});
   // @ts-expect-error a field needs a parser
@@ -81,7 +81,7 @@ test('preserves parsed defaults, literal unions and optional field absence', () 
     disabled: { parser: parsers.literal(null), default: null },
   };
   const parser = parsers.object(shape);
-  type _Result = Expect<
+  true satisfies Expect<
     Equal<typeof parser, ValueParser<{ readonly size: number; readonly mode?: 'csv' | 'tsv'; readonly disabled: null; }>>
   >;
   shape.size.default = 9;
@@ -154,7 +154,7 @@ test('resolves aliases to declared names across argv, environment, config and di
     },
     { ignoreCase: true },
   );
-  type _Fields = Expect<Equal<typeof parser, ValueParser<{ readonly host: string; readonly port: number; readonly label?: string; }>>>;
+  true satisfies Expect<Equal<typeof parser, ValueParser<{ readonly host: string; readonly port: number; readonly label?: string; }>>>;
   expect(parser.parse('H=web,L=public')).toEqual({ host: 'web', port: 80, label: 'public' });
   const app = command('app', { args: [option('server', parser, { env: 'SERVER' })] });
   expect(app.parse(['--server=ADDRESS=web,p=0'])).toMatchObject({ value: { server: { host: 'web', port: 0 } } });
@@ -175,13 +175,14 @@ test('rejects invalid field metadata and ambiguous aliases under the configured 
   }
   expect(() => parsers.object({ port: { parser: parsers.integer, describe: 1 as never } })).toThrow('description must be a string');
   const field = (...aliases: string[]) => ({ parser: parsers.string, aliases });
-  for (const shape of [
+  const ambiguousShapes: Parameters<typeof parsers.object>[0][] = [
     { host: field('host') },
     { host: field('h', 'h') },
     { host: field('port'), port: parsers.integer },
     { host: parsers.string, port: field('host') },
     { host: field('x'), port: field('X') },
-  ]) {
+  ];
+  for (const shape of ambiguousShapes) {
     expect(() => parsers.object(shape, { ignoreCase: true })).toThrow('Ambiguous object field');
   }
   const parser = parsers.object({ host: field('x'), port: field('X') });

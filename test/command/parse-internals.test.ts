@@ -152,8 +152,8 @@ describe('internal parser invariants', () => {
   });
 
   test('honors NO_COLOR when config evaluation changes the environment', () => {
-    const previous = Bun.env.NO_COLOR;
-    delete Bun.env.NO_COLOR;
+    const previous = Bun.env['NO_COLOR'];
+    delete Bun.env['NO_COLOR'];
     const argument = { ...getArgumentDefinition(colorFlag('color')) };
     delete argument.env;
     let reads = 0;
@@ -161,7 +161,7 @@ describe('internal parser invariants', () => {
       get color() {
         reads += 1;
         if (reads === 2) {
-          Bun.env.NO_COLOR = '';
+          Bun.env['NO_COLOR'] = '';
         }
         return true;
       },
@@ -171,9 +171,9 @@ describe('internal parser invariants', () => {
         .toMatchObject({ type: 'value', value: { color: false } });
     } finally {
       if (previous === undefined) {
-        delete Bun.env.NO_COLOR;
+        delete Bun.env['NO_COLOR'];
       } else {
-        Bun.env.NO_COLOR = previous;
+        Bun.env['NO_COLOR'] = previous;
       }
     }
   });

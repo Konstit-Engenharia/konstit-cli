@@ -56,8 +56,8 @@ describe('caller supplied config and value sources', () => {
   });
 
   test('applies CLI, environment, config, and default precedence', () => {
-    const previous = Bun.env.KONSTIT_CONFIG_SOURCE;
-    Bun.env.KONSTIT_CONFIG_SOURCE = 'environment';
+    const previous = Bun.env['KONSTIT_CONFIG_SOURCE'];
+    Bun.env['KONSTIT_CONFIG_SOURCE'] = 'environment';
     try {
       const cli = command('tool', {
         args: [
@@ -83,12 +83,12 @@ describe('caller supplied config and value sources', () => {
       const fromDefault = unwrapValue(cli.parse([], { env: { KONSTIT_CONFIG_SOURCE: undefined } }));
       expect(fromDefault.value).toBe('default');
       expect(getValueSource(fromDefault, 'value')).toBe('default');
-      expect(Bun.env.KONSTIT_CONFIG_SOURCE).toBe('environment');
+      expect(Bun.env['KONSTIT_CONFIG_SOURCE']).toBe('environment');
     } finally {
       if (previous === undefined) {
-        delete Bun.env.KONSTIT_CONFIG_SOURCE;
+        delete Bun.env['KONSTIT_CONFIG_SOURCE'];
       } else {
-        Bun.env.KONSTIT_CONFIG_SOURCE = previous;
+        Bun.env['KONSTIT_CONFIG_SOURCE'] = previous;
       }
     }
   });
@@ -165,8 +165,8 @@ describe('caller supplied config and value sources', () => {
   });
 
   test('refreshes inherited global source metadata after environment fallback', () => {
-    const previous = Bun.env.KONSTIT_CONFIG_GLOBAL;
-    Bun.env.KONSTIT_CONFIG_GLOBAL = 'environment';
+    const previous = Bun.env['KONSTIT_CONFIG_GLOBAL'];
+    Bun.env['KONSTIT_CONFIG_GLOBAL'] = 'environment';
     try {
       const globalValue = option('profile', parsers.string, {
         global: true,
@@ -184,9 +184,9 @@ describe('caller supplied config and value sources', () => {
       }
     } finally {
       if (previous === undefined) {
-        delete Bun.env.KONSTIT_CONFIG_GLOBAL;
+        delete Bun.env['KONSTIT_CONFIG_GLOBAL'];
       } else {
-        Bun.env.KONSTIT_CONFIG_GLOBAL = previous;
+        Bun.env['KONSTIT_CONFIG_GLOBAL'] = previous;
       }
     }
   });
@@ -567,8 +567,8 @@ describe('caller supplied config and value sources', () => {
   });
 
   test('NO_COLOR suppresses --color without changing paired-switch conflicts', () => {
-    const previous = Bun.env.NO_COLOR;
-    Bun.env.NO_COLOR = '';
+    const previous = Bun.env['NO_COLOR'];
+    Bun.env['NO_COLOR'] = '';
     try {
       const color = colorFlag('color');
       const cli = command('tool', { args: [color] });
@@ -600,9 +600,9 @@ describe('caller supplied config and value sources', () => {
       expect(fromSwitch.format).toBe('text');
     } finally {
       if (previous === undefined) {
-        delete Bun.env.NO_COLOR;
+        delete Bun.env['NO_COLOR'];
       } else {
-        Bun.env.NO_COLOR = previous;
+        Bun.env['NO_COLOR'] = previous;
       }
     }
   });

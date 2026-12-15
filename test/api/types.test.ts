@@ -22,9 +22,9 @@ const integerRangeOptions: RangeParserOptions = { integer: true };
 const integerRangeCli = command('bounded', {
   args: [option('port', parsers.range(1, 65_535, integerRangeOptions), { required: true })],
 });
-type _IntegerRangeOutputIsExact = Expect<Equal<Infer<typeof integerRangeCli>['port'], number>>;
+export type _IntegerRangeOutputIsExact = Expect<Equal<Infer<typeof integerRangeCli>['port'], number>>;
 
-function _checkIntegerRangeOptions() {
+export function _checkIntegerRangeOptions() {
   // @ts-expect-error integer mode accepts only a boolean
   parsers.range(1, 10, { integer: 'true' });
 }
@@ -58,9 +58,9 @@ type Expected = {
     | { readonly name: 'remote'; readonly args: { readonly url: string; }; };
 };
 
-type _ResultIsExact = Expect<Equal<Actual, Expected>>;
+export type _ResultIsExact = Expect<Equal<Actual, Expected>>;
 
-function _checkConditionalRequiredArguments() {
+export function _checkConditionalRequiredArguments() {
   const profile = option('profile', parsers.string, { global: true, required: true });
   const input = option('input', parsers.string, { required: 'without-subcommand' });
   const bounds = option('bounds', parsers.integer, { required: 'without-subcommand', numArgs: 2 });
@@ -68,47 +68,47 @@ function _checkConditionalRequiredArguments() {
   const child = command('clean', {
     handler: (_args, ctx) => {
       const global = ctx.global(profile);
-      type _GlobalIsRequired = Expect<Equal<typeof global, string>>;
+      true satisfies Expect<Equal<typeof global, string>>;
     },
   });
   const cli = command('tool', {
     args: [profile, input, bounds, label],
     subcommands: [child],
     handler: ({ input, bounds, label, subcommand }) => {
-      type _DirectInput = Expect<Equal<typeof input, string>>;
-      type _DirectTuple = Expect<Equal<typeof bounds, readonly [number, number]>>;
-      type _DirectValueIsOptional = Expect<Equal<typeof label, string | undefined>>;
-      type _NoSubcommand = Expect<Equal<typeof subcommand, undefined>>;
+      true satisfies Expect<Equal<typeof input, string>>;
+      true satisfies Expect<Equal<typeof bounds, readonly [number, number]>>;
+      true satisfies Expect<Equal<typeof label, string | undefined>>;
+      true satisfies Expect<Equal<typeof subcommand, undefined>>;
     },
     validate: (value) => {
       if (value.subcommand === undefined) {
-        type _DirectInput = Expect<Equal<typeof value.input, string>>;
+        true satisfies Expect<Equal<typeof value.input, string>>;
       } else {
-        type _ChildInput = Expect<Equal<typeof value.input, string | undefined>>;
-        type _ChildGlobal = Expect<Equal<typeof value.profile, string>>;
+        true satisfies Expect<Equal<typeof value.input, string | undefined>>;
+        true satisfies Expect<Equal<typeof value.profile, string>>;
       }
     },
   });
   const result = cli.tryParse([]);
   if (result.type === 'value') {
     const { value } = result;
-    type _GlobalAcrossBranches = Expect<Equal<typeof value.profile, string>>;
+    true satisfies Expect<Equal<typeof value.profile, string>>;
     if (value.subcommand === undefined) {
-      type _DirectInput = Expect<Equal<typeof value.input, string>>;
-      type _DirectTuple = Expect<Equal<typeof value.bounds, readonly [number, number]>>;
+      true satisfies Expect<Equal<typeof value.input, string>>;
+      true satisfies Expect<Equal<typeof value.bounds, readonly [number, number]>>;
     } else {
-      type _ChildInput = Expect<Equal<typeof value.input, string | undefined>>;
-      type _ChildTuple = Expect<Equal<typeof value.bounds, readonly [number, number] | undefined>>;
-      type _Subcommand = Expect<Equal<typeof value.subcommand.name, 'clean'>>;
+      true satisfies Expect<Equal<typeof value.input, string | undefined>>;
+      true satisfies Expect<Equal<typeof value.bounds, readonly [number, number] | undefined>>;
+      true satisfies Expect<Equal<typeof value.subcommand.name, 'clean'>>;
     }
   }
   const leaf = command('leaf', { args: [input] });
-  type _LeafInput = Expect<Equal<Infer<typeof leaf>['input'], string>>;
+  true satisfies Expect<Equal<Infer<typeof leaf>['input'], string>>;
   const nested = command('nested', { subcommands: [cli], subcommandRequired: true });
-  type _NestedInput = Expect<Equal<Infer<typeof nested>['subcommand']['args'], Infer<typeof cli>>>;
+  true satisfies Expect<Equal<Infer<typeof nested>['subcommand']['args'], Infer<typeof cli>>>;
   const forwarding = command('forwarding', { args: [input], subcommands: [child], subcommandRequired: true });
-  type _SubcommandAlwaysSelected = Expect<Equal<Infer<typeof forwarding>['subcommand']['name'], 'clean'>>;
-  type _ForwardingInput = Expect<Equal<Infer<typeof forwarding>['input'], string | undefined>>;
+  true satisfies Expect<Equal<Infer<typeof forwarding>['subcommand']['name'], 'clean'>>;
+  true satisfies Expect<Equal<Infer<typeof forwarding>['input'], string | undefined>>;
 
   // @ts-expect-error globals are required independently of subcommand selection
   option('scoped-global', parsers.string, { global: true, required: 'without-subcommand' });
@@ -132,9 +132,9 @@ const initializedCli = command('release', {
   ],
   defaultToHelp: true,
   handler: ({ port, dryRun, subcommand }) => {
-    const _typedPort: number = port;
-    const _typedDryRun: boolean = dryRun;
-    const _typedSubcommand: InitializedExpected['subcommand'] = subcommand;
+    port satisfies number;
+    dryRun satisfies boolean;
+    subcommand satisfies InitializedExpected['subcommand'];
   },
 });
 
@@ -147,7 +147,7 @@ type InitializedExpected = {
     | { readonly name: 'remote'; readonly args: { readonly url: string; }; }
     | undefined;
 };
-type _InitializerResultIsExact = Expect<
+export type _InitializerResultIsExact = Expect<
   Equal<InitializedActual, InitializedExpected>
 >;
 
@@ -155,7 +155,7 @@ const requiredSubcommandHandler = command('required-handler', {
   subcommands: [command('child', { args: [flag('force')] })],
   subcommandRequired: true,
   handler: ({ subcommand }) => {
-    type _HandlerSubcommandIsRequired = Expect<
+    true satisfies Expect<
       Equal<
         typeof subcommand,
         {
@@ -164,11 +164,11 @@ const requiredSubcommandHandler = command('required-handler', {
         }
       >
     >;
-    const _childName: 'child' = subcommand.name;
-    const _force: boolean = subcommand.args.force;
+    subcommand.name satisfies 'child';
+    subcommand.args.force satisfies boolean;
   },
 });
-type _RequiredHandlerResultIsExact = Expect<
+export type _RequiredHandlerResultIsExact = Expect<
   Equal<
     Infer<typeof requiredSubcommandHandler>,
     {
@@ -199,10 +199,10 @@ const configuredArgumentsCli = command('configured-arguments', {
     option('fallback', colorParser),
   ],
   handler: ({ color, fallback }, context) => {
-    const _typedColor: 'auto' | 'always' | 'never' = color;
-    const _typedFallback: 'auto' | 'always' | 'never' | undefined = fallback;
-    const _typedVerbose: number = context.global(configuredVerbose);
-    const _typedOutputColor: boolean = context.global(configuredOutputColor);
+    color satisfies 'auto' | 'always' | 'never';
+    fallback satisfies 'auto' | 'always' | 'never' | undefined;
+    context.global(configuredVerbose) satisfies number;
+    context.global(configuredOutputColor) satisfies boolean;
   },
 });
 
@@ -213,7 +213,7 @@ type ConfiguredArgumentsExpected = {
   readonly outputColor: boolean;
   readonly fallback: 'auto' | 'always' | 'never' | undefined;
 };
-type _ConfiguredArgumentsAreExact = Expect<
+export type _ConfiguredArgumentsAreExact = Expect<
   Equal<ConfiguredArgumentsActual, ConfiguredArgumentsExpected>
 >;
 
@@ -226,7 +226,7 @@ const requiredDefinedParser = command('required-defined-parser', {
     ),
   ],
 });
-type _RequiredParserValueIsDefined = Expect<
+export type _RequiredParserValueIsDefined = Expect<
   Equal<Infer<typeof requiredDefinedParser>['value'], string>
 >;
 
@@ -244,12 +244,12 @@ const advancedConfiguredCli = command('advanced-configured', {
     flag('debug'),
   ],
   handler: ({ pair, points, values, maybe, mode, command }) => {
-    const _typedPair: readonly [string, string] = pair;
-    const _typedPoints: readonly number[] = points;
-    const _typedValues: readonly number[] | undefined = values;
-    const _typedMaybe: string | undefined = maybe;
-    const _typedMode: 'fast' | 'safe' | undefined = mode;
-    const _typedCommand: readonly string[] = command;
+    pair satisfies readonly [string, string];
+    points satisfies readonly number[];
+    values satisfies readonly number[] | undefined;
+    maybe satisfies string | undefined;
+    mode satisfies 'fast' | 'safe' | undefined;
+    command satisfies readonly string[];
   },
 });
 
@@ -263,7 +263,7 @@ type AdvancedConfiguredExpected = {
   readonly command: readonly string[];
   readonly debug: boolean;
 };
-type _AdvancedConfiguredArgumentsAreExact = Expect<
+export type _AdvancedConfiguredArgumentsAreExact = Expect<
   Equal<AdvancedConfiguredActual, AdvancedConfiguredExpected>
 >;
 
@@ -271,7 +271,7 @@ const broadOptions = {} as OptionOptions<string>;
 const broadConfiguredCli = command('broad-configured', {
   args: [option('value', parsers.string, broadOptions)],
 });
-type _BroadConfiguredOutputIsSafe = Expect<
+export type _BroadConfiguredOutputIsSafe = Expect<
   Equal<
     Infer<typeof broadConfiguredCli>['value'],
     string | readonly string[] | undefined
@@ -282,7 +282,7 @@ const optionalPairOptions: { readonly numArgs?: 2; } = { numArgs: 2 };
 const optionalPairCli = command('optional-pair', {
   args: [option('pair', parsers.string, optionalPairOptions)],
 });
-type _OptionalPairConfigKeepsPrecision = Expect<
+export type _OptionalPairConfigKeepsPrecision = Expect<
   Equal<
     Infer<typeof optionalPairCli>['pair'],
     string | readonly [string, string] | undefined
@@ -293,14 +293,14 @@ const disabledRepeatOptions: { readonly repeatable?: false; } = {};
 const disabledRepeatCli = command('disabled-repeat', {
   args: [option('value', parsers.string, disabledRepeatOptions)],
 });
-type _DisabledOptionalRepeatStaysScalar = Expect<
+export type _DisabledOptionalRepeatStaysScalar = Expect<
   Equal<Infer<typeof disabledRepeatCli>['value'], string | undefined>
 >;
 
 const envScalarCli = command('env', {
   args: [option('port', parsers.integer, { env: 'PORT' })],
 });
-type _EnvScalarIsExact = Expect<
+export type _EnvScalarIsExact = Expect<
   Equal<Infer<typeof envScalarCli>['port'], number | undefined>
 >;
 
@@ -309,23 +309,23 @@ if (parsedOutcome.type !== 'value') {
   throw new Error('expected parsed arguments');
 }
 const parsed = parsedOutcome.value;
-const _port: number = parsed.port;
-const _mode: 'dev' | 'prod' = parsed.mode;
-const _labels: readonly string[] = parsed.labels;
+parsed.port satisfies number;
+parsed.mode satisfies 'dev' | 'prod';
+parsed.labels satisfies readonly string[];
 
 switch (parsed.subcommand.name) {
   case 'init': {
-    const _bare: boolean = parsed.subcommand.args.bare;
+    parsed.subcommand.args.bare satisfies boolean;
     break;
   }
   case 'remote': {
-    const _url: string = parsed.subcommand.args.url;
+    parsed.subcommand.args.url satisfies string;
     break;
   }
 }
 
 const shell: CompletionShell = completionShells[0];
-const _completionScript: string = generateCompletion(typedCli, shell);
+generateCompletion(typedCli, shell) satisfies string;
 
 const advanced = command('advanced', {
   args: [
@@ -345,11 +345,11 @@ if (advancedOutcome.type !== 'value') {
   throw new Error('expected parsed arguments');
 }
 const advancedResult = advancedOutcome.value;
-const _pair: readonly [string, string] = advancedResult.pair;
-const _points: readonly number[] = advancedResult.points;
-const _values: readonly number[] | undefined = advancedResult.values;
-const _advancedMode: 'fast' | 'safe' | undefined = advancedResult.mode;
-const _trailingCommand: readonly string[] = advancedResult.command;
+advancedResult.pair satisfies readonly [string, string];
+advancedResult.points satisfies readonly number[];
+advancedResult.values satisfies readonly number[] | undefined;
+advancedResult.mode satisfies 'fast' | 'safe' | undefined;
+advancedResult.command satisfies readonly string[];
 
 type HandlerArguments = {
   readonly port: number;
@@ -363,15 +363,15 @@ const handlerCommand = command('handler', {
     flag('verbose'),
   ],
   handler: (args) => {
-    type _HandlerArgsAreExact = Expect<Equal<typeof args, HandlerArguments>>;
+    true satisfies Expect<Equal<typeof args, HandlerArguments>>;
     const { port, mode, verbose } = args;
-    const _typedPort: number = port;
-    const _typedMode: 'dev' | 'prod' = mode;
-    const _typedVerbose: boolean = verbose;
+    port satisfies number;
+    mode satisfies 'dev' | 'prod';
+    verbose satisfies boolean;
     return 4;
   },
 });
-type _HandlerKeepsCommandResult = Expect<
+export type _HandlerKeepsCommandResult = Expect<
   Equal<Infer<typeof handlerCommand>, HandlerArguments>
 >;
 
@@ -383,22 +383,22 @@ const asyncHandlerCommand = command('async-handler', {
 const nestedHandler = command('serve', {
   args: [option('port', parsers.integer, { required: true })],
   handler: ({ port }) => {
-    const _typedPort: number = port;
+    port satisfies number;
   },
 });
 const handlerRoot = command('tool', {
   args: [flag('verbose')],
   subcommands: [nestedHandler],
   handler: ({ verbose }) => {
-    const _typedVerbose: boolean = verbose;
+    verbose satisfies boolean;
   },
 });
 
-function _checkCommandConfigurationAndRunTypes() {
-  const _defaultArgvExitCode: Promise<number> = handlerCommand.run();
-  const _syncExitCode: Promise<number> = handlerCommand.run(['--port', '3000']);
-  const _asyncExitCode: Promise<number> = asyncHandlerCommand.run(['ok']);
-  const _nestedExitCode: Promise<number> = handlerRoot.run(['serve', '--port', '3000']);
+export function _checkCommandConfigurationAndRunTypes() {
+  void (handlerCommand.run() satisfies Promise<number>);
+  void (handlerCommand.run(['--port', '3000']) satisfies Promise<number>);
+  void (asyncHandlerCommand.run(['ok']) satisfies Promise<number>);
+  void (handlerRoot.run(['serve', '--port', '3000']) satisfies Promise<number>);
   // @ts-expect-error parse requires explicit argv
   typedCli.parse();
   // @ts-expect-error tryParse requires explicit argv
@@ -449,9 +449,7 @@ function _checkCommandConfigurationAndRunTypes() {
     default: 'sometimes',
   });
   // @ts-expect-error undefined is not a valid string default
-  option('undefined-default', parsers.string, {
-    default: undefined,
-  });
+  option('undefined-default', parsers.string, { default: undefined });
   option(
     'bad-parser-order', // @ts-expect-error argument configuration cannot replace the positional parser
     { default: 'auto' },

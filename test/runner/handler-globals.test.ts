@@ -43,7 +43,7 @@ describe('typed handler globals', () => {
     const serve = command('serve', {
       args: [option('port', parsers.integer, { required: true })],
       handler: (args, context) => {
-        type _ArgsAreExact = Expect<
+        true satisfies Expect<
           Equal<typeof args, {
             readonly port: number;
           }>
@@ -89,7 +89,7 @@ describe('typed handler globals', () => {
   });
 });
 
-function _checkHandlerGlobalArgumentTypes() {
+export function _checkHandlerGlobalArgumentTypes() {
   const local = option('local');
   const explicitlyLocal = option('explicitlyLocal', parsers.string, {
     global: false,

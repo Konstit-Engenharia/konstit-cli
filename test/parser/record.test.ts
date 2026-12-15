@@ -32,21 +32,21 @@ const cli = command('jobs', {
 });
 
 type Limits = { readonly web?: 'auto' | number; readonly api?: 'auto' | number; readonly legacy?: 'auto' | number; };
-type _Limits = Expect<Equal<typeof limits, ValueParser<Limits>>>;
-type _Occurrences = Expect<Equal<Infer<typeof cli>['limits'], readonly Limits[]>>;
+export type _Limits = Expect<Equal<typeof limits, ValueParser<Limits>>>;
+export type _Occurrences = Expect<Equal<Infer<typeof cli>['limits'], readonly Limits[]>>;
 
-function _recordTypes() {
+export function _recordTypes() {
   // @ts-expect-error keys must parse to strings
   parsers.record(parsers.integer, parsers.string);
   // @ts-expect-error the value must be a parser
   parsers.record(parsers.string, 'integer');
   const result = limits.parse('web=4');
   // @ts-expect-error an individual queue can be absent
-  const _api: number | 'auto' = result.api;
+  result.api satisfies number | 'auto';
   // @ts-expect-error parsed records are immutable
   result.web = 1;
   // @ts-expect-error undeclared keys are excluded
-  const _unknown = result.unknown;
+  return result.unknown;
 }
 
 test('returns a frozen, sparse record with canonical keys and typed values', () => {

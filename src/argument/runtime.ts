@@ -429,27 +429,27 @@ export function validateArgumentOptionKeys(
       throw new TypeError(`${kind} argument option '${key}' must be a string`);
     }
   }
-  if (configured.helpHeading === '') {
+  if (configured['helpHeading'] === '') {
     throw new TypeError(`${kind} argument option 'helpHeading' cannot be empty`);
   }
-  if (configured.output !== undefined && configured.output !== 'scalar') {
+  if (configured['output'] !== undefined && configured['output'] !== 'scalar') {
     throw new TypeError(`${kind} argument option 'output' must be 'scalar'`);
   }
   if (
-    configured.prompt !== undefined
-    && typeof configured.prompt !== 'boolean'
-    && typeof configured.prompt !== 'string'
+    configured['prompt'] !== undefined
+    && typeof configured['prompt'] !== 'boolean'
+    && typeof configured['prompt'] !== 'string'
   ) {
     throw new TypeError(`${kind} argument option 'prompt' must be a boolean or string`);
   }
   if (
-    configured.required !== undefined
-    && typeof configured.required !== 'boolean'
-    && configured.required !== 'without-subcommand'
+    configured['required'] !== undefined
+    && typeof configured['required'] !== 'boolean'
+    && configured['required'] !== 'without-subcommand'
   ) {
     throw new TypeError(`${kind} argument option 'required' must be a boolean or 'without-subcommand'`);
   }
-  if (typeof configured.helpHeading === 'string' && /[\r\n]/u.test(configured.helpHeading)) {
+  if (typeof configured['helpHeading'] === 'string' && /[\r\n]/u.test(configured['helpHeading'])) {
     throw new TypeError(`${kind} argument option 'helpHeading' cannot contain line breaks`);
   }
   for (
@@ -471,43 +471,43 @@ export function validateArgumentOptionKeys(
       throw new TypeError(`${kind} argument option '${key}' must be a boolean`);
     }
   }
-  if (configured.short !== undefined) {
-    if (typeof configured.short !== 'string') {
+  if (configured['short'] !== undefined) {
+    if (typeof configured['short'] !== 'string') {
       throw new TypeError(`${kind} argument option 'short' must be a string`);
     }
-    if (configured.short.length !== 1 || configured.short === '-') {
+    if (configured['short'].length !== 1 || configured['short'] === '-') {
       throw new TypeError('A short option must be one UTF-16 character other than \'-\'');
     }
   }
-  if (configured.aliases !== undefined) {
+  if (configured['aliases'] !== undefined) {
     if (
-      !Array.isArray(configured.aliases)
-      || configured.aliases.some((alias) => typeof alias !== 'string')
+      !Array.isArray(configured['aliases'])
+      || configured['aliases'].some((alias) => typeof alias !== 'string')
     ) {
       throw new TypeError(`${kind} argument option 'aliases' must be an array of strings`);
     }
   }
   validateDeprecatedAliases(
-    configured.deprecatedAliases,
-    (configured.aliases ?? []) as readonly string[],
+    configured['deprecatedAliases'],
+    (configured['aliases'] ?? []) as readonly string[],
   );
   if (
-    configured.valueHint !== undefined
-    && configured.valueHint !== 'file'
-    && configured.valueHint !== 'directory'
+    configured['valueHint'] !== undefined
+    && configured['valueHint'] !== 'file'
+    && configured['valueHint'] !== 'directory'
   ) {
     throw new TypeError(
       `${kind} argument option 'valueHint' must be 'file' or 'directory'`,
     );
   }
-  if (configured.complete !== undefined && typeof configured.complete !== 'function') {
+  if (configured['complete'] !== undefined && typeof configured['complete'] !== 'function') {
     throw new TypeError(`${kind} argument option 'complete' must be a function`);
   }
-  if (configured.numArgs !== undefined) {
-    if (typeof configured.numArgs === 'number') {
-      validateValueCount(configured.numArgs, configured.numArgs);
+  if (configured['numArgs'] !== undefined) {
+    if (typeof configured['numArgs'] === 'number') {
+      validateValueCount(configured['numArgs'], configured['numArgs']);
     } else {
-      const range = configured.numArgs;
+      const range = configured['numArgs'];
       if (range === null || typeof range !== 'object' || Array.isArray(range)) {
         throw new TypeError(
           `${kind} argument option 'numArgs' must be a number or range object`,

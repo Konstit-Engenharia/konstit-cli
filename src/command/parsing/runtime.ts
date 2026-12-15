@@ -389,7 +389,7 @@ function parseDefinition(
     definition.subcommands.length > 0
     || definition.externalSubcommand !== undefined
   ) {
-    state.values.subcommand = state.subcommand;
+    state.values['subcommand'] = state.subcommand;
   }
   for (const value of Object.values(state.values)) {
     if (Array.isArray(value)) {

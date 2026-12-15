@@ -26,7 +26,7 @@ type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends (<Va
   : false;
 type Expect<Value extends true> = Value;
 
-type _CasingOption = Expect<Equal<CommandOptions['camelCaseArgs'], boolean | undefined>>;
+export type _CasingOption = Expect<Equal<CommandOptions['camelCaseArgs'], boolean | undefined>>;
 
 test('camelCases handler keys and keeps parsed and validated arguments canonical', async () => {
   const maximum = option('max-value', parsers.integer, { required: true });
@@ -40,9 +40,9 @@ test('camelCases handler keys and keeps parsed and validated arguments canonical
       expect(args.dry_run).toBe(true);
     },
     handler(args) {
-      type _Handler = Expect<Equal<InferHandlerArgs<typeof cli>, typeof args>>;
-      type _Keys = Expect<Equal<keyof typeof args, 'maxValue' | 'rawPayload' | 'dryRun' | 'mixedName' | 'plain'>>;
-      type _Maximum = Expect<Equal<typeof args.maxValue, number>>;
+      true satisfies Expect<Equal<InferHandlerArgs<typeof cli>, typeof args>>;
+      true satisfies Expect<Equal<keyof typeof args, 'maxValue' | 'rawPayload' | 'dryRun' | 'mixedName' | 'plain'>>;
+      true satisfies Expect<Equal<typeof args.maxValue, number>>;
       expect(Object.isFrozen(args)).toBe(true);
       expect(getValueSource(args, 'maxValue')).toBe('cli');
       expect(getValueSource(args, maximum)).toBe('cli');
@@ -50,7 +50,7 @@ test('camelCases handler keys and keeps parsed and validated arguments canonical
       observed.push(args);
     },
   });
-  type _ParsedKeys = Expect<Equal<keyof Infer<typeof cli>, 'max-value' | 'raw_payload' | 'dry_run' | 'mixed-_name' | 'plain'>>;
+  true satisfies Expect<Equal<keyof Infer<typeof cli>, 'max-value' | 'raw_payload' | 'dry_run' | 'mixed-_name' | 'plain'>>;
   const argv = ['--max-value', '5', '--raw-payload', 'data', '--dry-run'];
   const parsed = cli.tryParse(argv);
   const expectedParsed = { 'max-value': 5, 'raw_payload': { inner_key: 'data' }, 'dry_run': true, 'mixed-_name': false, 'plain': false };
@@ -109,7 +109,7 @@ test('infers the direct handler signature separately from subcommand parse resul
     camelCaseArgs: false,
     args: [option('zip-entry'), option('skip_rows', parsers.integer, { default: 0 })],
     handler(args): void {
-      type _Child = Expect<Equal<typeof args, InferHandlerArgs<typeof child>>>;
+      true satisfies Expect<Equal<typeof args, InferHandlerArgs<typeof child>>>;
       expect(args.skip_rows).toBe(0);
     },
   });
@@ -118,8 +118,8 @@ test('infers the direct handler signature separately from subcommand parse resul
     args: [option('input-ids', parsers.list(parsers.integer), { required: 'without-subcommand' })],
     subcommands: [child],
     handler(args): void {
-      type _Root = Expect<Equal<typeof args, InferHandlerArgs<typeof root>>>;
-      type _First = Expect<Equal<typeof args.inputIds[0], number>>;
+      true satisfies Expect<Equal<typeof args, InferHandlerArgs<typeof root>>>;
+      true satisfies Expect<Equal<typeof args.inputIds[0], number>>;
       expect(args.subcommand).toBeUndefined();
     },
   });
@@ -133,14 +133,14 @@ test('keeps both handler shapes when a true casing option can be omitted', async
       ...settings,
       args: [option('select-ids', parsers.list(parsers.integer), { required: true })],
       handler(args): number {
-        type _SameShape = Expect<Equal<typeof args, InferHandlerArgs<typeof cli>>>;
+        true satisfies Expect<Equal<typeof args, InferHandlerArgs<typeof cli>>>;
         return 'selectIds' in args ? args.selectIds[0] : args['select-ids'][1] ?? 0;
       },
     });
     return cli;
   };
   type Ids = readonly [number, ...number[]];
-  type _Both = Expect<
+  true satisfies Expect<
     Equal<InferHandlerArgs<ReturnType<typeof configure>>, { readonly selectIds: Ids; } | { readonly 'select-ids': Ids; }>
   >;
   expect(await configure({ camelCaseArgs: true }).run(['--select-ids', '3,4'])).toBe(3);

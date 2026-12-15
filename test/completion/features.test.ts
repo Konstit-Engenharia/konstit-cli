@@ -55,17 +55,17 @@ describe('completion feature integration', () => {
 
     try {
       await resolveDynamicCompletion(cli, ['--target', '']);
-      expect(contexts.at(-1)?.values.tags).toEqual(['default']);
+      expect(contexts.at(-1)?.values['tags']).toEqual(['default']);
 
       Bun.env[environmentName] = 'environment';
       await resolveDynamicCompletion(cli, ['--target', '']);
-      expect(contexts.at(-1)?.values.tags).toEqual(['environment']);
-      expect(contexts.at(-1)?.rawValues.tags).toEqual(['environment']);
+      expect(contexts.at(-1)?.values['tags']).toEqual(['environment']);
+      expect(contexts.at(-1)?.rawValues['tags']).toEqual(['environment']);
 
       await resolveDynamicCompletion(cli, ['--tags', 'cli', '--target', '']);
-      expect(contexts.at(-1)?.values.tags).toEqual(['cli']);
-      expect(contexts.at(-1)?.rawValues.tags).toEqual(['cli']);
-      expect(contexts.at(-1)?.values.target).toBeUndefined();
+      expect(contexts.at(-1)?.values['tags']).toEqual(['cli']);
+      expect(contexts.at(-1)?.rawValues['tags']).toEqual(['cli']);
+      expect(contexts.at(-1)?.values['target']).toBeUndefined();
     } finally {
       if (previous === undefined) {
         delete Bun.env[environmentName];
@@ -119,10 +119,10 @@ describe('completion feature integration', () => {
 
     expect(result.argument?.name).toBe('target');
     expect(contexts).toHaveLength(1);
-    expect(contexts[0]?.values.pair).toEqual(['third', 'fourth']);
-    expect(contexts[0]?.rawValues.pair).toEqual(['third', 'fourth']);
-    expect(contexts[0]?.values.mode).toBe('auto');
-    expect(contexts[0]?.rawValues.mode).toEqual([]);
+    expect(contexts[0]?.values['pair']).toEqual(['third', 'fourth']);
+    expect(contexts[0]?.rawValues['pair']).toEqual(['third', 'fourth']);
+    expect(contexts[0]?.values['mode']).toBe('auto');
+    expect(contexts[0]?.rawValues['mode']).toEqual([]);
   });
 
   test('completes canonical enum values with descriptions, aliases, hidden values, and case folding', async () => {
@@ -220,9 +220,9 @@ describe('completion feature integration', () => {
         '',
       ]);
       expect(result.argument?.name).toBe('target');
-      expect(received?.values.optional).toEqual(index === 0 ? undefined : []);
-      expect(received?.rawValues.optional).toEqual([]);
-      expect(received?.values.derived).toBe('explicit');
+      expect(received?.values['optional']).toEqual(index === 0 ? undefined : []);
+      expect(received?.rawValues['optional']).toEqual([]);
+      expect(received?.values['derived']).toBe('explicit');
     }
   });
 
@@ -268,9 +268,9 @@ describe('completion feature integration', () => {
 
     expect(result.commandPath).toEqual(['scoped-completion', 'child']);
     expect(result.argument?.name).toBe('target');
-    expect(received?.values.intermediate).toBe('child-local');
-    expect(received?.values.mode).toBe('release');
-    expect(received?.values.output).toBe('global-output');
+    expect(received?.values['intermediate']).toBe('child-local');
+    expect(received?.values['mode']).toBe('release');
+    expect(received?.values['output']).toBe('global-output');
   });
 
   test('renders static descriptions and shell-safe values for generated completions', () => {

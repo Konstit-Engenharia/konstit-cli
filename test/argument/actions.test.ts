@@ -151,7 +151,7 @@ describe('optional value arity', () => {
   });
 });
 
-function _checkArgumentActionTypes() {
+export function _checkArgumentActionTypes() {
   const acceptsGlobal = <Global extends AnyGlobalArgument>(argument: Global): Global => argument;
   acceptsGlobal(option('profile', parsers.string, { global: true }));
   acceptsGlobal(option('profile', parsers.string, {

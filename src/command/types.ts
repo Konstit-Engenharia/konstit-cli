@@ -363,7 +363,7 @@ type ConfigFields<Arguments extends AnyArgument> = [Arguments] extends [never] ?
 type ConfigNode<
   Cli extends AnyCommand,
   Inherited extends AnyArgument = never,
-  Local extends AnyArgument = Cli extends { readonly [configArgumentsKey]?: infer Args extends AnyArgument; } ? Args : AnyArgument,
+  Local extends AnyArgument = Cli extends { readonly [configArgumentsKey]?: infer Args; } ? Extract<Args, AnyArgument> : AnyArgument,
   Children = Cli[typeof commandTypeKey][2],
 > = {
   readonly values?: ConfigFields<Local | Inherited>;

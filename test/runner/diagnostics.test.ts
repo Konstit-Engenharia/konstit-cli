@@ -177,7 +177,7 @@ test('serializes parser failures as one JSON diagnostic', async () => {
     exitCode: 2,
     commandPath: ['tool'],
   });
-  expect(typeof diagnostic.message).toBe('string');
+  expect(typeof diagnostic['message']).toBe('string');
 
   const stderr: string[] = [];
   expect(

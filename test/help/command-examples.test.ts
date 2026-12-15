@@ -17,7 +17,7 @@ import {
 } from '../../src';
 import { invoke } from '../../src/testing';
 
-function _checkCommandExampleTypes() {
+export function _checkCommandExampleTypes() {
   const args = [
     positional('input', parsers.string, { required: true }),
     option('mode', parsers.enum(['fast', 'safe'])),
@@ -251,13 +251,14 @@ const requiredScalarPath = command('open-file', {
 });
 const optionalScalarPath = command('open-file', { args: [positional('path', scalarPath, scalarPathOptions)] });
 
-function _checkScalarPathExamples() {
-  function _checkOutputs(
-    required: Infer<typeof requiredScalarPath>['path'],
-    optional: Infer<typeof optionalScalarPath>['path'],
-  ): [string, string | undefined] {
-    return [required, optional];
-  }
+export function _checkScalarPathOutputs(
+  required: Infer<typeof requiredScalarPath>['path'],
+  optional: Infer<typeof optionalScalarPath>['path'],
+): [string, string | undefined] {
+  return [required, optional];
+}
+
+export function _checkScalarPathExamples() {
   command('open-file', {
     args: [positional('path', scalarPath, scalarPathOptions)],
     // @ts-expect-error a scalar positional example accepts a single value

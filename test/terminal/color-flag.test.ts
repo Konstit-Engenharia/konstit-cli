@@ -34,8 +34,8 @@ async function withColorEnvironment<Value>(
   environment: ColorEnvironment,
   callback: () => Value | PromiseLike<Value>,
 ): Promise<Value> {
-  const previousNoColor = Bun.env.NO_COLOR;
-  const previousTerm = Bun.env.TERM;
+  const previousNoColor = Bun.env['NO_COLOR'];
+  const previousTerm = Bun.env['TERM'];
   const stdoutTTY = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY');
   const stderrTTY = Object.getOwnPropertyDescriptor(process.stderr, 'isTTY');
   const stdoutDepth = Object.getOwnPropertyDescriptor(process.stdout, 'getColorDepth');
@@ -225,10 +225,10 @@ describe('color flag', () => {
 
   test('snapshots LS_COLORS before warnings and reads a fresh setting for each execution', async () => {
     await withColorEnvironment({ noColor: null, term: 'dumb' }, async () => {
-      const previous = Bun.env.LS_COLORS;
+      const previous = Bun.env['LS_COLORS'];
       const output: string[] = [];
       try {
-        Bun.env.LS_COLORS = '*.csv=31';
+        Bun.env['LS_COLORS'] = '*.csv=31';
         const cli = command('tool', {
           deprecated: 'Use next.',
           handler: (_args, { style }) => {
@@ -238,7 +238,7 @@ describe('color flag', () => {
         const options = {
           color: true,
           onWarning: () => {
-            Bun.env.LS_COLORS = '*.csv=32';
+            Bun.env['LS_COLORS'] = '*.csv=32';
           },
         };
         expect(await cli.run({ ...options, argv: [] })).toBe(0);
@@ -302,7 +302,7 @@ describe('color flag', () => {
 
   test('initializes dynamic completion color from terminal capabilities', async () => {
     const cli = command('tool', {
-      args: [colorFlag('color'), option('query', parsers.string, { complete: ({ values }) => [String(values.color)] })],
+      args: [colorFlag('color'), option('query', parsers.string, { complete: ({ values }) => [String(values['color'])] })],
     });
     await withColorEnvironment({ noColor: null, term: 'xterm', stdoutTTY: true }, async () => {
       expect((await resolveDynamicCompletion(cli, ['--query', ''])).candidates).toEqual([{ value: 'true' }]);
@@ -520,13 +520,13 @@ describe('color flag', () => {
 
     await withColorEnvironment({ noColor: null, term: 'dumb' }, async () => {
       await resolveDynamicCompletion(cli, ['--color', '--query', '']);
-      expect(context?.values.color).toBe(true);
+      expect(context?.values['color']).toBe(true);
       await resolveDynamicCompletion(cli, ['--no-color', '--query', '']);
-      expect(context?.values.color).toBe(false);
+      expect(context?.values['color']).toBe(false);
     });
     await withColorEnvironment({ noColor: '', term: 'xterm-256color' }, async () => {
       await resolveDynamicCompletion(cli, ['--color', '--query', '']);
-      expect(context?.values.color).toBe(false);
+      expect(context?.values['color']).toBe(false);
     });
   });
 });

@@ -204,16 +204,16 @@ describe('default and external subcommands', () => {
       externalSubcommand: (name) => name === 'remote' ? remote : undefined,
       validate: (value) => {
         if (value.subcommand?.name === 'remote') {
-          const _verbose: boolean = value.subcommand.args.verbose;
+          value.subcommand.args.verbose satisfies boolean;
         }
       },
       handler: (value) => {
         if (value.subcommand?.name === 'remote') {
-          const _verbose: boolean = value.subcommand.args.verbose;
+          value.subcommand.args.verbose satisfies boolean;
         }
       },
     });
-    type _ExternalResult = Expect<
+    true satisfies Expect<
       Equal<
         Infer<typeof cli>['subcommand'],
         | { readonly name: 'status'; readonly args: Record<never, never>; }
@@ -271,7 +271,7 @@ describe('default and external subcommands', () => {
       args: [option('input', parsers.string, { required: 'without-subcommand' })],
       externalSubcommand,
     });
-    type _ExternalInput = Expect<Equal<Extract<Infer<typeof direct>, { subcommand: { name: 'report'; }; }>['input'], string | undefined>>;
+    true satisfies Expect<Equal<Extract<Infer<typeof direct>, { subcommand: { name: 'report'; }; }>['input'], string | undefined>>;
     expect(direct.tryParse(['report'])).toMatchObject({ type: 'value', value: { input: undefined, subcommand: { name: 'report' } } });
   });
 

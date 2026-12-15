@@ -355,7 +355,7 @@ describe('advanced argument relations', () => {
   });
 });
 
-function _checkRelationTypes() {
+export function _checkRelationTypes() {
   command('bad-value', {
     args: [
       option('mode', parsers.enum(['dev', 'prod'])),

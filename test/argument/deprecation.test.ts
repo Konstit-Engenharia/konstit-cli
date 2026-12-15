@@ -152,8 +152,8 @@ test('collects command, exact alias, positional, short, and long argument warnin
 });
 
 test('does not warn for omitted arguments, defaults, environment, or inferred alias prefixes', () => {
-  const previous = Bun.env.KONSTIT_DEPRECATED_VALUE;
-  Bun.env.KONSTIT_DEPRECATED_VALUE = 'from-env';
+  const previous = Bun.env['KONSTIT_DEPRECATED_VALUE'];
+  Bun.env['KONSTIT_DEPRECATED_VALUE'] = 'from-env';
   try {
     const cli = command('tool', {
       inferSubcommands: true,
@@ -170,9 +170,9 @@ test('does not warn for omitted arguments, defaults, environment, or inferred al
     expect(getWarnings(cli.parse(['comp']))).toEqual([]);
   } finally {
     if (previous === undefined) {
-      delete Bun.env.KONSTIT_DEPRECATED_VALUE;
+      delete Bun.env['KONSTIT_DEPRECATED_VALUE'];
     } else {
-      Bun.env.KONSTIT_DEPRECATED_VALUE = previous;
+      Bun.env['KONSTIT_DEPRECATED_VALUE'] = previous;
     }
   }
 });

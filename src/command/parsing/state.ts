@@ -46,7 +46,7 @@ export function refreshInheritedSources(
       trackedValueSource(state.argumentStates.get(argument.name)),
     );
   }
-  const nested = subcommand.args.subcommand;
+  const nested = subcommand.args['subcommand'];
   if (
     typeof nested === 'object'
     && nested !== null

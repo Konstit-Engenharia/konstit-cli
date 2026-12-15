@@ -29,7 +29,7 @@ describe('dynamic completion', () => {
           args: [
             option('mode', parsers.enum(['json', 'text']), { short: 'm', aliases: ['format'], describe: 'Output mode' }),
             option('query', parsers.string, {
-              complete: ({ commandPath, values }) => [`${commandPath.join('/')}:${String(values.profile)}:${String(values.mode)}`],
+              complete: ({ commandPath, values }) => [`${commandPath.join('/')}:${String(values['profile'])}:${String(values['mode'])}`],
             }),
             flag('secret', { hide: true }),
             positional('destination', parsers.enum(['north', 'south'])),
@@ -172,8 +172,8 @@ describe('dynamic completion', () => {
         },
       },
     });
-    expect(values?.values.region).toBe('eu-west-1');
-    expect(values?.rawValues.region).toEqual(['eu-west-1']);
+    expect(values?.values['region']).toBe('eu-west-1');
+    expect(values?.rawValues['region']).toEqual(['eu-west-1']);
   });
 
   test('continues completion when a config value is not parseable yet', async () => {
@@ -184,7 +184,7 @@ describe('dynamic completion', () => {
         option('query', parsers.string, {
           complete: ({ values }) => {
             called = true;
-            return values.number === undefined ? ['fallback'] : ['number'];
+            return values['number'] === undefined ? ['fallback'] : ['number'];
           },
         }),
       ],
@@ -204,7 +204,7 @@ describe('dynamic completion', () => {
         option('workspace', parsers.string),
         option('query', parsers.string, {
           complete: (context) => {
-            workspace = context.values.workspace;
+            workspace = context.values['workspace'];
             return ['done'];
           },
         }),
@@ -227,7 +227,7 @@ describe('dynamic completion', () => {
     const leaf = command('leaf', {
       args: [option('query', parsers.string, {
         complete: ({ values }) => {
-          profiles.push(values.profile);
+          profiles.push(values['profile']);
           return ['done'];
         },
       })],
@@ -302,8 +302,8 @@ describe('dynamic completion', () => {
     await resolveDynamicCompletion(cli, ['run', '--query', ''], {
       config: { values: { value: 'parent' } },
     });
-    expect(context?.values.value).toBeUndefined();
-    expect(context?.rawValues.value).toBeUndefined();
+    expect(context?.values['value']).toBeUndefined();
+    expect(context?.rawValues['value']).toBeUndefined();
   });
 
   test('uses configured flags and counters in provider context', async () => {
@@ -327,7 +327,7 @@ describe('dynamic completion', () => {
     await resolveDynamicCompletion(cli, ['--query', ''], { config, env: {} });
     expect(values).toMatchObject({ verbose: true, level: 2, color: true, watch: false });
     await resolveDynamicCompletion(cli, ['--query', ''], { config, env: { NO_COLOR: '' } });
-    expect(values?.color).toBe(false);
+    expect(values?.['color']).toBe(false);
   });
 
   test('resolves static values, aliases, inline options, and global options', async () => {
@@ -456,13 +456,13 @@ describe('dynamic completion', () => {
       ],
     });
     await resolveDynamicCompletion(inlineBoundaryCli, ['--mode', '--query=']);
-    expect(inlineBoundary?.values.mode).toBe('auto');
-    expect(inlineBoundary?.rawValues.mode).toEqual([]);
+    expect(inlineBoundary?.values['mode']).toBe('auto');
+    expect(inlineBoundary?.rawValues['mode']).toEqual([]);
 
     expect(received).toHaveLength(4);
     for (const context of received) {
-      expect(context.values.mode).toBe('auto');
-      expect(context.rawValues.mode).toEqual([]);
+      expect(context.values['mode']).toBe('auto');
+      expect(context.rawValues['mode']).toEqual([]);
     }
 
     let repeated: DynamicCompletionContext | undefined;
@@ -484,8 +484,8 @@ describe('dynamic completion', () => {
       repeatable,
       ['--mode', '--mode', '--target', ''],
     );
-    expect(repeated?.values.mode).toEqual(['auto', 'auto']);
-    expect(repeated?.rawValues.mode).toEqual([]);
+    expect(repeated?.values['mode']).toEqual(['auto', 'auto']);
+    expect(repeated?.rawValues['mode']).toEqual([]);
   });
 
   test('restores overridden values for providers and retains the original words', async () => {
@@ -497,7 +497,7 @@ describe('dynamic completion', () => {
         positional('query', parsers.string, {
           complete: (context) => {
             received = context;
-            return [String(context.values.format)];
+            return [String(context.values['format'])];
           },
         }),
       ],
@@ -507,7 +507,7 @@ describe('dynamic completion', () => {
     const result = await resolveDynamicCompletion(cli, ['--format', 'json', '--reset', 't']);
     expect(result.candidates).toEqual([{ value: 'text' }]);
     expect(received?.values).toMatchObject({ format: 'text', reset: true });
-    expect(received?.rawValues.format).toEqual(['json']);
+    expect(received?.rawValues['format']).toEqual(['json']);
   });
 
   test('applies ancestor overrides to globals supplied after entering a subcommand', async () => {
@@ -532,7 +532,7 @@ describe('dynamic completion', () => {
 
     await resolveDynamicCompletion(cli, ['run', '--format', 'json', '--reset', '']);
     expect(received?.values).toMatchObject({ format: 'text', reset: true, schema: undefined });
-    expect(received?.rawValues.format).toEqual(['json']);
+    expect(received?.rawValues['format']).toEqual(['json']);
     expect(cli.tryParse(['run', '--format', 'json', '--reset'])).toMatchObject({
       type: 'value',
       value: { format: 'text', reset: true, schema: undefined },
@@ -571,9 +571,9 @@ describe('dynamic completion', () => {
       }
     }
     expect(received[0]?.values).toMatchObject({ number: undefined, format: 'json', status: 'input' });
-    expect(received[0]?.rawValues.number).toEqual(['bad-env']);
+    expect(received[0]?.rawValues['number']).toEqual(['bad-env']);
     expect(received[1]?.values).toMatchObject({ number: undefined, format: 'text', status: 'input' });
-    expect(received[1]?.rawValues.number).toEqual(['bad-cli']);
+    expect(received[1]?.rawValues['number']).toEqual(['bad-cli']);
   });
 
   test('resolves environment fallbacks after CLI overrides before conditional defaults', async () => {
@@ -608,7 +608,7 @@ describe('dynamic completion', () => {
       }
     }
 
-    expect(received.map(({ values }) => ({ profile: values.profile, mode: values.mode }))).toEqual([
+    expect(received.map(({ values }) => ({ profile: values['profile'], mode: values['mode'] }))).toEqual([
       { profile: 'prod', mode: 'live' },
       { profile: 'dev', mode: 'safe' },
     ]);
@@ -647,10 +647,10 @@ describe('dynamic completion', () => {
       }
     }
 
-    expect(received?.values.value).toBe('child');
-    expect(received?.rawValues.value).toEqual(['child']);
-    expect(received?.values.region).toBe('ancestor');
-    expect(received?.rawValues.region).toEqual(['ancestor']);
+    expect(received?.values['value']).toBe('child');
+    expect(received?.rawValues['value']).toEqual(['child']);
+    expect(received?.values['region']).toBe('ancestor');
+    expect(received?.rawValues['region']).toEqual(['ancestor']);
   });
 
   test('supports async iterables and delimiter-aware output', async () => {
@@ -706,7 +706,7 @@ describe('dynamic completion', () => {
         option('scope'),
         positional('query', parsers.enum(['static']), {
           complete: ({ values }) => {
-            return values.scope === 'docs' ? ['open', 'other'] : ['closed'];
+            return values['scope'] === 'docs' ? ['open', 'other'] : ['closed'];
           },
         }),
       ],
@@ -925,7 +925,7 @@ describe('dynamic completion', () => {
       '--query',
       '',
     ]);
-    expect(received?.rawValues.number).toEqual(['-.5']);
+    expect(received?.rawValues['number']).toEqual(['-.5']);
 
     await resolveDynamicCompletion(numbers, [
       '--number',
@@ -933,7 +933,7 @@ describe('dynamic completion', () => {
       '--query',
       '',
     ]);
-    expect(received?.rawValues.number).toEqual(['-2']);
+    expect(received?.rawValues['number']).toEqual(['-2']);
   });
 
   test('consumes option-looking positional values unless an option is declared', async () => {

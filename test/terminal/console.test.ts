@@ -167,17 +167,17 @@ test('default console sinks finish partial byte writes on both descriptors', asy
   }
 });
 
-function _checkConsoleWriterTypes() {
+export function _checkConsoleWriterTypes() {
   const chunks: string[] = [];
   const writer: SyncOutputWriter = (text) => chunks.push(text);
   const writers: ConsoleWriters = { stdout: writer, stderr: () => {} };
   // @ts-expect-error synchronous sinks reject promises
-  const _asyncWriter: SyncOutputWriter = async (_text: string) => {};
+  (async (_text: string) => {}) satisfies SyncOutputWriter;
   void command('tool', {
     handler: async (_args, context) => {
       const output: HandlerConsole = context.output;
       // biome-ignore lint/suspicious/noConfusingVoidType: Assert the public synchronous return type.
-      const _logged: void = output.log('line');
+      output.log('line') satisfies void;
       const written: Promise<void> = context.stdout('chunk');
       await written;
     },

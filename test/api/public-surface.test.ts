@@ -45,7 +45,7 @@ import {
 type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends (<Value>() => Value extends Right ? 1 : 2) ? true
   : false;
 type Expect<Value extends true> = Value;
-type _InternalExportsStayPrivate = [
+export type _InternalExportsStayPrivate = [
   Argument,
   Command,
   ArgumentAction,
@@ -155,16 +155,14 @@ test('hides runtime definitions and type carriers from factory values', () => {
     'renderUsage',
   ]);
 
-  function _checkInternalPropertiesArePrivate() {
-    // @ts-expect-error internal runtime definitions are not public properties
-    const _argumentDefinition = argument.definition;
-    // @ts-expect-error type-level argument carriers are inaccessible
-    const _argumentOutput = argument.$output;
-    // @ts-expect-error internal runtime definitions are not public properties
-    const _commandDefinition = cli.definition;
-    // @ts-expect-error type-level command carriers are inaccessible
-    const _commandFields = cli.$fields;
-  }
+  // @ts-expect-error internal runtime definitions are not public properties
+  expect(argument.definition).toBeUndefined();
+  // @ts-expect-error type-level argument carriers are inaccessible
+  expect(argument.$output).toBeUndefined();
+  // @ts-expect-error internal runtime definitions are not public properties
+  expect(cli.definition).toBeUndefined();
+  // @ts-expect-error type-level command carriers are inaccessible
+  expect(cli.$fields).toBeUndefined();
 });
 
 test('rejects objects that did not come from the command factory', () => {

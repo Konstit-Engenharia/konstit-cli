@@ -17,7 +17,7 @@ const mappedInteger = parsers.map(parsers.integer, (value) => {
   const exactInput: number = value;
   return String(exactInput);
 });
-type _MappedIntegerIsExact = Expect<Equal<typeof mappedInteger, ValueParser<string>>>;
+export type _MappedIntegerIsExact = Expect<Equal<typeof mappedInteger, ValueParser<string>>>;
 
 const refinedJson = parsers.refine(
   parsers.json(),
@@ -27,7 +27,7 @@ const refinedJson = parsers.refine(
     && 'name' in value
     && typeof value.name === 'string',
 );
-type _RefinedJsonIsNarrowed = Expect<
+export type _RefinedJsonIsNarrowed = Expect<
   Equal<
     typeof refinedJson,
     ValueParser<{ readonly name: string; }>
@@ -35,11 +35,11 @@ type _RefinedJsonIsNarrowed = Expect<
 >;
 
 const refinedInteger = parsers.refine(parsers.integer, (value) => value > 0);
-type _RefinedIntegerKeepsInput = Expect<Equal<typeof refinedInteger, ValueParser<number>>>;
+export type _RefinedIntegerKeepsInput = Expect<Equal<typeof refinedInteger, ValueParser<number>>>;
 
 test('keeps lists inside one token and preserves occurrence boundaries', () => {
   const ids = parsers.list(parsers.integer);
-  type _NonEmpty = Expect<Equal<typeof ids, ValueParser<readonly [number, ...number[]]>>>;
+  true satisfies Expect<Equal<typeof ids, ValueParser<readonly [number, ...number[]]>>>;
   const cli = command('select', {
     args: [
       positional('path', parsers.string, { required: true }),
@@ -102,7 +102,7 @@ test('composes lists of pairs and pairs of lists with literal separators', () =>
   }
   const steps = parsers.enum(['trim', 'upper']);
   const pair = parsers.pair(parsers.list(parsers.integer, { separator: '::' }), parsers.list(steps), { separator: '=>' });
-  type _Pair = Expect<
+  true satisfies Expect<
     Equal<
       typeof pair,
       ValueParser<{

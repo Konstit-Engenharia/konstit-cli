@@ -100,8 +100,8 @@ describe('command parsing', () => {
   });
 
   test('uses CLI values instead of environment fallbacks', () => {
-    const original = Bun.env.TYPECLAP_TEST_PORT;
-    Bun.env.TYPECLAP_TEST_PORT = '1000';
+    const original = Bun.env['TYPECLAP_TEST_PORT'];
+    Bun.env['TYPECLAP_TEST_PORT'] = '1000';
     try {
       const cli = command('serve', {
         args: [
@@ -112,9 +112,9 @@ describe('command parsing', () => {
       expect(parse(cli, ['--port', '2000']).port).toBe(2000);
     } finally {
       if (original === undefined) {
-        delete Bun.env.TYPECLAP_TEST_PORT;
+        delete Bun.env['TYPECLAP_TEST_PORT'];
       } else {
-        Bun.env.TYPECLAP_TEST_PORT = original;
+        Bun.env['TYPECLAP_TEST_PORT'] = original;
       }
     }
   });
@@ -431,7 +431,7 @@ describe('command parsing', () => {
       value: { path: 'My Documents/a,b.txt' },
     });
     expect(validateConfig(cli, config)).toMatchObject({ valid: false, issues: [{ kind: 'too-many-values', argumentName: 'path' }] });
-    expect(generateConfigSchema(cli).properties.values.properties.path).toMatchObject({
+    expect(generateConfigSchema(cli).properties.values.properties['path']).toMatchObject({
       anyOf: [{ type: 'string' }, { type: 'array', minItems: 0, maxItems: 1 }],
     });
   });
@@ -913,8 +913,8 @@ describe('help, version, and runner', () => {
   });
 
   test('styles interactive help while keeping plain and custom help free of generated colors', async () => {
-    const previousNoColor = Bun.env.NO_COLOR;
-    delete Bun.env.NO_COLOR;
+    const previousNoColor = Bun.env['NO_COLOR'];
+    delete Bun.env['NO_COLOR'];
     try {
       const styledCli = command('styled', {
         about: 'A styled command\r\nMore details.',
@@ -972,9 +972,9 @@ describe('help, version, and runner', () => {
       expect(customOutput[0]).toBe('Custom help\n');
     } finally {
       if (previousNoColor === undefined) {
-        delete Bun.env.NO_COLOR;
+        delete Bun.env['NO_COLOR'];
       } else {
-        Bun.env.NO_COLOR = previousNoColor;
+        Bun.env['NO_COLOR'] = previousNoColor;
       }
     }
   });

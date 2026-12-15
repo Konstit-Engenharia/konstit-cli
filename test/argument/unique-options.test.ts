@@ -27,9 +27,9 @@ const cli = command('tool', {
 
 type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends (<T>() => T extends Right ? 1 : 2) ? true : false;
 type Expect<Value extends true> = Value;
-type _UniqueModeIsReadonlyArray = Expect<Equal<Infer<typeof cli>['mode'], readonly ('fast' | 'safe')[]>>;
+export type _UniqueModeIsReadonlyArray = Expect<Equal<Infer<typeof cli>['mode'], readonly ('fast' | 'safe')[]>>;
 
-function _checkUniqueOptionTypes(first: 'fast' | 'safe', second: 'fast' | 'safe') {
+export function _checkUniqueOptionTypes(first: 'fast' | 'safe', second: 'fast' | 'safe') {
   // @ts-expect-error uniqueBy needs a repeatable option
   option('mode', modeParser, { uniqueBy: (mode) => mode });
   // @ts-expect-error select one uniqueness policy
@@ -61,7 +61,7 @@ test('compares selected keys across resolved values without modifying the parsed
     subcommands: [command('child')],
   });
   const config = { values: { header: ['A=1', 'a=2'] } };
-  type _Headers = Expect<Equal<Infer<typeof headers>['header'], readonly { readonly key: string; readonly value: string; }[]>>;
+  true satisfies Expect<Equal<Infer<typeof headers>['header'], readonly { readonly key: string; readonly value: string; }[]>>;
   const failure = {
     error: {
       kind: ErrorKind.InvalidValue,

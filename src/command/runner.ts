@@ -85,7 +85,7 @@ function selectDeepestCommand(
       .filter((argument) => argument.global && Object.hasOwn(args, argument.name))
       .map((argument) => ({ argument, value: args[argument.name] })),
   ];
-  const parsedSubcommand = args.subcommand;
+  const parsedSubcommand = args['subcommand'];
   if (
     typeof parsedSubcommand !== 'object'
     || parsedSubcommand === null

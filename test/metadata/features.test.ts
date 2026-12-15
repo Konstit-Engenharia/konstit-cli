@@ -150,7 +150,7 @@ test('copies field defaults safely and distinguishes omitted values from unsuppo
   const callback = () => 'opaque';
   const defaults = { ['__proto__']: ['safe'], nested: { count: 1 } };
   const cyclic: Record<string, unknown> = {};
-  cyclic.self = cyclic;
+  cyclic['self'] = cyclic;
   const parser = parsers.object({
     payload: { parser: parsers.json(), default: defaults },
     big: { parser: parsers.bigint, default: 12n },

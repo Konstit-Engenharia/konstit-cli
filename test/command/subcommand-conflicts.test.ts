@@ -379,7 +379,7 @@ describe('argsConflictWithSubcommands', () => {
   });
 });
 
-function _checkSubcommandConflictOption() {
+export function _checkSubcommandConflictOption() {
   // @ts-expect-error the conflict constraint accepts only a boolean
   command('demo', { argsConflictWithSubcommands: 'yes' });
 }

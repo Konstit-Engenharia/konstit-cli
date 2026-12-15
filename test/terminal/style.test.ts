@@ -65,10 +65,10 @@ test('rejects invalid link targets and raw terminal control characters', () => {
   expect(() => style.link('https://example.com/\x9c', { stream: 'stderr' })).toThrow('Link URL contains control characters');
 });
 
-function _checkStyleTypes() {
+export function _checkStyleTypes() {
   const typed: Style = style;
-  const _file: string = typed.file('file.csv', { stats: { mode: 0o100644, nlink: 1 } });
-  const _path: string = typed.path('file.csv');
+  typed.file('file.csv', { stats: { mode: 0o100644, nlink: 1 } }) satisfies string;
+  typed.path('file.csv') satisfies string;
   // @ts-expect-error stream names are a closed union
   typed('text', { stream: 'log' });
   // @ts-expect-error styles are supplied through the options object

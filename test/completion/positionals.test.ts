@@ -107,8 +107,8 @@ describe('positional and trailing value completion', () => {
       ],
     });
     const result = await resolveDynamicCompletion(cli, ['read', 'My', 'Documents', 'new,']);
-    expect(context?.rawValues.path).toEqual(['My Documents']);
-    expect(context?.values.path).toEqual(['My Documents']);
+    expect(context?.rawValues['path']).toEqual(['My Documents']);
+    expect(context?.values['path']).toEqual(['My Documents']);
     expect(result.candidates).toEqual([{ value: 'new,file.txt' }]);
   });
 
@@ -129,8 +129,8 @@ describe('positional and trailing value completion', () => {
       })],
     });
     await resolveDynamicCompletion(cli, ['My', 'Documents/a.txt', '']);
-    expect(context?.values.path).toBe('My Documents/a.txt');
+    expect(context?.values['path']).toBe('My Documents/a.txt');
     await resolveDynamicCompletion(cli, [''], { env: { TEST_SCALAR_PATH_COMPLETION: 'one.txt,two.txt' } });
-    expect(context?.values.path).toBeUndefined();
+    expect(context?.values['path']).toBeUndefined();
   });
 });

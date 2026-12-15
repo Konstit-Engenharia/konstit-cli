@@ -224,8 +224,8 @@ function validateConditions(value: unknown, context: string): void {
 function validateConditionalSets(value: unknown, context: string): void {
   for (const relation of validateArray(value, context)) {
     validateClosedObject(relation, conditionalSetKeys, `${context} entry`);
-    validateConditions(relation.conditions, `${context} conditions`);
-    if (typeof relation.target !== 'string') {
+    validateConditions(relation['conditions'], `${context} conditions`);
+    if (typeof relation['target'] !== 'string') {
       throw new TypeError(`${context} target must be an argument name`);
     }
   }
@@ -235,11 +235,11 @@ function validateRequiredUnless(value: unknown, context: string): void {
   for (const relation of validateArray(value, context)) {
     validateClosedObject(relation, requiredUnlessKeys, `${context} entry`);
     validateStringArray(
-      relation.alternatives,
+      relation['alternatives'],
       `${context} alternatives`,
       1,
     );
-    if (typeof relation.target !== 'string') {
+    if (typeof relation['target'] !== 'string') {
       throw new TypeError(`${context} target must be an argument name`);
     }
   }
@@ -254,28 +254,28 @@ function validateConflictSets(value: unknown): void {
 function validateGroups(value: unknown): void {
   for (const group of validateArray(value, 'Command option \'groups\'')) {
     validateClosedObject(group, commandGroupKeys, 'Command group');
-    if (typeof group.name !== 'string') {
+    if (typeof group['name'] !== 'string') {
       throw new TypeError('Command group name must be a string');
     }
-    validateStringArray(group.members, `Argument group '${group.name}' members`, 1);
-    if (group.required !== undefined && typeof group.required !== 'boolean') {
-      throw new TypeError(`Argument group '${group.name}' required must be a boolean`);
+    validateStringArray(group['members'], `Argument group '${group['name']}' members`, 1);
+    if (group['required'] !== undefined && typeof group['required'] !== 'boolean') {
+      throw new TypeError(`Argument group '${group['name']}' required must be a boolean`);
     }
-    if (group.multiple !== undefined && typeof group.multiple !== 'boolean') {
-      throw new TypeError(`Argument group '${group.name}' multiple must be a boolean`);
+    if (group['multiple'] !== undefined && typeof group['multiple'] !== 'boolean') {
+      throw new TypeError(`Argument group '${group['name']}' multiple must be a boolean`);
     }
-    if (group.requires !== undefined) {
-      validateStringArray(group.requires, `Argument group '${group.name}' requirements`);
+    if (group['requires'] !== undefined) {
+      validateStringArray(group['requires'], `Argument group '${group['name']}' requirements`);
     }
-    if (group.conflicts !== undefined) {
-      validateStringArray(group.conflicts, `Argument group '${group.name}' conflicts`);
+    if (group['conflicts'] !== undefined) {
+      validateStringArray(group['conflicts'], `Argument group '${group['name']}' conflicts`);
     }
   }
 }
 
 export function validateCommandOptions(options: unknown): void {
   validateClosedObject(options, commandOptionKeys, 'Command configuration');
-  validateCommandHelpHeading(options.helpHeading);
+  validateCommandHelpHeading(options['helpHeading']);
   for (const key of commandStringOptionKeys) {
     validateOptionalString(options, key);
   }
@@ -287,17 +287,17 @@ export function validateCommandOptions(options: unknown): void {
       validateStringArray(options[key], `Command option '${key}'`);
     }
   }
-  validateDeprecatedAliases(options.deprecatedAliases, [
-    ...((options.aliases ?? []) as readonly string[]),
-    ...((options.visibleAliases ?? []) as readonly string[]),
+  validateDeprecatedAliases(options['deprecatedAliases'], [
+    ...((options['aliases'] ?? []) as readonly string[]),
+    ...((options['visibleAliases'] ?? []) as readonly string[]),
   ]);
   for (const key of ['args', 'subcommands'] as const) {
     if (options[key] !== undefined) {
       validateArray(options[key], `Command option '${key}'`);
     }
   }
-  if (options.examples !== undefined) {
-    for (const example of validateArray(options.examples, 'Command option \'examples\'')) {
+  if (options['examples'] !== undefined) {
+    for (const example of validateArray(options['examples'], 'Command option \'examples\'')) {
       validateClosedObject(example, commandExampleKeys, 'Command example');
       const { command, args, description } = example;
       const hasCommand = typeof command === 'string' && args === undefined;
@@ -311,66 +311,66 @@ export function validateCommandOptions(options: unknown): void {
     }
   }
   if (
-    options.subcommandRequired === true
-    && options.externalSubcommand === undefined
-    && (options.subcommands === undefined
-      || (options.subcommands as readonly unknown[]).length === 0)
+    options['subcommandRequired'] === true
+    && options['externalSubcommand'] === undefined
+    && (options['subcommands'] === undefined
+      || (options['subcommands'] as readonly unknown[]).length === 0)
   ) {
     throw new TypeError(
       'A command with subcommandRequired enabled must define at least one subcommand',
     );
   }
-  if (options.requires !== undefined) {
-    validateBinaryRelations(options.requires, 'Command option \'requires\'');
+  if (options['requires'] !== undefined) {
+    validateBinaryRelations(options['requires'], 'Command option \'requires\'');
   }
-  if (options.requiresGroup !== undefined) {
-    validateBinaryRelations(options.requiresGroup, 'Command option \'requiresGroup\'', 'an argument name and a group name');
+  if (options['requiresGroup'] !== undefined) {
+    validateBinaryRelations(options['requiresGroup'], 'Command option \'requiresGroup\'', 'an argument name and a group name');
   }
   if (
-    options.requirementConditionInput !== undefined
-    && options.requirementConditionInput !== 'supplied'
-    && options.requirementConditionInput !== 'resolved'
+    options['requirementConditionInput'] !== undefined
+    && options['requirementConditionInput'] !== 'supplied'
+    && options['requirementConditionInput'] !== 'resolved'
   ) {
     throw new TypeError('Command option \'requirementConditionInput\' must be \'supplied\' or \'resolved\'');
   }
-  if (options.requiresIf !== undefined) {
-    validateConditionalRelations(options.requiresIf, 'requiresIf');
+  if (options['requiresIf'] !== undefined) {
+    validateConditionalRelations(options['requiresIf'], 'requiresIf');
   }
-  if (options.requiresValue !== undefined) {
-    validateConditionalRelations(options.requiresValue, 'requiresValue');
+  if (options['requiresValue'] !== undefined) {
+    validateConditionalRelations(options['requiresValue'], 'requiresValue');
   }
-  if (options.requiredIfAny !== undefined) {
-    validateConditionalSets(options.requiredIfAny, 'Command option \'requiredIfAny\'');
+  if (options['requiredIfAny'] !== undefined) {
+    validateConditionalSets(options['requiredIfAny'], 'Command option \'requiredIfAny\'');
   }
-  if (options.requiredIfAll !== undefined) {
-    validateConditionalSets(options.requiredIfAll, 'Command option \'requiredIfAll\'');
+  if (options['requiredIfAll'] !== undefined) {
+    validateConditionalSets(options['requiredIfAll'], 'Command option \'requiredIfAll\'');
   }
-  if (options.requiredUnlessPresent !== undefined) {
+  if (options['requiredUnlessPresent'] !== undefined) {
     validateRequiredUnless(
-      options.requiredUnlessPresent,
+      options['requiredUnlessPresent'],
       'Command option \'requiredUnlessPresent\'',
     );
   }
-  if (options.requiredUnlessAll !== undefined) {
+  if (options['requiredUnlessAll'] !== undefined) {
     validateRequiredUnless(
-      options.requiredUnlessAll,
+      options['requiredUnlessAll'],
       'Command option \'requiredUnlessAll\'',
     );
   }
-  if (options.defaultIf !== undefined) {
-    validateArray(options.defaultIf, 'Command option \'defaultIf\'');
+  if (options['defaultIf'] !== undefined) {
+    validateArray(options['defaultIf'], 'Command option \'defaultIf\'');
   }
-  if (options.overrides !== undefined) {
-    validateBinaryRelations(options.overrides, 'Command option \'overrides\'');
+  if (options['overrides'] !== undefined) {
+    validateBinaryRelations(options['overrides'], 'Command option \'overrides\'');
   }
-  if (options.conflicts !== undefined) {
-    validateConflictSets(options.conflicts);
+  if (options['conflicts'] !== undefined) {
+    validateConflictSets(options['conflicts']);
   }
-  if (options.exclusive !== undefined) {
-    validateStringArray(options.exclusive, 'Command option \'exclusive\'', 1);
+  if (options['exclusive'] !== undefined) {
+    validateStringArray(options['exclusive'], 'Command option \'exclusive\'', 1);
   }
-  if (options.groups !== undefined) {
-    validateGroups(options.groups);
+  if (options['groups'] !== undefined) {
+    validateGroups(options['groups']);
   }
   for (const key of ['validate', 'handler', 'setup', 'cleanup', 'externalSubcommand'] as const) {
     if (options[key] !== undefined && typeof options[key] !== 'function') {

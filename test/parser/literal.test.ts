@@ -33,13 +33,13 @@ const cli = command('jobs', {
   examples: [{ args: { format: 2, mode: 'auto' } }],
 });
 
-type _Auto = Expect<Equal<typeof auto, ValueParser<'auto'>>>;
-type _Workers = Expect<Equal<typeof workers, ValueParser<'auto' | number>>>;
-type _Queue = Expect<Equal<Infer<typeof cli>['queue'], readonly (readonly [string, 'auto' | number])[]>>;
-type _Format = Expect<Equal<Infer<typeof cli>['format'], 2>>;
-type _Mode = Expect<Equal<Infer<typeof cli>['mode'], 'auto' | undefined>>;
+export type _Auto = Expect<Equal<typeof auto, ValueParser<'auto'>>>;
+export type _Workers = Expect<Equal<typeof workers, ValueParser<'auto' | number>>>;
+export type _Queue = Expect<Equal<Infer<typeof cli>['queue'], readonly (readonly [string, 'auto' | number])[]>>;
+export type _Format = Expect<Equal<Infer<typeof cli>['format'], 2>>;
+export type _Mode = Expect<Equal<Infer<typeof cli>['mode'], 'auto' | undefined>>;
 
-function _literalTypes() {
+export function _literalTypes() {
   // @ts-expect-error undefined marks a missing value
   parsers.literal(undefined);
   // @ts-expect-error objects have no canonical CLI spelling
@@ -82,7 +82,7 @@ test('uses exact raw spellings in configuration, examples and environment fallba
     value: { format: 2, queue: [['api', 'auto'], ['web', 4]] },
   });
   expect(validateConfig(cli, { values: { format: '02' } }).valid).toBe(false);
-  expect(generateConfigSchema(cli).properties.values.properties.format).toMatchObject({
+  expect(generateConfigSchema(cli).properties.values.properties['format']).toMatchObject({
     anyOf: [{ type: 'string', enum: ['2'] }, { type: 'array', items: { type: 'string', enum: ['2'] } }],
   });
   expect(cli.renderHelp()).toContain('jobs auto --format 2');

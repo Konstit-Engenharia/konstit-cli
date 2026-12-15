@@ -263,7 +263,7 @@ function validateExample(definition: CommandDefinition, bindings: readonly Examp
   }
   const assigned = result.type === 'display'
     ? argv.length === 0
-    : (subcommands.length === 0 || result.value.subcommand === undefined)
+    : (subcommands.length === 0 || result.value['subcommand'] === undefined)
       && bindings.every(({ argument, tokens }) => tokens.length === 0 || getValueSource(result.value, argument.name) === 'cli')
       && remaining.every((values) => values.next().done);
   if (!assigned) {

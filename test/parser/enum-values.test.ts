@@ -25,17 +25,17 @@ const descriptorParser = parsers.enum(
     { value: 'slow', hide: true },
   ] as const,
 );
-type _DescriptorValuesAreCanonical = Expect<
+export type _DescriptorValuesAreCanonical = Expect<
   Equal<typeof descriptorParser, ValueParser<'fast' | 'slow'>>
 >;
 
 const stringParser = parsers.enum(['dev', 'prod'] as const);
-type _StringValuesRemainCanonical = Expect<
+export type _StringValuesRemainCanonical = Expect<
   Equal<typeof stringParser, ValueParser<'dev' | 'prod'>>
 >;
 
-const _descriptor: EnumValue<'fast'> = { value: 'fast', aliases: ['f'] };
-const _enumOptions: EnumParserOptions = { ignoreCase: true };
+({ value: 'fast', aliases: ['f'] }) satisfies EnumValue<'fast'>;
+({ ignoreCase: true }) satisfies EnumParserOptions;
 
 describe('enum value parsers', () => {
   test('normalizes unknown spellings once without making the suggestions exhaustive', () => {
@@ -47,7 +47,7 @@ describe('enum value parsers', () => {
         return input === 'ASCII' ? 'windows-1252' : input.trim();
       },
     });
-    type _Encoding = Expect<Equal<typeof encoding, ValueParser<'utf8' | 'windows-1252' | 'shift_jis'>>>;
+    true satisfies Expect<Equal<typeof encoding, ValueParser<'utf8' | 'windows-1252' | 'shift_jis'>>>;
     expect(encoding.parse('utf8')).toBe('utf8');
     expect(encoding.parse('UTF-8')).toBe('utf8');
     expect(encoding.parse('ASCII')).toBe('windows-1252');

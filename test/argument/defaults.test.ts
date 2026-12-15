@@ -45,10 +45,10 @@ const fixedDefaults = option('pair', parsers.string, {
 const typedDefaults = command('typed-defaults', {
   args: [repeatedDefaults, fixedDefaults],
 });
-type _RepeatedDefaultsAreCollections = Expect<
+export type _RepeatedDefaultsAreCollections = Expect<
   Equal<Infer<typeof typedDefaults>['tags'], readonly string[]>
 >;
-type _FixedDefaultsAreTuples = Expect<
+export type _FixedDefaultsAreTuples = Expect<
   Equal<Infer<typeof typedDefaults>['pair'], readonly [string, string]>
 >;
 
@@ -64,11 +64,11 @@ const conditionalTyped = command('conditional-typed', {
     value: ['safe'],
   }],
 });
-type _ConditionalDefaultTargetIsTyped = Expect<
+export type _ConditionalDefaultTargetIsTyped = Expect<
   Equal<Infer<typeof conditionalTyped>['tags'], readonly string[]>
 >;
 
-function _checkDefaultValueTypes() {
+export function _checkDefaultValueTypes() {
   // @ts-expect-error defaultValues requires a collection argument
   option('scalar', parsers.string, { defaultValues: ['value'] });
   // @ts-expect-error defaultValues cannot be combined with required
@@ -406,17 +406,17 @@ describe('conditional defaults', () => {
       expect(parse(cli, [], { config: { values: { mode: 'config' } } }).output)
         .toBe('ordinary');
 
-      Bun.env.KONSTIT_CONDITIONAL_OUTPUT = 'environment-output';
+      Bun.env['KONSTIT_CONDITIONAL_OUTPUT'] = 'environment-output';
       expect(parse(cli, [], { config: { values: { mode: 'safe' } } }).output)
         .toBe('environment-output');
-      delete Bun.env.KONSTIT_CONDITIONAL_OUTPUT;
+      delete Bun.env['KONSTIT_CONDITIONAL_OUTPUT'];
 
       expect(parse(cli, ['--mode', 'safe', '--output', 'cli']).output)
         .toBe('cli');
       expect(parse(cli, [], { config: { values: { mode: 'safe', output: 'config' } } }).output)
         .toBe('config');
     } finally {
-      delete Bun.env.KONSTIT_CONDITIONAL_OUTPUT;
+      delete Bun.env['KONSTIT_CONDITIONAL_OUTPUT'];
       if (previous === undefined) {
         delete Bun.env[environmentName];
       } else {
@@ -451,8 +451,8 @@ describe('conditional defaults', () => {
         { source: 'mode', equals: 'never', target: 'color', value: false },
       ],
     });
-    const previousNoColor = Bun.env.NO_COLOR;
-    delete Bun.env.NO_COLOR;
+    const previousNoColor = Bun.env['NO_COLOR'];
+    delete Bun.env['NO_COLOR'];
     try {
       const forcedColor: string[] = [];
       expect(
@@ -474,7 +474,7 @@ describe('conditional defaults', () => {
       ).toBe(2);
       expect(forcedPlain[0]).not.toContain('\x1b[');
 
-      Bun.env.NO_COLOR = '1';
+      Bun.env['NO_COLOR'] = '1';
       const disabledColor: string[] = [];
       expect(
         await cli.run({
@@ -486,9 +486,9 @@ describe('conditional defaults', () => {
       expect(disabledColor[0]).not.toContain('\x1b[');
     } finally {
       if (previousNoColor === undefined) {
-        delete Bun.env.NO_COLOR;
+        delete Bun.env['NO_COLOR'];
       } else {
-        Bun.env.NO_COLOR = previousNoColor;
+        Bun.env['NO_COLOR'] = previousNoColor;
       }
     }
   });
@@ -709,7 +709,7 @@ describe('conditional defaults', () => {
     };
     recordSuppliedArgument(state, 'source', 'cli');
     applyConditionalDefaults(colorDefinition, state, { NO_COLOR: '1' });
-    expect(state.values.color).toBe(false);
+    expect(state.values['color']).toBe(false);
     expect(state.session?.colorMode).toBe('never');
   });
 });

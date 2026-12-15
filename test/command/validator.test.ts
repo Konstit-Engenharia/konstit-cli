@@ -144,7 +144,7 @@ test('rejects invalid validator definitions and results', () => {
   }
 });
 
-function _checkCommandValidatorTypes() {
+export function _checkCommandValidatorTypes() {
   command('tool', {
     args: [option('limit', parsers.integer)],
     // @ts-expect-error issue names must refer to declared arguments

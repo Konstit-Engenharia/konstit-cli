@@ -149,7 +149,7 @@ function parsePackageManifest(source: string): PackageManifest {
     value === null
     || typeof value !== 'object'
     || Array.isArray(value)
-    || typeof (value as Record<string, unknown>).version !== 'string'
+    || typeof (value as Record<string, unknown>)['version'] !== 'string'
   ) {
     throw new TypeError('package.json must contain a string version');
   }

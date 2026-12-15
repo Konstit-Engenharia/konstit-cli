@@ -287,7 +287,7 @@ function targetsFromValue(
       && !prompted.has(promptKey(commandPath, argument.name))
     )
     .map((argument) => ({ argument, commandPath }));
-  const selected = values.subcommand;
+  const selected = values['subcommand'];
   if (
     typeof selected !== 'object'
     || selected === null

@@ -89,7 +89,7 @@ describe('command metadata', () => {
 
   test('copies safe defaults and omits callback or unsupported values', () => {
     const cyclic: Record<string, unknown> = { name: 'value' };
-    cyclic.self = cyclic;
+    cyclic['self'] = cyclic;
     class UnsupportedDefault {
       readonly name = 'class';
     }

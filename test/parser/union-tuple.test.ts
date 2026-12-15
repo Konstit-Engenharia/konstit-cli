@@ -37,11 +37,11 @@ const cli = command('jobs', {
 });
 
 type Workers = 'auto' | 'internal' | number;
-type _Workers = Expect<Equal<typeof workers, ValueParser<Workers>>>;
-type _Tuple = Expect<Equal<typeof queue, ValueParser<readonly [string, Workers]>>>;
-type _Queues = Expect<Equal<Infer<typeof cli>['queue'], readonly (readonly [string, Workers])[]>>;
+export type _Workers = Expect<Equal<typeof workers, ValueParser<Workers>>>;
+export type _Tuple = Expect<Equal<typeof queue, ValueParser<readonly [string, Workers]>>>;
+export type _Queues = Expect<Equal<Infer<typeof cli>['queue'], readonly (readonly [string, Workers])[]>>;
 
-function _types() {
+export function _types() {
   // @ts-expect-error at least two alternatives are required
   parsers.union(parsers.integer);
   // @ts-expect-error alternatives must be parsers

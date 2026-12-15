@@ -9,8 +9,8 @@ import {
 } from '../../src';
 
 test('styles generated example rows without styling Options-like long help prose', async () => {
-  const previousNoColor = Bun.env.NO_COLOR;
-  delete Bun.env.NO_COLOR;
+  const previousNoColor = Bun.env['NO_COLOR'];
+  delete Bun.env['NO_COLOR'];
   const cli = command('tool', {
     about: 'Manage tools.',
     args: [
@@ -35,9 +35,9 @@ test('styles generated example rows without styling Options-like long help prose
     });
   } finally {
     if (previousNoColor === undefined) {
-      delete Bun.env.NO_COLOR;
+      delete Bun.env['NO_COLOR'];
     } else {
-      Bun.env.NO_COLOR = previousNoColor;
+      Bun.env['NO_COLOR'] = previousNoColor;
     }
   }
 

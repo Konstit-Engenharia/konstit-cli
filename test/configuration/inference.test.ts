@@ -68,7 +68,7 @@ test('accepts raw config values, nested commands and inherited globals', () => {
   });
 });
 
-function _configTypes() {
+export function _configTypes() {
   const check = (_config: Config) => {};
   check({ subcommands: { files: { subcommands: { show: {} } } } });
   // @ts-expect-error use the declaration name, not the handler key
@@ -95,5 +95,5 @@ function _configTypes() {
   check({ subcommands: { files: { subcommands: { show: { subcommands: { unknown: {} } } } } } });
   const empty = command('empty');
   // @ts-expect-error no argument keys on an empty command
-  const _empty: InferConfig<typeof empty> = { values: { unknown: 'bad' } };
+  ({ values: { unknown: 'bad' } }) satisfies InferConfig<typeof empty>;
 }

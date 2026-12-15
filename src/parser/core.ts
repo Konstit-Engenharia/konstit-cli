@@ -129,18 +129,18 @@ function validateParserOptions(options: unknown): asserts options is ValueParser
     throw new TypeError('Value parser options must be an object');
   }
   const configured = options as Record<string, unknown>;
-  if (configured.completions !== undefined) {
+  if (configured['completions'] !== undefined) {
     if (
-      !Array.isArray(configured.completions)
-      || Array.from(configured.completions).some((value) => typeof value !== 'string')
+      !Array.isArray(configured['completions'])
+      || Array.from(configured['completions']).some((value) => typeof value !== 'string')
     ) {
       throw new TypeError('Value parser completions must be an array of strings');
     }
   }
   if (
-    configured.completionHint !== undefined
-    && configured.completionHint !== 'file'
-    && configured.completionHint !== 'directory'
+    configured['completionHint'] !== undefined
+    && configured['completionHint'] !== 'file'
+    && configured['completionHint'] !== 'directory'
   ) {
     throw new TypeError('A value parser completion hint must be \'file\' or \'directory\'');
   }
@@ -151,21 +151,21 @@ function validateEnumValue(value: unknown): asserts value is EnumValue {
     throw new TypeError('An enum value must be a string or descriptor object');
   }
   const configured = value as Record<string, unknown>;
-  if (typeof configured.value !== 'string') {
+  if (typeof configured['value'] !== 'string') {
     throw new TypeError('An enum value descriptor must define a string value');
   }
-  if (configured.aliases !== undefined) {
+  if (configured['aliases'] !== undefined) {
     if (
-      !Array.isArray(configured.aliases)
-      || Array.from(configured.aliases).some((alias) => typeof alias !== 'string')
+      !Array.isArray(configured['aliases'])
+      || Array.from(configured['aliases']).some((alias) => typeof alias !== 'string')
     ) {
       throw new TypeError('An enum value descriptor aliases must be an array of strings');
     }
   }
-  if (configured.describe !== undefined && typeof configured.describe !== 'string') {
+  if (configured['describe'] !== undefined && typeof configured['describe'] !== 'string') {
     throw new TypeError('An enum value descriptor describe must be a string');
   }
-  if (configured.hide !== undefined && typeof configured.hide !== 'boolean') {
+  if (configured['hide'] !== undefined && typeof configured['hide'] !== 'boolean') {
     throw new TypeError('An enum value descriptor hide must be a boolean');
   }
   const unsupported = Object.keys(configured).find(
@@ -178,10 +178,10 @@ function validateEnumValue(value: unknown): asserts value is EnumValue {
 
 function validateParserMetadata(metadata: ParserMetadata): void {
   const configured = metadata as Record<string, unknown>;
-  if (configured.choices !== undefined) {
+  if (configured['choices'] !== undefined) {
     if (
-      !Array.isArray(configured.choices)
-      || Array.from(configured.choices).some((choice) => {
+      !Array.isArray(configured['choices'])
+      || Array.from(configured['choices']).some((choice) => {
         try {
           validateEnumValue(choice);
           return false;
@@ -193,7 +193,7 @@ function validateParserMetadata(metadata: ParserMetadata): void {
       throw new TypeError('Value parser choices must be an array of enum descriptors');
     }
   }
-  if (configured.ignoreCase !== undefined && typeof configured.ignoreCase !== 'boolean') {
+  if (configured['ignoreCase'] !== undefined && typeof configured['ignoreCase'] !== 'boolean') {
     throw new TypeError('Value parser ignoreCase must be a boolean');
   }
 }
@@ -464,10 +464,10 @@ function validateEnumParserOptions(options: unknown): asserts options is EnumPar
     throw new TypeError('Enum parser options must be an object');
   }
   const configured = options as Record<string, unknown>;
-  if (configured.ignoreCase !== undefined && typeof configured.ignoreCase !== 'boolean') {
+  if (configured['ignoreCase'] !== undefined && typeof configured['ignoreCase'] !== 'boolean') {
     throw new TypeError('Enum parser option \'ignoreCase\' must be a boolean');
   }
-  if (configured.normalizeUnknown !== undefined && typeof configured.normalizeUnknown !== 'function') {
+  if (configured['normalizeUnknown'] !== undefined && typeof configured['normalizeUnknown'] !== 'function') {
     throw new TypeError('Enum parser option normalizeUnknown must be a function');
   }
   const unsupported = Object.keys(configured).find((key) => key !== 'ignoreCase' && key !== 'normalizeUnknown');

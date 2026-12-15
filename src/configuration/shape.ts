@@ -79,12 +79,12 @@ export function validateConfigShape(
     if (path.length !== 1) {
       throw new TypeError(`Unknown config field '${schemaPath}'`);
     }
-    if (typeof value.$schema !== 'string') {
+    if (typeof value['$schema'] !== 'string') {
       throw new TypeError(`Config field '${schemaPath}' must be a string`);
     }
   }
   if (Object.hasOwn(value, 'values')) {
-    const values = value.values;
+    const values = value['values'];
     if (!isRecord(values)) {
       throw new TypeError(`Config values at '${[...path, 'values'].join('.')}' must be an object`);
     }
@@ -93,7 +93,7 @@ export function validateConfigShape(
     }
   }
   if (Object.hasOwn(value, 'subcommands')) {
-    const subcommands = value.subcommands;
+    const subcommands = value['subcommands'];
     if (!isRecord(subcommands)) {
       throw new TypeError(`Config subcommands at '${[...path, 'subcommands'].join('.')}' must be an object`);
     }

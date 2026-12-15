@@ -104,7 +104,7 @@ describe('dynamic completion request context', () => {
       broken: ['bad'],
       tags: ['one', 'two'],
     });
-    expect(Object.isFrozen(context?.rawValues.tags)).toBe(true);
+    expect(Object.isFrozen(context?.rawValues['tags'])).toBe(true);
   });
 
   test('uses parser hints and preserves cursor-selected argv', async () => {

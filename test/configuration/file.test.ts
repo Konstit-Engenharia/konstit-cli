@@ -55,7 +55,7 @@ test('generates a closed schema with canonical names, raw values, and inherited 
   const subcommands = schema.properties.subcommands;
   expect(subcommands.additionalProperties).toBe(false);
   expect(Object.keys(subcommands.properties)).toEqual(['serve']);
-  const serve = subcommands.properties.serve;
+  const serve = subcommands.properties['serve'];
   expect(serve?.additionalProperties).toBe(false);
   expect(serve?.properties).not.toHaveProperty('$schema');
   expect(serve?.properties.values.properties).toEqual({
@@ -69,7 +69,7 @@ test('generates a closed schema with canonical names, raw values, and inherited 
     },
     watch: { type: 'boolean' },
   });
-  expect(Object.keys(serve?.properties.subcommands.properties.check?.properties.values.properties ?? {})).toEqual([
+  expect(Object.keys(serve?.properties.subcommands.properties['check']?.properties.values.properties ?? {})).toEqual([
     'verbose',
     'watch',
     'path',
@@ -129,7 +129,7 @@ test('includes enum spellings and faithful fixed array bounds in the config sche
     ],
   });
   const values = generateConfigSchema(cli).properties.values.properties;
-  expect(values.mode).toEqual({
+  expect(values['mode']).toEqual({
     anyOf: [
       { type: 'string', enum: ['fast', 'f', 'safe'] },
       {
@@ -140,30 +140,30 @@ test('includes enum spellings and faithful fixed array bounds in the config sche
       },
     ],
   });
-  expect(values.range).toEqual({
+  expect(values['range']).toEqual({
     anyOf: [
       { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 4 },
     ],
   });
-  expect(values.secret).toEqual({
+  expect(values['secret']).toEqual({
     anyOf: [
       { type: 'string' },
       { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 1 },
     ],
   });
-  expect(values.split).toEqual({
+  expect(values['split']).toEqual({
     anyOf: [
       { type: 'string' },
       { type: 'array', items: { type: 'string' } },
     ],
   });
-  expect(values.hiddenChoice).toEqual({
+  expect(values['hiddenChoice']).toEqual({
     anyOf: [
       { type: 'string' },
       { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 1 },
     ],
   });
-  expect(values.repeatable).toEqual({
+  expect(values['repeatable']).toEqual({
     anyOf: [
       { type: 'array', items: { type: 'string' }, minItems: 2 },
     ],

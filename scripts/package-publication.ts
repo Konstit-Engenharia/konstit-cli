@@ -110,7 +110,7 @@ async function github(args: readonly string[]): Promise<Buffer> {
 
 if (import.meta.main) {
   const [tag, tarball,] = Bun.argv.slice(2);
-  const output = Bun.env.GITHUB_OUTPUT;
+  const output = Bun.env['GITHUB_OUTPUT'];
   if (tag === undefined || tarball === undefined || output === undefined) {
     throw new Error('Expected the release tag, tarball path, and GITHUB_OUTPUT');
   }

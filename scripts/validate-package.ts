@@ -114,7 +114,7 @@ const configured = cli.command('validate', {
   defaultToHelp: true,
 });
 assert.equal(Object.isFrozen(configured), true);
-assert.deepEqual(cli.generateConfigSchema(configured).properties.values.properties.verbose, {
+assert.deepEqual(cli.generateConfigSchema(configured).properties.values.properties['verbose'], {
   type: 'integer',
   minimum: 0,
   maximum: Number.MAX_SAFE_INTEGER,
@@ -203,8 +203,8 @@ assert.match(cli.renderMarkdown(documented), /documented/);
 assert.match(cli.renderManPage(documented), /\.TH/);
 assert.equal(cli.getWarnings(documented.parse(['--listen', '9000'])).length, 1);
 
-const previousNoColor = Bun.env.NO_COLOR;
-delete Bun.env.NO_COLOR;
+const previousNoColor = Bun.env['NO_COLOR'];
+delete Bun.env['NO_COLOR'];
 try {
   const messages: string[] = [];
   const styled = cli.command('styled', {
@@ -245,9 +245,9 @@ try {
   ]);
 } finally {
   if (previousNoColor === undefined) {
-    delete Bun.env.NO_COLOR;
+    delete Bun.env['NO_COLOR'];
   } else {
-    Bun.env.NO_COLOR = previousNoColor;
+    Bun.env['NO_COLOR'] = previousNoColor;
   }
 }
 

@@ -16,12 +16,12 @@ import { parse } from '../support/parse';
 
 describe('environment values and CLI precedence', () => {
   test('uses flag environment presence and parses count environment values', () => {
-    const originalFlag = Bun.env.KONSTIT_CLI_TEST_FLAG;
-    const originalNegatedFlag = Bun.env.KONSTIT_CLI_TEST_NEGATED_FLAG;
-    const originalCount = Bun.env.KONSTIT_CLI_TEST_COUNT;
-    Bun.env.KONSTIT_CLI_TEST_FLAG = '';
-    Bun.env.KONSTIT_CLI_TEST_NEGATED_FLAG = 'not-a-boolean';
-    Bun.env.KONSTIT_CLI_TEST_COUNT = '3';
+    const originalFlag = Bun.env['KONSTIT_CLI_TEST_FLAG'];
+    const originalNegatedFlag = Bun.env['KONSTIT_CLI_TEST_NEGATED_FLAG'];
+    const originalCount = Bun.env['KONSTIT_CLI_TEST_COUNT'];
+    Bun.env['KONSTIT_CLI_TEST_FLAG'] = '';
+    Bun.env['KONSTIT_CLI_TEST_NEGATED_FLAG'] = 'not-a-boolean';
+    Bun.env['KONSTIT_CLI_TEST_COUNT'] = '3';
     try {
       const cli = command('tool', {
         args: [
@@ -48,15 +48,15 @@ describe('environment values and CLI precedence', () => {
         verbose: 1,
       });
 
-      delete Bun.env.KONSTIT_CLI_TEST_FLAG;
-      delete Bun.env.KONSTIT_CLI_TEST_NEGATED_FLAG;
+      delete Bun.env['KONSTIT_CLI_TEST_FLAG'];
+      delete Bun.env['KONSTIT_CLI_TEST_NEGATED_FLAG'];
       expect(parse(cli, [])).toEqual({
         enabled: false,
         color: true,
         verbose: 3,
       });
 
-      Bun.env.KONSTIT_CLI_TEST_COUNT = '-3';
+      Bun.env['KONSTIT_CLI_TEST_COUNT'] = '-3';
       const negativeCount = cli.tryParse([]);
       expect(negativeCount).toMatchObject({
         ok: false,
@@ -72,19 +72,19 @@ describe('environment values and CLI precedence', () => {
       expect(parse(cli, ['-v']).verbose).toBe(1);
     } finally {
       if (originalFlag === undefined) {
-        delete Bun.env.KONSTIT_CLI_TEST_FLAG;
+        delete Bun.env['KONSTIT_CLI_TEST_FLAG'];
       } else {
-        Bun.env.KONSTIT_CLI_TEST_FLAG = originalFlag;
+        Bun.env['KONSTIT_CLI_TEST_FLAG'] = originalFlag;
       }
       if (originalNegatedFlag === undefined) {
-        delete Bun.env.KONSTIT_CLI_TEST_NEGATED_FLAG;
+        delete Bun.env['KONSTIT_CLI_TEST_NEGATED_FLAG'];
       } else {
-        Bun.env.KONSTIT_CLI_TEST_NEGATED_FLAG = originalNegatedFlag;
+        Bun.env['KONSTIT_CLI_TEST_NEGATED_FLAG'] = originalNegatedFlag;
       }
       if (originalCount === undefined) {
-        delete Bun.env.KONSTIT_CLI_TEST_COUNT;
+        delete Bun.env['KONSTIT_CLI_TEST_COUNT'];
       } else {
-        Bun.env.KONSTIT_CLI_TEST_COUNT = originalCount;
+        Bun.env['KONSTIT_CLI_TEST_COUNT'] = originalCount;
       }
     }
   });
