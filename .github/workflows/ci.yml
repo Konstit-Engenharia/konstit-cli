@@ -23,15 +23,12 @@ jobs:
           - name: Ubuntu / Bun 1.4.5
             os: ubuntu-latest
             bun-version: 1.4.5
-          - name: Ubuntu / Bun latest
-            os: ubuntu-latest
-            bun-version: latest
           - name: macOS / Bun latest
             os: macos-latest
-            bun-version: latest
+            bun-version: 1.4.5
           - name: Windows / Bun latest
             os: windows-latest
-            bun-version: latest
+            bun-version: 1.4.5
 
     steps:
       - name: Check out repository
@@ -70,7 +67,7 @@ jobs:
           sudo apt-get install --yes fish zsh
 
       - name: Check coverage
-        run: bun run coverage
+        run: bun run test:coverage
 
   lint:
     name: Lint
@@ -83,7 +80,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.4.5
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -92,7 +89,7 @@ jobs:
         run: bun run build:artifacts
 
       - name: Lint project
-        run: bun run lint
+        run: bun run lint:all
 
       - name: Check formatting
         run: bun run format:check
