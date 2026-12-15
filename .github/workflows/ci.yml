@@ -43,7 +43,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Validate compatibility
-        run: bun run --parallel typecheck test build
+        run: bun run --parallel typecheck test:all build
 
   coverage:
     name: Coverage
