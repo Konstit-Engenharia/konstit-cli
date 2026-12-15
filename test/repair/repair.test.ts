@@ -142,6 +142,10 @@ test('accepts an explicit terminal choice', async () => {
   const { PassThrough } = await import('node:stream');
   const input = new PassThrough();
   const output = new PassThrough();
+  let transcript = '';
+  output.setEncoding('utf8').on('data', (chunk) => {
+    transcript += chunk;
+  });
   Object.defineProperty(input, 'isTTY', { value: true });
   Object.defineProperty(output, 'isTTY', { value: true });
   const stdin = Object.getOwnPropertyDescriptor(process, 'stdin')!;
@@ -153,7 +157,7 @@ test('accepts an explicit terminal choice', async () => {
     const running = cli.run({ argv: ['--debg'], repair: 'interactive' });
     input.end('1\n');
     expect(await running).toBe(0);
-    expect(String(output.read())).toContain('replace argument 1 with --debug');
+    expect(transcript).toContain('replace argument 1 with --debug');
   } finally {
     Object.defineProperty(process, 'stdin', stdin);
     Object.defineProperty(process, 'stderr', stderr);

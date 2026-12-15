@@ -64,7 +64,7 @@
     "benchmark:types": "bun run build:artifacts && bun ./scripts/benchmark-types.ts",
     "analyze:bundle": "bun ./scripts/analyze-bundle.ts",
     "release": "bun ./scripts/release.ts",
-    "test": "bun test --parallel",
+    "test:all": "bun test --dots --parallel=4",
     "coverage": "bun test --dots --coverage",
     "typecheck": "bun --no-script check",
     "check": "bun run --parallel typecheck coverage build",
