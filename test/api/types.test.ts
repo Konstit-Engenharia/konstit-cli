@@ -18,6 +18,13 @@ type Equal<Left, Right> = (<Value>() => Value extends Left ? 1 : 2) extends (<Va
   : false;
 type Expect<Value extends true> = Value;
 
+export function _checkReadonlyParsers(list: typeof parsers.list) {
+  // @ts-expect-error Built-in parsers cannot be replaced.
+  parsers.integer = parsers.float;
+  // @ts-expect-error Parser factories cannot be replaced.
+  parsers.list = list;
+}
+
 const integerRangeOptions: RangeParserOptions = { integer: true };
 const integerRangeCli = command('bounded', {
   args: [option('port', parsers.range(1, 65_535, integerRangeOptions), { required: true })],

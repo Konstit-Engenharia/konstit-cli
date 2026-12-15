@@ -54,8 +54,10 @@ export interface NamedArgumentOptions extends ArgumentOptions {
   readonly aliases?: readonly string[];
 }
 
+type ValueCount = number | ValueCountRange;
+
 /** Settings shared by value-taking options and positionals. */
-export interface ValueMetadataOptions<Value> extends ArgumentOptions {
+export interface ValueMetadataOptions<Value, Count extends ValueCount = ValueCount> extends ArgumentOptions {
   /** Sets the value label shown in usage and help. */
   readonly valueName?: string;
   /** Selects file or directory completion for the value. */
@@ -71,7 +73,7 @@ export interface ValueMetadataOptions<Value> extends ArgumentOptions {
   /** Collects each occurrence into an array. */
   readonly repeatable?: boolean;
   /** Sets the number of values consumed by each occurrence. */
-  readonly numArgs?: number | ValueCountRange;
+  readonly numArgs?: Count;
   /** Splits each raw value before parsing. */
   readonly valueDelimiter?: string;
   /** Stops collecting values at this token. For positionals, `--` also ends option parsing. */
@@ -85,9 +87,11 @@ export interface ValueMetadataOptions<Value> extends ArgumentOptions {
 export type UniqueSelector<Value> = (value: Value) => string | number | boolean | bigint | symbol | null | undefined;
 
 /** Settings accepted by option(). */
-export type OptionOptions<Value> =
+export type OptionOptions<Value> = OptionSettings<Value, ValueCount>;
+
+export type OptionSettings<Value, Count extends ValueCount> =
   & NamedArgumentOptions
-  & ValueMetadataOptions<Value>
+  & ValueMetadataOptions<Value, Count>
   & {
     /** Prompts for a missing scalar value during an opted-in interactive run. */
     readonly prompt?: string | boolean;
@@ -102,7 +106,9 @@ export type OptionOptions<Value> =
   };
 
 /** Settings accepted by positional(). */
-export type PositionalOptions<Value> = ValueMetadataOptions<Value> & {
+export type PositionalOptions<Value> = PositionalSettings<Value, ValueCount>;
+
+export type PositionalSettings<Value, Count extends ValueCount> = ValueMetadataOptions<Value, Count> & {
   /** Captures all remaining tokens, including option-looking tokens. */
   readonly trailingVarArg?: boolean;
   /** Starts capturing as soon as this trailing positional is next, even for the first option-looking token. */
@@ -123,7 +129,7 @@ export interface FlagOptions extends NamedArgumentOptions {
 export type CountOptions = NamedArgumentOptions;
 
 export type CheckedShort<Options extends NamedArgumentOptions> = Options extends { readonly short: infer Short extends string; }
-  ? { readonly short: OneCharacter<Short>; }
+  ? [Short] extends [OneCharacter<Short>] ? unknown : { readonly short: OneCharacter<Short>; }
   : unknown;
 
 export type ConfiguredGlobal<Options> = Options extends { readonly global: infer Global extends boolean; } ? Global

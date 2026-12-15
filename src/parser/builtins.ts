@@ -30,12 +30,125 @@ import {
 } from './numeric.js';
 import { objectParser } from './object.js';
 
-/** Built-in value parsers and factories for custom parsing rules. */
-export const parsers = Object.freeze({
+// Explicit properties keep JSDoc visible in TypeScript 7 hovers through Object.freeze().
+interface BuiltinParsers {
   /** Returns the raw argument text without conversion. */
-  string: createValueParser('string', (input) => input),
-
+  readonly string: ValueParser<string>;
   /** Parses a base-10 safe integer. */
+  readonly integer: ValueParser<number>;
+  /** Parses a finite JavaScript number. */
+  readonly float: ValueParser<number>;
+  /** Parses a base-10 bigint. */
+  readonly bigint: ValueParser<bigint>;
+  /** Parses common true and false spellings. */
+  readonly boolean: ValueParser<boolean>;
+  /** Parses a URL accepted by the JavaScript URL constructor. */
+  readonly url: ValueParser<URL>;
+  /**
+   * Parses a file or directory path as supplied and provides a matching completion hint.
+   *
+   * @param {PathParserOptions} options - Path completion settings.
+   * @returns {ValueParser<string>} Path parser with completion hints.
+   */
+  readonly path: (options: PathParserOptions) => ValueParser<string>;
+  /** Parses a date accepted by the JavaScript Date constructor. */
+  readonly date: ValueParser<Date>;
+  /** Parses a duration as an integer millisecond count. Unitless values are milliseconds. */
+  readonly duration: ValueParser<number>;
+  /** Parses an SI or IEC byte size as an integer byte count. Unitless values are bytes. */
+  readonly byteSize: ValueParser<number>;
+  /**
+   * Parses a non-empty list from one argument without consuming adjacent tokens.
+   *
+   * @param options - Item separator and maximum item count.
+   */
+  readonly list: typeof listParser;
+  /**
+   * Parses each side of the first separator independently.
+   *
+   * @param options - Separator between the key and value.
+   */
+  readonly pair: typeof pairParser;
+  /**
+   * Parses a non-empty list of entries into a frozen record with unique string keys.
+   *
+   * @param options - Entry separator, key-value separator and maximum entry count.
+   */
+  readonly record: typeof recordParser;
+  /**
+   * Parses named fields with independent parsers, optional fields and typed defaults.
+   *
+   * @param options - Field separators and case sensitivity for names and aliases.
+   */
+  readonly object: typeof objectParser;
+  /**
+   * Parses a fixed sequence of differently typed fields within one token.
+   *
+   * @param options - Separator between consecutive fields.
+   */
+  readonly tuple: typeof tupleParser;
+  /** Tries parsers in order and returns the first successful value. */
+  readonly union: typeof unionParser;
+  /** Parses KEY=VALUE, splitting only at the first equals sign. */
+  readonly keyValue: ValueParser<KeyValuePair>;
+  /** Validates a schedulable five-field Bun cron expression or nickname. */
+  readonly cron: ValueParser<string>;
+  /** Validates a CSS color accepted by Bun while preserving its source text. */
+  readonly color: ValueParser<string>;
+  /** Accepts exactly the string representation of a literal and returns its original type. */
+  readonly literal: typeof createLiteralParser;
+  /**
+   * Creates a parser that accepts one of the supplied enum values or descriptors.
+   *
+   * @param {Values} values - Allowed choices and their aliases.
+   * @param {EnumParserOptions} [options] - Choice matching settings.
+   * @returns {ValueParser<EnumCanonicalValues<Values>>} Parser returning canonical choices.
+   */
+  readonly enum: typeof createEnumParser;
+  /**
+   * Creates a string parser that requires a regular-expression match.
+   *
+   * @param {RegExp} expression - Pattern required for a match.
+   * @returns {ValueParser<string>} Parser returning the matching input.
+   */
+  readonly regex: (expression: RegExp) => ValueParser<string>;
+  /** Parses JSON and optionally checks its decoded shape with a type guard. */
+  readonly json: typeof jsonParser;
+  /**
+   * Maps a parsed value while preserving raw completion metadata by default.
+   *
+   * @param options - Completion overrides for the mapped parser.
+   */
+  readonly map: typeof mapParser;
+  /**
+   * Refines a parsed value and filters static completions rejected by the predicate.
+   *
+   * @param options - Completion overrides for the refined parser.
+   */
+  readonly refine: typeof refineParser;
+  /**
+   * Creates a parser from a label and conversion callback.
+   *
+   * @param {string} label - Value label for help and diagnostics.
+   * @param {(input: string) => Value} parse - Conversion from raw text.
+   * @param {ValueParserOptions} [options] - Parser display and completion settings.
+   * @returns {ValueParser<Value>} Parser backed by the conversion callback.
+   */
+  readonly custom: <Value>(label: string, parse: (input: string) => Value, options?: ValueParserOptions) => ValueParser<Value>;
+  /**
+   * Creates a number parser limited to the inclusive range, optionally restricted to safe integers.
+   *
+   * @param {number} minimum - Inclusive lower bound.
+   * @param {number} maximum - Inclusive upper bound.
+   * @param {RangeParserOptions} [options] - Numeric validation settings.
+   * @returns {ValueParser<number>} Parser enforcing both bounds.
+   */
+  readonly range: (minimum: number, maximum: number, options?: RangeParserOptions) => ValueParser<number>;
+}
+
+/** Built-in value parsers and factories for custom parsing rules. */
+export const parsers: BuiltinParsers = Object.freeze({
+  string: createValueParser('string', (input) => input),
   integer: createValueParser('integer', (input) => {
     if (!/^[+-]?\d+$/.test(input)) {
       throw new Error('expected an integer');
@@ -46,19 +159,13 @@ export const parsers = Object.freeze({
     }
     return value;
   }),
-
-  /** Parses a finite JavaScript number. */
   float: createValueParser('number', finiteNumber),
-
-  /** Parses a base-10 bigint. */
   bigint: createValueParser('integer', (input) => {
     if (!/^[+-]?\d+$/.test(input)) {
       throw new Error('expected an integer');
     }
     return BigInt(input);
   }),
-
-  /** Parses common true and false spellings. */
   boolean: createValueParser(
     'boolean',
     (input) => {
@@ -79,8 +186,6 @@ export const parsers = Object.freeze({
     },
     { completions: ['true', 'false'] },
   ),
-
-  /** Parses a URL accepted by the JavaScript URL constructor. */
   url: createValueParser('url', (input) => {
     try {
       return new URL(input);
@@ -88,13 +193,6 @@ export const parsers = Object.freeze({
       throw new Error('expected a valid URL');
     }
   }),
-
-  /**
-   * Parses a file or directory path as supplied and provides a matching completion hint.
-   *
-   * @param {PathParserOptions} options - Path completion settings.
-   * @returns {ValueParser<string>} Path parser with completion hints.
-   */
   path(options: PathParserOptions): ValueParser<string> {
     if (options === null || typeof options !== 'object' || Array.isArray(options)) {
       throw new TypeError('Path parser options must be an object');
@@ -121,8 +219,6 @@ export const parsers = Object.freeze({
       return input;
     }, { completionHint: kind });
   },
-
-  /** Parses a date accepted by the JavaScript Date constructor. */
   date: createValueParser('date', (input) => {
     const value = new Date(input);
     if (Number.isNaN(value.getTime())) {
@@ -130,42 +226,24 @@ export const parsers = Object.freeze({
     }
     return value;
   }),
-
-  /** Parses a duration as an integer millisecond count. Unitless values are milliseconds. */
   duration: createValueParser('duration', (input) =>
     scaledInteger(
       input,
       durationUnits,
       'expected a duration such as 500, 500ms, 30s, 5m, 2h, or 1d',
     )),
-
-  /** Parses an SI or IEC byte size as an integer byte count. Unitless values are bytes. */
   byteSize: createValueParser('bytes', (input) =>
     scaledInteger(
       input,
       byteSizeUnits,
       'expected a byte size such as 512, 512B, 10KB, or 4MiB',
     )),
-
-  /** Parses a non-empty list from one argument without consuming adjacent tokens. */
   list: listParser,
-
-  /** Parses each side of the first separator independently. */
   pair: pairParser,
-
-  /** Parses a non-empty list of entries into a frozen record with unique string keys. */
   record: recordParser,
-
-  /** Parses named fields with independent parsers, optional fields and typed defaults. */
   object: objectParser,
-
-  /** Parses a fixed sequence of differently typed fields within one token. */
   tuple: tupleParser,
-
-  /** Tries parsers in order and returns the first successful value. */
   union: unionParser,
-
-  /** Parses KEY=VALUE, splitting only at the first equals sign. */
   keyValue: createValueParser('key=value', (input): KeyValuePair => {
     const separator = input.indexOf('=');
     if (separator < 1) {
@@ -176,8 +254,6 @@ export const parsers = Object.freeze({
       value: input.slice(separator + 1),
     });
   }),
-
-  /** Validates a schedulable five-field Bun cron expression or nickname. */
   cron: createValueParser('cron', (input) => {
     let next: Date | null;
     try {
@@ -190,38 +266,19 @@ export const parsers = Object.freeze({
     }
     return input;
   }),
-
-  /** Validates a CSS color accepted by Bun while preserving its source text. */
   color: createValueParser('color', (input) => {
     if (Bun.color(input, 'css') === null) {
       throw new Error('expected a valid CSS color');
     }
     return input;
   }),
-
-  /** Accepts exactly the string representation of a literal and returns its original type. */
   literal: createLiteralParser,
-
-  /**
-   * Creates a parser that accepts one of the supplied enum values or descriptors.
-   *
-   * @param {Values} values - Allowed choices and their aliases.
-   * @param {EnumParserOptions} [options] - Choice matching settings.
-   * @returns {ValueParser<EnumCanonicalValues<Values>>} Parser returning canonical choices.
-   */
   enum<const Values extends readonly [EnumDefinition, ...EnumDefinition[]]>(
     values: Values,
     options: EnumParserOptions = {},
   ): ValueParser<EnumCanonicalValues<Values>> {
     return createEnumParser(values, options);
   },
-
-  /**
-   * Creates a string parser that requires a regular-expression match.
-   *
-   * @param {RegExp} expression - Pattern required for a match.
-   * @returns {ValueParser<string>} Parser returning the matching input.
-   */
   regex(expression: RegExp): ValueParser<string> {
     if (!(expression instanceof RegExp)) {
       throw new TypeError('A regex parser requires a RegExp');
@@ -236,24 +293,9 @@ export const parsers = Object.freeze({
       return input;
     });
   },
-
-  /** Parses JSON and optionally checks its decoded shape with a type guard. */
   json: jsonParser,
-
-  /** Maps a parsed value while preserving raw completion metadata by default. */
   map: mapParser,
-
-  /** Refines a parsed value and filters static completions rejected by the predicate. */
   refine: refineParser,
-
-  /**
-   * Creates a parser from a label and conversion callback.
-   *
-   * @param {string} label - Value label for help and diagnostics.
-   * @param {(input: string) => Value} parse - Conversion from raw text.
-   * @param {ValueParserOptions} [options] - Parser display and completion settings.
-   * @returns {ValueParser<Value>} Parser backed by the conversion callback.
-   */
   custom<Value>(
     label: string,
     parse: (input: string) => Value,
@@ -261,15 +303,6 @@ export const parsers = Object.freeze({
   ): ValueParser<Value> {
     return createValueParser(label, parse, options);
   },
-
-  /**
-   * Creates a number parser limited to the inclusive range, optionally restricted to safe integers.
-   *
-   * @param {number} minimum - Inclusive lower bound.
-   * @param {number} maximum - Inclusive upper bound.
-   * @param {RangeParserOptions} [options] - Numeric validation settings.
-   * @returns {ValueParser<number>} Parser enforcing both bounds.
-   */
   range(
     minimum: number,
     maximum: number,

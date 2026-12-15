@@ -23,6 +23,7 @@ assert.equal(typeof cli.command, 'function');
 assert.equal(typeof cli.flag, 'function');
 assert.equal('global' in cli, false);
 assert.equal(typeof cli.parsers, 'object');
+assert.ok(Object.isFrozen(cli.parsers));
 assert.equal(cli.parsers.regex(/^valid$/).parse('valid'), 'valid');
 assert.equal(cli.parsers.path({ kind: 'directory', mustExist: true }).parse(root), root);
 assert.equal(cli.parsers.duration.parse('500'), 500);

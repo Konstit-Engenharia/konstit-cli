@@ -22,6 +22,7 @@ export interface ObjectParserOptions {
 /** A field descriptor. Defaults are already parsed values. */
 export type ObjectField<Value> =
   & {
+    /** Converts the field's raw text to its output value. */
     readonly parser: ValueParser<Value>;
     /** Alternative input names for the same field. */
     readonly aliases?: readonly string[];
@@ -29,8 +30,18 @@ export type ObjectField<Value> =
     readonly describe?: string;
   }
   & (
-    | { readonly required?: boolean; readonly default?: never; }
-    | { readonly required?: false; readonly default: Exclude<Value, undefined>; }
+    | {
+      /** Require this field in the input. Defaults to true when no default is supplied. */
+      readonly required?: boolean;
+      /** A required field cannot have a default. */
+      readonly default?: never;
+    }
+    | {
+      /** Fields with a default may be omitted. */
+      readonly required?: false;
+      /** Already parsed value returned when the field is omitted. */
+      readonly default: Exclude<Value, undefined>;
+    }
   );
 
 type Field = ValueParser<unknown> | ObjectField<unknown>;

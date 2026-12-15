@@ -14,9 +14,12 @@ import type {
   CountOptions,
   FlagOptions,
   OptionOptions,
+  OptionSettings,
   PositionalOptions,
+  PositionalSettings,
   RuntimeOptionOptions,
   RuntimeValueOptions,
+  ValueCountRange,
 } from './options.js';
 import {
   applyNamedArgumentOptions,
@@ -33,6 +36,16 @@ import type {
   RequiredWithoutSubcommandFromOptions,
   TrailingPositionalFromOptions,
 } from './types.js';
+
+// A number | range context hides min and max documentation on inline ranges.
+type CountSetting<Options> = Options extends { readonly numArgs: ValueCountRange; } ? ValueCountRange : number | ValueCountRange;
+type InferredRange<Range> = { [Key in keyof Range]: Range[Key]; };
+
+// TypeScript 7 reads hover docs from the contextual settings. Map the supplied keys separately
+// to retain literal inference, and distribute over unions so each options shape is checked.
+type ArgumentSettings<Settings, Options> =
+  & (Options extends Settings ? Settings : Options)
+  & { [Key in keyof Options]: Key extends 'numArgs' ? InferredRange<Options[Key]> : Options[Key]; };
 
 /**
  * Creates a named option that accepts one string value.
@@ -70,7 +83,7 @@ export function option<
   name: Name,
   parser: ValueParser<Value>,
   options:
-    & Options
+    & ArgumentSettings<OptionSettings<NoInfer<Value>, CountSetting<Options>>, Options>
     & CheckedShort<Options>
     & CheckedValueOptions<Value, Options>
     & CheckedOptionOptions<Value, Options>
@@ -142,7 +155,7 @@ export function positional<
   name: Name,
   parser: ValueParser<Value>,
   options:
-    & Options
+    & ArgumentSettings<PositionalSettings<NoInfer<Value>, CountSetting<Options>>, Options>
     & CheckedValueOptions<Value, Options>
     & CheckedPositionalOptions<Options>
     & CheckedOptionKeys<Options, PositionalOptions<Value>, 'positional'>,
@@ -193,7 +206,7 @@ export function flag<
 >(
   name: Name,
   options:
-    & Options
+    & ArgumentSettings<FlagOptions, Options>
     & CheckedShort<Options>
     & CheckedOptionKeys<Options, FlagOptions, 'flag'>,
 ): ArgumentType<Name, boolean, boolean, 'flag', 'one', ConfiguredGlobal<Options>>;
