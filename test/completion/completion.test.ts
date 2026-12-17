@@ -111,6 +111,9 @@ describe('completion generation', () => {
       expect(script).toContain(dynamicCompletionEnvironment);
       expect(script).not.toContain('--mode');
     }
+    const fishScript = generateCompletion(cli, 'fish', { dynamic: true });
+    expect(fishScript).toContain(`${dynamicCompletionEnvironment}=1 command 'demo'`);
+    expect(fishScript).not.toContain(`env ${dynamicCompletionEnvironment}=1 command`);
   });
 
   bashTest('Bash dynamic output has valid syntax', () => {

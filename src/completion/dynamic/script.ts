@@ -103,7 +103,7 @@ export function runDynamicCompletionScript(shell: CompletionShell, executable: s
         `function ${name}`,
         '    set -l tokens (commandline -opc)',
         '    set -l current (commandline -ct)',
-        `    env ${dynamicCompletionEnvironment}=1 command ${fishQuote(executable)} $tokens[2..-1] "$current" | while read -l line`,
+        `    ${dynamicCompletionEnvironment}=1 command ${fishQuote(executable)} $tokens[2..-1] "$current" | while read -l line`,
         '        set -l fields (string split -m 1 \\t -- "$line")',
         `        set -l value (${name}_decode "$fields[1]")`,
         `        set -l description (${name}_decode "$fields[2]")`,
