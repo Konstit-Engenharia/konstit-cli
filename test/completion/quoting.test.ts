@@ -172,13 +172,17 @@ for (const shell of completionShells) {
   const executable = shell === 'powershell' ? 'pwsh' : shell;
   const shellTest = test.skipIf(Bun.which(executable) === null);
   for (const completionCase of cases) {
-    shellTest(shell + ' preserves ' + completionCase.name, async () => {
-      const argv = [...completionCase.prefix, completionCase.current];
-      const expected = (await resolveDynamicCompletion(cli, argv)).candidates.map(({ value }) => value).sort();
-      const result = completeStatic(shell, completionCase.prefix, completionCase.current);
-      expect(result.stderr).toBe('');
-      expect(result.exitCode).toBe(0);
-      expect(values(result.stdout)).toEqual(expected);
-    });
+    shellTest(
+      shell + ' preserves ' + completionCase.name,
+      async () => {
+        const argv = [...completionCase.prefix, completionCase.current];
+        const expected = (await resolveDynamicCompletion(cli, argv)).candidates.map(({ value }) => value).sort();
+        const result = completeStatic(shell, completionCase.prefix, completionCase.current);
+        expect(result.stderr).toBe('');
+        expect(result.exitCode).toBe(0);
+        expect(values(result.stdout)).toEqual(expected);
+      },
+      { timeout: 20_000 },
+    );
   }
 }

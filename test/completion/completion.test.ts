@@ -815,13 +815,17 @@ printf 'AFTER_TERMINATOR:%s\n' "\${COMPREPLY[*]}"
       { timeout: 20_000 },
     );
 
-    shellTest(`${shell} treats subcommand names as values after a trailing positional starts`, () => {
-      const script = generateCompletion(trailingPositionalCli, shell);
-      const result = completeStaticShell(shell, script, ['delegate', 'payload', 'run']);
-      expect(result.stderr).toBe('');
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout.trim().split(/\r?\n/).sort()).toEqual(['payload', 'run', 'tail']);
-    });
+    shellTest(
+      `${shell} treats subcommand names as values after a trailing positional starts`,
+      () => {
+        const script = generateCompletion(trailingPositionalCli, shell);
+        const result = completeStaticShell(shell, script, ['delegate', 'payload', 'run']);
+        expect(result.stderr).toBe('');
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout.trim().split(/\r?\n/).sort()).toEqual(['payload', 'run', 'tail']);
+      },
+      { timeout: 20_000 },
+    );
 
     shellTest(
       `${shell} completes a literal trailing positional before recognizing the first flag`,
@@ -842,12 +846,16 @@ printf 'AFTER_TERMINATOR:%s\n' "\${COMPREPLY[*]}"
       { timeout: 20_000 },
     );
 
-    shellTest(`${shell} keeps completing a scalar joined positional after the first token`, () => {
-      const result = completeStaticShell(shell, generateCompletion(scalarPositionalCli, shell), ['first']);
-      expect(result.stderr).toBe('');
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout.trim().split(/\r?\n/).sort()).toEqual(['first', 'payload']);
-    });
+    shellTest(
+      `${shell} keeps completing a scalar joined positional after the first token`,
+      () => {
+        const result = completeStaticShell(shell, generateCompletion(scalarPositionalCli, shell), ['first']);
+        expect(result.stderr).toBe('');
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout.trim().split(/\r?\n/).sort()).toEqual(['first', 'payload']);
+      },
+      { timeout: 20_000 },
+    );
 
     shellTest(
       `${shell} keeps zero-arity and hidden options out of value transitions`,
