@@ -2343,8 +2343,8 @@ Alias warnings apply to exact alias spellings.
 
 ```sh
 bun install
-bun run check
-bun run lint
+bun run check:all
+bun run lint:all
 bun run format:check
 bun run examples/gitlike.ts --help
 ```

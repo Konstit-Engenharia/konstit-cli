@@ -87,8 +87,9 @@ export async function release(nextVersion: string, environment: ReleaseEnvironme
         return 'repository validation';
       case 'repository validation':
         log('Running package checks...');
-        await run(['bun', 'run', 'check']);
-        await run(['bun', 'run', 'lint']);
+        await run(['bun', 'run', 'check:all']);
+        await run(['bun', 'run', 'lint:all']);
+        await run(['bun', 'run', 'format:check']);
         return 'package checks';
       case 'package checks':
         log(`Updating package version to ${nextVersion}...`);

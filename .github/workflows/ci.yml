@@ -23,10 +23,10 @@ jobs:
           - name: Ubuntu / Bun 1.4.5
             os: ubuntu-latest
             bun-version: 1.4.5
-          - name: macOS / Bun latest
+          - name: macOS / Bun 1.4.5
             os: macos-latest
             bun-version: 1.4.5
-          - name: Windows / Bun latest
+          - name: Windows / Bun 1.4.5
             os: windows-latest
             bun-version: 1.4.5
 

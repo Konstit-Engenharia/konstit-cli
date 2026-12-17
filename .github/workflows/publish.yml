@@ -64,7 +64,7 @@ jobs:
           fi
 
       - name: Validate package
-        run: bun run check
+        run: bun run check:all
 
       - name: Create npm tarball
         id: package

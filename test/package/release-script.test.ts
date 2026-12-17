@@ -26,8 +26,9 @@ const createReleaseCommand = ['gh', 'release', 'create', tag, '--verify-tag', '-
 const steps = [
   { args: ['gh', 'auth', 'status'], lastStage: 'version validation', version: initialVersion },
   { args: ['git', 'fetch', 'origin', 'main', '--tags'], lastStage: 'version validation', version: initialVersion },
-  { args: ['bun', 'run', 'check'], lastStage: 'repository validation', version: initialVersion },
-  { args: ['bun', 'run', 'lint'], lastStage: 'repository validation', version: initialVersion },
+  { args: ['bun', 'run', 'check:all'], lastStage: 'repository validation', version: initialVersion },
+  { args: ['bun', 'run', 'lint:all'], lastStage: 'repository validation', version: initialVersion },
+  { args: ['bun', 'run', 'format:check'], lastStage: 'repository validation', version: initialVersion },
   { args: ['git', 'add', '--', 'package.json'], lastStage: 'manifest update', version: nextVersion },
   { args: ['git', 'commit', '-m', `release: ${tag}`], lastStage: 'manifest staging', version: nextVersion },
   { args: ['git', 'tag', '--annotate', tag, '--message', tag], lastStage: 'release commit', version: nextVersion },
@@ -122,9 +123,17 @@ describe('release script', () => {
   });
 
   test('runs the release stages in order through GitHub Release creation', async () => {
+    const manifest = (await Bun.file(resolve(root, 'package.json')).json()) as {
+      readonly scripts: Record<string, string>;
+    };
     const result = await simulateRelease();
     expect(result.error).toBeUndefined();
     expect(result.commands).toEqual(steps.map(({ args }) => args));
+    for (const args of result.commands) {
+      if (args[0] === 'bun' && args[1] === 'run' && args[2] !== undefined) {
+        expect(Object.hasOwn(manifest.scripts, args[2])).toBe(true);
+      }
+    }
     expect(result.manifest).toEqual({ name: 'fixture', version: nextVersion });
     expect(result.messages.at(-1)).toContain(`Published GitHub Release ${tag}.`);
   });
